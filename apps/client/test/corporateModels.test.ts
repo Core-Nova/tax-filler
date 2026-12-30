@@ -85,9 +85,13 @@ const SCHEMAS = {
     separateExpenses: true,
   } satisfies Names<NonNullable<Data['statements']>>,
   donations: { kind: true, amount: true, ref: true } satisfies Names<Data['donations'][number]>,
-  interest: { expense: true, income: true, averageDebt: true, averageEquity: true } satisfies Names<
-    NonNullable<Data['interest']>
-  >,
+  interest: {
+    expense: true,
+    allExpense: true,
+    income: true,
+    averageDebt: true,
+    averageEquity: true,
+  } satisfies Names<NonNullable<Data['interest']>>,
   adjustments: { code: true, direction: true, amount: true, ref: true } satisfies Names<
     Data['adjustments'][number]
   >,
@@ -156,7 +160,13 @@ const SCHEMAS = {
 
 const full = yearData({
   donations: [{ kind: 'listed', amount: '50.00', ref: null }],
-  interest: { expense: '10.00', income: '0.00', averageDebt: '5.00', averageEquity: '-7.00' },
+  interest: {
+    expense: '10.00',
+    allExpense: '12.00',
+    income: '0.00',
+    averageDebt: '5.00',
+    averageEquity: '-7.00',
+  },
   losses: [{ year: 2024, amount: '30.00', used: '0.00', foreign: false }],
   openDifferences: [{ code: 'UNPAID', amount: '20.00' }],
   expenseTax: {

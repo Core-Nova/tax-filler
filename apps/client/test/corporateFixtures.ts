@@ -90,7 +90,7 @@ export const corporateLayout: CorporateLayout = {
   ],
   donationKinds: [option('listed', 'Изброени лица', { percent: '10' })],
   socialKinds: [option('insurance', 'Застраховки')],
-  useKinds: [option('vehicle', 'Автомобил', { percent: '50' })],
+  useKinds: [option('vehicle', 'Автомобил', { percent: '50' }), option('real_estate', 'Имот')],
   paymentKinds: [option('dividend', 'Дивидент', { percent: '5' })],
   sizes: [option('micro', 'Микро'), option('small', 'Малко')],
   instalments: [
@@ -320,6 +320,7 @@ export const withholdingAnswer: WithholdingResult = {
       },
     ],
     periods: [{ period: '2026-Q2', tax: '50.00', due: [day('withholding', '2026-07-31')] }],
+    yearly: [day('treaty_relief_declaration', '2027-03-31')],
     amount: '1000.00',
     tax: '50.00',
     net: '950.00',

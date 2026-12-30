@@ -133,9 +133,10 @@ class CorporateApiTest {
         refused(path, yearly(""","openDifferences":[{"code":"FINES","amount":"1.00"}]"""), "corporate_code_unknown")
         refused(
             path,
-            yearly(""","expenseTax":{"personalUse":[{"kind":"other_asset","cost":"1.00","method":"UNITS"}]}"""),
+            yearly(""","expenseTax":{"personalUse":[{"kind":"real_estate","cost":"1.00","method":"FLAT"}]}"""),
             "corporate_use_method",
         )
+        refused(path, yearly(""","interest":{"expense":"2.00","allExpense":"1.99"}"""), "corporate_value_invalid")
         refused(
             path,
             yearly(""","depreciation":{"accounting":"0","assets":[{"ref":"a","category":"II","taxValue":"1.00","months":13}]}"""),

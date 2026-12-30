@@ -18,6 +18,7 @@ class VatReturnCalculator(
     private val totals: Map<VatLedgerName, VatLedgerTotals>,
 ) {
     private val done = HashMap<String, VatCell>()
+    private val credits = VatCredits(month)
 
     /** Every cell, in the order of the form. */
     fun cells(): List<VatCell> =
@@ -68,10 +69,19 @@ class VatReturnCalculator(
             ?.let { return it }
         return when (def.role) {
             VatCellRole.COEFFICIENT -> month.registrant.coefficient ?: ZERO
-            VatCellRole.COVERED -> amountOf(VatCellRole.TO_PAY).min(month.input.options.carriedCredit).max(ZERO)
+            VatCellRole.COVERED -> amountOf(VatCellRole.TO_PAY).min(credits.usable).max(ZERO)
             VatCellRole.PAID -> amountOf(VatCellRole.TO_PAY) - amountOf(VatCellRole.COVERED)
-            else -> ZERO
+            else -> if (def.afterDeduction) refundDue(def) else ZERO
         }
+    }
+
+    /** What is left of a credit in the last month it could be deducted, less what another refund cell already asks for. */
+    private fun refundDue(def: VatCellDef): BigDecimal {
+        val due = credits.due(amountOf(VatCellRole.COVERED), amountOf(VatCellRole.TO_RECOVER)).map { it.amount }.total()
+        val others =
+            month.pack.returnDef.cells
+                .filter { it.role == VatCellRole.REFUND && it.cell != def.cell }
+        return (due - others.map { cell(it.cell).amount }.total()).max(ZERO)
     }
 
     private fun amountOf(role: VatCellRole): BigDecimal = cell(month.pack.cellOf(role).cell).amount
@@ -86,7 +96,7 @@ class VatReturnCalculator(
                 .filter { it.role == VatCellRole.REFUND }
                 .map { cell(it.cell).amount }
                 .total()
-        val before = month.input.options.carriedCredit
+        val before = credits.before
         val after = before - covered + recover - refund
         return VatResult(
             outcome =
@@ -103,6 +113,7 @@ class VatReturnCalculator(
             refundRequested = refund,
             carriedBefore = before,
             carriedAfter = after,
+            openCredits = credits.after(covered, recover, refund),
         )
     }
 }

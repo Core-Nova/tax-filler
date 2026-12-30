@@ -244,6 +244,7 @@ describe('questions changed by DX16', () => {
       'civil',
       'profession',
       'lawyer',
+      'craft',
       'royalties',
       'farming',
     ]);

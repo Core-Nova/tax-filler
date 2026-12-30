@@ -23,6 +23,7 @@ data class VatPeriodData(
     val period: String,
     val enteredCells: Map<String, BigDecimal>,
     val carriedCredit: BigDecimal?,
+    val carriedCreditMonth: YearMonth?,
     val checked: Step?,
     val approved: Step?,
     val closed: Step?,

@@ -7,6 +7,7 @@ import bg.taxfiller.jurisdictions.bg.y2026.Cases.compute
 import bg.taxfiller.jurisdictions.bg.y2026.Cases.employee
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContain
+import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 
@@ -22,7 +23,8 @@ class ReliefStepsTest {
         val c = compute(employee("20000.00", "2000.00", mapOf("L3" to "yes")))
         c.allowed("working_capacity") shouldBe "4049.43"
         c.taxableBase.toPlainString() shouldBe "15950.57"
-        c.verify shouldContain "relief.working_capacity.amount"
+        // confirmed for 2026 (NRA handbook 2026, fiche II.II.1; L3-18)
+        c.verify shouldNotContain "relief.working_capacity.amount"
     }
 
     @Test
@@ -58,12 +60,12 @@ class ReliefStepsTest {
     }
 
     @Test
-    fun `a child with a disability gets the amount per child, and it is marked to verify`() {
+    fun `a child with a disability gets the amount per child, confirmed for 2026`() {
         val answers = mapOf("S3" to "yes", "L1" to "no", "L2" to "yes")
         val one = compute(employee("20000.00", "2000.00", answers, mapOf("children.count" to "1", "children.disabled_count" to "1")))
         one.reliefs.map { it.key } shouldBe listOf("children", "children_disabled")
         one.allowed("children_disabled") shouldBe "6135.50"
-        one.verify shouldContain "relief.children_disabled.amount"
+        one.verify shouldNotContain "relief.children_disabled.amount"
         one.codes().shouldBeEmpty()
         val two = compute(employee("30000.00", "2000.00", answers, mapOf("children.count" to "2", "children.disabled_count" to "2")))
         two.allowed("children_disabled") shouldBe "12271.00"
@@ -231,7 +233,7 @@ class ReliefStepsTest {
         val details = mapOf("relief.mortgage.interest" to "2000.00", "relief.mortgage.principal" to "102258.38")
         val c = compute(employee("20000.00", "2000.00", MORTGAGE, details))
         c.allowed("mortgage_interest") shouldBe "1000.00"
-        c.verify shouldContain "relief.mortgage.principal_cap"
+        c.verify shouldNotContain "relief.mortgage.principal_cap"
     }
 
     @Test

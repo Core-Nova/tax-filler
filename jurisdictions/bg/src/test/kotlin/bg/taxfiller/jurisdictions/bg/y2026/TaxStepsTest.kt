@@ -14,6 +14,7 @@ import io.kotest.matchers.collections.shouldNotBeEmpty
 import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
+import io.kotest.matchers.string.shouldContain
 import org.junit.jupiter.api.Test
 
 private fun rentAnswers(
@@ -53,7 +54,8 @@ class TaxStepsTest {
     fun `the cashless credit is capped`() {
         val c = compute(input(rentAnswers("400000.00", "L8" to "yes")))
         c.tax.credits.toPlainString() shouldBe "255.65"
-        c.verify shouldContainAll listOf("credit.cashless.cap", "credit.cashless.rate")
+        // both confirmed for 2026 (NRA handbook 2026, fiche II.II.9; L3-18)
+        c.verify.filter { it.startsWith("credit.cashless") }.shouldBeEmpty()
     }
 
     @Test
@@ -72,7 +74,14 @@ class TaxStepsTest {
         c.tax.discount.eligible shouldBe true
         c.tax.discount.amount
             .toPlainString() shouldBe "27.00"
-        c.verify shouldContainAll listOf("discount.cap", "discount.rate")
+        // both confirmed for 2026 (чл. 53, ал. 6; L3-18), and the condition stands beside the amount (L3-13)
+        c.verify.filter { it.startsWith("discount") }.shouldBeEmpty()
+        val label =
+            c.steps
+                .single { it.id == "discount" }
+                .label.bg
+        label shouldContain "по електронен път"
+        label shouldContain "до 31 март"
     }
 
     @Test
@@ -215,7 +224,7 @@ class TaxStepsTest {
                 ),
             )
         self.equalisation shouldNotBe null
-        self.codes() shouldBe listOf("company_income_missing")
+        self.codes() shouldBe listOf("company_income_missing", "selfinsured_kind_missing")
     }
 
     @Test

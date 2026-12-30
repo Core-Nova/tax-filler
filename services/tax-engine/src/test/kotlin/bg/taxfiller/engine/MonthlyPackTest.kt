@@ -13,6 +13,7 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
 import org.junit.jupiter.api.Test
 import java.math.BigDecimal
 import java.time.DayOfWeek
@@ -64,6 +65,15 @@ class MonthlyPackTest {
         "${totals.tax}" shouldBe "266.93"
         "${totals.net}" shouldBe "2402.35"
         "${totals.employerContributions}" shouldBe "454.08"
+    }
+
+    @Test
+    fun `a civil servant in labour category two has the occupational fund and the three points more`() {
+        val contract = january.contract.copy(insuredKind = "05", category = 2, floorRow = null, professionGroup = null)
+        val computed = PayrollCalculator(payroll).compute(january.copy(contract = contract, basicPay = BigDecimal("2000.00")))
+        computed.contributions.single { it.kind == "PROFESSIONAL" }.run { "$employerPercent $employer" } shouldBe "7 140.00"
+        computed.contributions.single { it.kind == "SOCIAL" }.employerPercent shouldBe "13.92"
+        payroll.verify(computed.topics).map { it.key } shouldNotContain "state_category_points"
     }
 
     @Test
@@ -128,6 +138,22 @@ class MonthlyPackTest {
         effective("vat_return_monthly", "2027-12") shouldBe LocalDate.of(2028, 1, 14)
         effective("property_tax_discount", "2027") shouldBe LocalDate.of(2027, 5, 31)
         effective("annual_personal_return", "2027") shouldBe LocalDate.of(2028, 5, 2)
+    }
+
+    @Test
+    fun `the tax on food vouchers of 2027 is paid by the end of the next month`() {
+        // ЗДДФЛ чл. 65, ал. 18; 28 February 2027 is a Sunday
+        effective("food_voucher_tax_monthly", "2027-01") shouldBe LocalDate.of(2027, 3, 1)
+        packs.deadlines(key).serviceKeysOf("food_voucher_tax_monthly") shouldBe listOf("payroll", "employer_annual_reports")
+        packs.deadlines(PackPaths.of(2026)).deadline("food_voucher_tax_monthly") shouldBe null
+    }
+
+    @Test
+    fun `the text on the property tax has the discount date of its own rule`() {
+        val tax = packs.obligations(key).obligations.first { it.key == "property_tax" }
+        effective("property_tax_discount", "2027") shouldBe LocalDate.of(2027, 5, 31)
+        tax.note!!.byLanguage.getValue("bg") shouldContain "31 май 2027"
+        tax.note!!.byLanguage.getValue("en") shouldContain "31 May 2027"
     }
 
     @Test

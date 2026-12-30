@@ -20,6 +20,9 @@ class VatChecked(
     val pack: VatPack = month.pack
     private val amounts = cells.associate { it.cell to it.amount }
 
+    /** The credit of earlier months and how long it may be deducted. */
+    val credits: VatCredits = VatCredits(month)
+
     /** The records of every file this month needs. */
     val records: List<VatFileRecords> by lazy { VatRecords.of(this) }
 

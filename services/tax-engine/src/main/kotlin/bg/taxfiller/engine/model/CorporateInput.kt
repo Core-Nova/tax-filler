@@ -93,11 +93,17 @@ data class CorporateDonation(
     val ref: String? = null,
 )
 
-/** Interest that counts for thin capitalisation, with the average debt and equity of the year. */
+/**
+ * Interest that counts for thin capitalisation ([expense]), with the average debt and equity of the year. [allExpense]: every interest
+ * expense, that of banks and leases too, for the result before interest and for the net borrowing cost; left out: [expense].
+ */
 data class CorporateInterest(
     @param:JsonDeserialize(using = DecimalTextDeserializer::class)
     @get:JsonSerialize(using = MoneySerializer::class)
     val expense: BigDecimal,
+    @param:JsonDeserialize(using = DecimalTextDeserializer::class)
+    @get:JsonSerialize(using = MoneySerializer::class)
+    val allExpense: BigDecimal? = null,
     @param:JsonDeserialize(using = DecimalTextDeserializer::class)
     @get:JsonSerialize(using = MoneySerializer::class)
     val income: BigDecimal = Amounts.NONE,
@@ -269,7 +275,11 @@ data class CorporateYearEnd(
     val staff: Int,
 )
 
-/** Year ends for the size category and the audit test. [category]: the one of the first year when it is known. */
+/**
+ * Year ends for the size category and the audit test. [category]: the one of the first year when it is known. [financingReceived]:
+ * received in the year plus what earlier years left unused at its end. [adoptionMediation]: a public-benefit organisation that mediates
+ * in international adoption.
+ */
 data class CorporateSizeInput(
     val entityKind: String,
     val years: List<CorporateYearEnd>,
@@ -279,6 +289,7 @@ data class CorporateSizeInput(
     @param:JsonDeserialize(using = DecimalTextDeserializer::class)
     @get:JsonSerialize(using = MoneySerializer::class)
     val financingReceived: BigDecimal? = null,
+    val adoptionMediation: Boolean = false,
 ) {
     override fun toString(): String = "CorporateSizeInput(entityKind=$entityKind)"
 }

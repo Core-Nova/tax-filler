@@ -159,7 +159,7 @@ The order follows the form instructions for the year (`verify` against the 2026 
      `cost`, `trade_date`, `venue`, `regulated_market`, `currency`): code 508 (shares, government securities, bonds,
      derivatives, other), 5082 (crypto), 509 (forex) from `asset_kind`, else the typed `income_code`, else 508.
      `regulated_market` exempts only shares/fund units and government securities (and lots without a kind, as before)
-     (чл. 13, ал. 1, т. 3, § 1, т. 11 ДР); on another kind it is WARNING `regulated_market_not_exempt` and the lot is taxed.
+     (чл. 13, ал. 1, т. 3, § 1, т. 11 ДР; it stands for a regulated or a growth market, a fund redemption and a tender offer, L3-03); on another kind it is WARNING `regulated_market_not_exempt` and the lot is taxed.
      The taxed lots make `securities` (rows per code with `proceeds`, `cost`, `gains`, `losses`; `gains`, `losses`, `net`
      = gains - losses never below 0 across all codes, `expenses` = 10% of `net`, `taxable` = net - expenses; чл. 33, ал. 3
      and 4) and one `TRANSFER` income (gross Σ proceeds, expenses Σ cost + `expenses`). Taxed gains join the base at the
@@ -172,7 +172,7 @@ The order follows the form instructions for the year (`verify` against the 2026 
    due for the year feed step 3 (they come off the freelance incomes). See "Decisions during build".
 3. **Contributions** paid by the person reduce the base of the category they belong to.
 4. **Total annual base** = sum of `taxable` of all non-final incomes.
-5. **Reliefs** (H19) in the order of the parameter `relief.order` (чл. 21 fixes the first five: чл. 18, 19, 20, 22в, 22г; donations, mortgage interest and home repair follow, provisional; the home repair cap is per home and shared by co-owners: the person takes the whole cap, or the part named in answer L9C when another co-owner claims; the conditions of чл. 22е, ал. 1 are L9E (work by a person or firm resident in Bulgaria or the EU/EEA), L9F (the home is not in a trader's enterprise) and L9G (not related to whoever did the work), and the relief is left out while one is not met; FX11, DX11); each one computes
+5. **Reliefs** (H19) in the order of the parameter `relief.order` (чл. 18, 19, 20, 22в, 22г, then donations, mortgage interest and home repair: our choice, provisional, because чл. 21 orders the tax bases and not the reliefs, L3-14; the home repair cap is per home and shared by co-owners: the person takes the whole cap, or the part named in answer L9C when another co-owner claims; the conditions of чл. 22е, ал. 1 are L9E (work by a person or firm resident in Bulgaria or the EU/EEA), L9F (the home is not in a trader's enterprise) and L9G (not related to whoever did the work), and the relief is left out while one is not met; FX11, DX11); each one computes
    `claimed` from answers and items, `allowed` after its cap (fixed amount, % of the base,
    65% overall cap for donations); the running base never goes below 0; unused relief is lost, except the children
    reliefs of a first parent: their unused part is `remainder`, for the other parent (DX21, see "Decisions during build").
@@ -369,7 +369,7 @@ reading was taken; change them here first, then in code.
   stay in "Your details" (form 2005); the engine gets amounts only. Form rows `app10.children.used_by_other` (VI.4),
   `app10.children.claimed` (VI.5), `app10.children.allowed` (now IX.7), `app10.children.remainder` (no form row), the same
   for `children_disabled` (VII.3, VII.4, IX.8). `[verify]`: the instructions compare the relief with the sum of the bases;
-  the engine takes the part the base could not take after the earlier reliefs of чл. 21 (Part IX column 3 − column 4).
+  the engine takes the part the base could not take after the reliefs before it in `relief.order` (Part IX column 3 − column 4).
   Goldens 50, 69, 70.
 - **Donations from documents (J08).** `DonationsRelief` reads `donation` items (`recipient_class` low, mid or high, and
   `amount`; one per donation) and sums the amounts per class before the class caps (5%, 15%, 50% of the total base) and
@@ -464,7 +464,9 @@ reading was taken; change them here first, then in code.
   `discount.rate` of the whole result (row 9), capped; `toPayAfter` = result - amount (row 11). Filing electronically and paying by 31 March is the person's part: the engine has no
   clock and does not check dates.
 - **Steps** carry `refs` as well as `inputs`: income steps are `income.<income id>`, then `base.total`, one
-  `relief.<key>` per relief, `base.taxable`, `tax.due`, `credit.cashless`, `tax.result`, `discount`.
+  `relief.<key>` per relief, `base.taxable`, `tax.due`, `credit.cashless`, `tax.result`, `discount`. A pack with the parameter
+  `payment.euro_rate` (BG/2025: declared in leva, paid in euro; L3-16) adds `payment.euro.to_pay` or `payment.euro.to_refund`: the
+  value is form row 11 or 12 in the return's currency, the label names the euro amount.
 - **Responses.** `validate` and `missing` also echo `currency`. `equalisation` is `null` unless the person is self-insured (H16). `Computation` has the extra `transfers` (H18), `securities` (Appendix 5 Table 2, null when no lot was taxed; DX13) and the
   field `appendices` (form Part III) and a form row has `label` and `refs` besides `code` and `value`.
 - **`missing` QUESTION** lists every applicable question without a valid answer, in questionnaire order; DOCUMENT
@@ -473,7 +475,9 @@ reading was taken; change them here first, then in code.
   held up to a year, or "something else" sold; H18 computes the rest), ERROR `sale_item_missing`, ERROR
   `sale_currency_not_converted`, ERROR `sale_share_invalid`, WARNINGs `sale_gift_cost_zero`, `sale_cost_before_1998`,
   `sale_received_above_price`, `regulated_market_not_exempt`, `sale_code_mismatch` (DX13, DX14), WARNING `selfinsured_unsure` (F3 "not sure"), WARNING `selfinsured_months_assumed`,
-  ERROR `selfinsured_months_invalid`, ERROR `non_resident_not_supported` (S2 "no"), WARNING `resident_unsure`. ERROR `answer_missing`
+  WARNINGs `selfinsured_kind_missing`, `selfinsured_employment_estimate`, `selfinsured_farming_mixed` (L3-04 to L3-07), WARNINGs
+  `sale_exemption_choice` and `sale_other_home_missing` (L3-02), WARNINGs `holdings_abroad_not_prepared` and `loans_not_prepared`
+  (S7; Appendices 8 and 11 are not prepared, L3-10), ERROR `selfinsured_months_invalid`, ERROR `non_resident_not_supported` (S2 "no"), WARNING `resident_unsure`. ERROR `answer_missing`
   when an answer the computation needs is absent (for home repair: L9A, L9B, L9C when it applies, L9E, L9F, L9G; for the
   mortgage: L7B), WARNING `relief_spouse_claims` (L7B "yes": the spouse uses the young-family relief, DX12b), WARNING
   `relief_contractor_condition` (L9E "another country" or "not sure", or L9G "no" or "not sure": home repair not applied),
@@ -497,23 +501,28 @@ The skills are short on both; the simplest reading was taken and every number is
 `verify`). The rule pack questions are unchanged here (version 2026.0.4; 2026.0.5 since FX11 added the home repair follow-ups L9A to L9D); `form.yaml` was 2026.0.2 (2026.1.0 since FX05 to FX07) and `documents.yaml` gained
 two document types.
 
-- **Self-insured balance (H16)** runs when F3 is "yes" and F6 (chosen monthly insurable income) and F7 (months) are
-  answered. Activity income = sum of `gross - statutoryExpenses` of the freelance incomes. Months are the detail
-  `selfinsured.months` (comma list, as many as F7), else the first F7 months with WARNING `selfinsured_months_assumed`.
+- **Self-insured balance (H16; L3-04 to L3-08)** runs when F3 is "yes" and F6 (chosen monthly insurable income; not needed with
+  F6A `minimum`, then each month's own minimum) and F7 (months) are answered. Activity income = sum of `gross - statutoryExpenses` of the freelance incomes. Months are the answer F7A, else the detail
+  `selfinsured.months` (comma list), as many as F7, else the first F7 months with WARNING `selfinsured_months_assumed`.
   Each month reads its own `selfinsured.income.min|max` (date ranges: 2026-01-01..07-31 and from 2026-08-01). Final
-  insurable income = activity income held between the sum of the minima and the sum of the maxima. Income from
+  insurable income = the activity income in equal parts over the months, each part held between the minimum and maximum of its
+  month, then summed (КСО чл. 6, ал. 9). With employment it is an estimate, with WARNING `selfinsured_employment_estimate`: income from
   employment (`gross` of the employment incomes) counts towards the maximum (cap = sum of maxima less it, not below 0)
   and then no minimum applies; `limit` says which bound hit (`NONE|MINIMUM|MAXIMUM|EMPLOYMENT`). Contributions due =
   19.8% pension + 8% health on it, each rounded to 2 places; advance paid = the same rates on F6 x months (F6 as
   stated, not clamped); `balance = due - advancePaid` (below 0 overpaid). The contributions due for the year, not
   only the balance, come off the freelance incomes (`Income.contributions`), in turn, never below zero on one income.
-  The balance is not part of `tax.result`: it is paid to the NRA with Declaration 6. Optional sickness and maternity
-  (3.5%) is not computed (no question asks for it).
+  The balance is not part of `tax.result`: it is paid to the NRA with Declaration 6. F3A decides the
+  rates: `pension_health`, `sickness` (3.5% more, `sicknessDue`), `health_only`; without the answer the first one, with a WARNING.
+  Codes 301 and 3011 (`selfinsured.codes.no_final`) have no final income: `equalisation` is null, no form 2004, and the advance
+  contributions come off the base (step `selfinsured.advance`); next to other activities also WARNING `selfinsured_farming_mixed`.
 - **Sales (H18)** need amounts the questionnaire does not collect, so they come from confirmed document items:
   `notary_deed` (one per property sold) and `broker_statement` (one per lot), both typed (`scanned: false`) and
   required by P1. Exemptions come from the answers P2, P3, P3A for a single property, and from the item fields
-  `holding` (`lt3|3to5|gt5`), `home`, `land` when there are several; P3A "no" counts as the home exemption already used.
-  Slots (`sale.realestate.exempt.home_max|other_max`) are used in item order. A taxed sale without its document is
+  `holding` (`lt3|3to5|gt5`), `home`, `land` when there are several; P3A "no" counts as the home exemption already used
+  only while at most one home is entered (WARNING `sale_other_home_missing`). The places (`sale.realestate.exempt.home_max|other_max`)
+  are shared out over all sales: a home held 3 to 5 years takes the one for a home before a home held over 5; otherwise item
+  order, with WARNING `sale_exemption_choice` naming the entries when a sale with the same right is left taxed (L3-02). A taxed sale without its document is
   ERROR `sale_item_missing`; an exempt property without a deed costs nothing and raises nothing. Amounts in another
   currency than the pack's are not converted (ERROR `sale_currency_not_converted`, item left out). Exempt gains and the
   losses of exempt lots are reported in appendix 5 but neither add to the base nor offset anything.

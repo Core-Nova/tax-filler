@@ -432,6 +432,29 @@ describe('the return and VIES', () => {
     expect(sent.find((c) => c.method === 'PATCH')?.body).toEqual({
       enteredCells: { '33': '0.85' },
       carriedCredit: null,
+      carriedCreditMonth: null,
+    });
+  });
+
+  it('sends the month a carried credit is from, and refuses one that is not earlier', async () => {
+    const sent = vatBff({
+      ...monthAnswers(),
+      [`PATCH ${V1}/vat/periods/${PERIOD}`]: { body: period() },
+    });
+    show('return');
+    await waitFor(() => dom.getByTestId('vat-entered-credit-month'));
+    typeIn('vat-entered-credit', '700');
+    typeIn('vat-entered-credit-month', '12.2099');
+    click('vat-entered-save');
+    expect(sent.some((c) => c.method === 'PATCH')).toBe(false);
+    typeIn('vat-entered-credit-month', '1.2020');
+    click('vat-entered-save');
+    await waitFor(() => {
+      expect(sent.some((c) => c.method === 'PATCH')).toBe(true);
+    });
+    expect(sent.find((c) => c.method === 'PATCH')?.body).toMatchObject({
+      carriedCredit: '700.00',
+      carriedCreditMonth: '2020-01',
     });
   });
 

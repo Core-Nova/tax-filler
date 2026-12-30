@@ -19,11 +19,14 @@ import bg.taxfiller.engine.model.CorporatePersonalUse
 import bg.taxfiller.engine.model.CorporateReturnInput
 import bg.taxfiller.engine.model.CorporateSocialExpense
 import bg.taxfiller.engine.model.CorporateSummary
+import bg.taxfiller.engine.model.CorporateUseMethod
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.dataformat.yaml.YAMLFactory
 import io.kotest.matchers.collections.shouldContain
+import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
 import org.junit.jupiter.api.DynamicTest
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestFactory
@@ -120,6 +123,83 @@ class CorporateReturnTest {
             compute(company.copy(interest = CorporateInterest(money("3000001"), averageDebt = money("1"), averageEquity = money("1"))))
         codes(large.findings) shouldContain "interest_limit"
         large.blocked shouldBe true
+    }
+
+    @Test
+    fun `the result before interest leaves out all interest, bank interest too`() {
+        // ЗКПО чл. 43, ал. 1: profit 10 000 after 40 000 bank interest and 60 000 of the owner's loan; 0.75 x 110 000 is above 60 000
+        val statements = company.statements.copy(income = money("210000"))
+        val owner = CorporateInterest(money("60000"), averageDebt = money("400001"), averageEquity = money("100000"))
+        val result = { interest: CorporateInterest -> compute(company.copy(statements = statements, interest = interest)) }
+        val asked = result(owner.copy(allExpense = money("100000")))
+        asked.summary.increases.signum() shouldBe 0
+        codes(asked.findings) shouldNotContain "interest_total_missing"
+        // without the figure only the loan is known: 60 000 - 0.75 x 70 000
+        val unknown = result(owner)
+        "${unknown.summary.increases}" shouldBe "7500.00"
+        codes(unknown.findings) shouldContain "interest_total_missing"
+    }
+
+    @Test
+    fun `the limit of three million counts every borrowing cost`() {
+        val bank = CorporateInterest(money("0"), allExpense = money("3000000.01"))
+        codes(compute(company.copy(interest = bank)).findings) shouldContain "interest_limit"
+        codes(compute(company.copy(interest = bank.copy(income = money("0.01")))).findings) shouldNotContain "interest_limit"
+    }
+
+    private fun vouchers(publicDebts: Boolean?) =
+        compute(
+            company.copy(
+                expenseTax =
+                    CorporateExpenseTaxInput(
+                        social = listOf(CorporateSocialExpense("food_vouchers", money("6135.60"), 60)),
+                        publicDebts = publicDebts,
+                    ),
+            ),
+        )
+
+    @Test
+    fun `food vouchers are free of tax only without enforceable public debts`() {
+        // ЗКПО чл. 209а, ал. 1, т. 2 and чл. 214, ал. 3
+        "${vouchers(true).summary.expenseTax}" shouldBe "613.56"
+        vouchers(false).summary.expenseTax.signum() shouldBe 0
+        "${vouchers(null).summary.expenseTax}" shouldBe "613.56"
+        codes(vouchers(null).findings) shouldContain "expense_debts_unknown"
+    }
+
+    private fun use(use: CorporatePersonalUse) =
+        "${compute(
+            company.copy(expenseTax = CorporateExpenseTaxInput(personalUse = listOf(use), taxedByCompany = true)),
+        ).summary.expenseTax}"
+
+    @Test
+    fun `private use of real estate is split by area or hours, and another asset by a documented share`() {
+        // ЗКПО чл. 215а, ал. 3: a flat used wholly by the manager; ал. 4: 20 percent or a documented share
+        val home = CorporatePersonalUse("real_estate", money("10000"), CorporateUseMethod.UNITS, privateUnits = 80, totalUnits = 80)
+        use(home) shouldBe "300.00"
+        use(home.copy(privateUnits = 20)) shouldBe "75.00"
+        val laptop = CorporatePersonalUse("other_asset", money("10000"))
+        use(laptop) shouldBe "60.00"
+        use(laptop.copy(method = CorporateUseMethod.UNITS, privateUnits = 1, totalUnits = 10)) shouldBe "30.00"
+    }
+
+    @Test
+    fun `one line for several people cannot show that nobody passed the limit`() {
+        // ЗКПО чл. 213, ал. 2: 50.00 for one person and 10.00 for another is 19.32 taxable, pooled it is nothing
+        val social = { months: Int ->
+            CorporateExpenseTaxInput(social = listOf(CorporateSocialExpense("insurance", money("60"), months)), publicDebts = false)
+        }
+        codes(compute(company.copy(expenseTax = social(2))).findings) shouldContain "expense_pooled"
+        codes(compute(company.copy(expenseTax = social(1))).findings) shouldNotContain "expense_pooled"
+    }
+
+    @Test
+    fun `a hidden distribution tells of the five percent and its date`() {
+        val hidden = CorporateAdjustment("HIDDEN_DISTRIBUTION", CorporateDirection.INCREASE, money("10000"))
+        val finding = compute(company.copy(adjustments = listOf(hidden))).findings.first { it.code == "corporate.hidden_distribution" }
+        finding.text.byLanguage.getValue("bg") shouldContain "5 на сто"
+        finding.text.byLanguage.getValue("en") shouldContain "5 percent"
+        finding.legalRef.orEmpty() shouldContain "чл. 65, ал. 3"
     }
 
     @Test

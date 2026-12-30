@@ -240,3 +240,35 @@
       employerCost: '2530.00',
     }
   findings: []
+- name: social expenses in cash on top of the minimum insurable income (НЕВДПОВ чл. 2, ал. 5)
+  input:
+    period: '2026-11'
+    contract:
+      {
+        insuredKind: '01',
+        birthGroup: AFTER_1959,
+        floorRow: 70,
+        professionGroup: 1,
+        accidentActivity: '62',
+      }
+    basicPay: '800.00'
+    items: [{ kind: SOCIAL_EXPENSE_CASH, amount: '150.00' }]
+  lines: { BASIC: '800.00', SOCIAL_EXPENSE_CASH: '150.00' }
+  insurable: ['1086.00', FLOOR] # 936.00 + 150.00
+  contributions:
+    SOCIAL: ['1086.00', '118.59', '91.01']
+    ACCIDENT: ['1086.00', '4.34', '0.00']
+    UNIVERSAL: ['1086.00', '30.41', '23.89']
+    HEALTH: ['1086.00', '52.13', '34.75']
+  totals:
+    {
+      gross: '950.00',
+      nonTaxable: '0.00',
+      employeeContributions: '149.65',
+      tax: '80.04',
+      deductions: '0.00',
+      net: '720.31',
+      employerContributions: '205.47',
+      employerCost: '1155.47',
+    }
+  findings: []

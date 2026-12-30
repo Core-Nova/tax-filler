@@ -14,4 +14,5 @@ data class PayrollInsurableIncome(
     val capLeft: String,
     val amount: String,
     val reason: String,
+    val outsideFloor: String? = null,
 )

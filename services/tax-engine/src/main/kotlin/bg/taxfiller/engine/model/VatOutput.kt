@@ -67,7 +67,7 @@ data class VatVies(
 
 enum class VatOutcome { TO_PAY, TO_REFUND, CARRIED_OVER, NOTHING_DUE }
 
-/** The result of the month in money: what is paid, asked back and left open for the next months. */
+/** The result of the month in money: what is paid, asked back and left open for the next months, by month of origin in [openCredits]. */
 data class VatResult(
     val outcome: VatOutcome,
     @get:JsonSerialize(using = MoneySerializer::class) val toPay: BigDecimal,
@@ -77,6 +77,7 @@ data class VatResult(
     @get:JsonSerialize(using = MoneySerializer::class) val refundRequested: BigDecimal,
     @get:JsonSerialize(using = MoneySerializer::class) val carriedBefore: BigDecimal,
     @get:JsonSerialize(using = MoneySerializer::class) val carriedAfter: BigDecimal,
+    val openCredits: List<VatOpenCredit>,
 )
 
 /** A sentence for a person with a stable [key]: an unconfirmed rule, a check that was not made, a reason to decide. */

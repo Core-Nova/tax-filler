@@ -150,7 +150,7 @@ class DeclarationAmountChecks(
         val amount = row.amountOrZero(D1.INSURABLE)
         val days = row.number(D1.WORKED_DAYS) + row.number(D1.EMPLOYER_SICK_DAYS)
         val exempt = row.kind in setOf(D1.HEALTH_ONLY_KIND, D1.TAX_ONLY_KIND) || limits?.capLeft?.signum() == 0
-        val least = if (pack.insuredKind(row.kind.orEmpty())?.floor == true) limits?.run { floor.min(capLeft) } else null
+        val least = if (pack.insuredKind(row.kind.orEmpty())?.floor == true) limits?.least else null
         return broken(
             ("D1-09" to D1.INSURABLE) to (!exempt && (days > 0) != (amount.signum() > 0)),
             ("D1-10" to D1.INSURABLE) to

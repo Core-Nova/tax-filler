@@ -100,7 +100,7 @@ class InterviewTest {
                     noReliefs,
             )
         asked shouldContainExactly
-            listOf("S1", "S2", "E1", "E4", "E5", "S4", "S3", "L1", "L2", "L3", "L4", "L5", "L6", "L7", "L8", "L9", "L10")
+            listOf("S1", "S2", "S7", "E1", "E4", "E5", "S4", "S3", "L1", "L2", "L3", "L4", "L5", "L6", "L7", "L8", "L9", "L10")
     }
 
     @Test
@@ -146,16 +146,55 @@ class InterviewTest {
                     "F1" to "profession",
                     "F2" to listOf("companies", "individuals"),
                     "F3" to "yes",
+                    "F3A" to "pension_health",
                     "F4" to "self",
                     "F5" to "12000.00",
+                    "F6A" to "amount",
                     "F6" to "620.20",
                     "F7" to 12,
                 ) + noReliefs,
             )
         asked shouldContainExactly
-            listOf("S1", "S2", "F1", "F2", "F3", "F4", "F5", "F6", "F7", "S4", "S3", "L3", "L4", "L5", "L6", "L7", "L8", "L9", "L10")
+            listOf("S1", "S2", "S7", "F1", "F2", "F3", "F3A", "F4", "F5", "F6A", "F6", "F7", "S4", "S3") + (3..10).map { "L$it" }
         // no child questions without children
         asked shouldNotContain "L1"
+    }
+
+    @Test
+    fun `the months are asked only below twelve, and no amount when the minimum was paid (L3-08)`() {
+        val base =
+            mapOf(
+                "S1" to listOf("freelance"),
+                "S2" to "yes",
+                "S3" to "no",
+                "F1" to listOf("civil"),
+                "F2" to listOf("companies"),
+                "F3" to "yes",
+                "F3A" to "sickness",
+                "F4" to "none",
+                "F6A" to "minimum",
+                "F7" to 5,
+                "F7A" to listOf("8", "9", "10", "11", "12"),
+            ) + noReliefs
+        walk(base).filter { it.startsWith("F") } shouldContainExactly listOf("F1", "F2", "F3", "F3A", "F4", "F6A", "F7", "F7A")
+        walk(base + mapOf("F7" to 12)) shouldNotContain "F7A"
+    }
+
+    @Test
+    fun `answers given before the new questions still count`() {
+        val before =
+            mapOf(
+                "S1" to listOf("freelance", "abroad"),
+                "S2" to "yes",
+                "F1" to "civil",
+                "F3" to "yes",
+                "F6" to "800.00",
+                "F7" to 5,
+                "A4" to "yes",
+            )
+        // one amount (F6), the count of months and the older question A4 are not retired by questions that have no answer yet
+        interview.next(before).obsolete.shouldBeEmpty()
+        interview.effective(before).keys shouldBe before.keys
     }
 
     @Test
@@ -207,11 +246,15 @@ class InterviewTest {
                 "F1" to listOf("farming", "civil"),
                 "F1A" to "other",
                 "F2" to listOf("companies", "individuals", "abroad"),
+                "S7" to listOf("large_loan"),
                 "F3" to "yes",
+                "F3A" to "pension_health",
                 "F4" to "both",
                 "F5" to "100",
+                "F6A" to "amount",
                 "F6" to "700",
                 "F7" to 6,
+                "F7A" to listOf("1", "2", "3", "4", "5", "6"),
                 "R1" to "2",
                 "R2" to "both",
                 "R3" to "100",
@@ -261,15 +304,16 @@ class InterviewTest {
             val asked = walk(everything + mapOf("S1" to picked))
             asked.toSet().size shouldBe asked.size
         }
-        // all of them at once asks every question in the pack, except the "none of these" path S5 to S7
-        val noneOnly = setOf("S5", "S6", "S7")
+        // all of them at once asks every question in the pack, except the "none of these" path S5 and S6, and A4, which S7 replaced
+        val noneOnly = setOf("S5", "S6", "A4")
         walk(everything + mapOf("S1" to types)).size shouldBe pack.questions.count { it.key !in noneOnly }
     }
 
     @Test
     fun `changing an earlier answer retires the answers that depended on it`() {
         val answers =
-            mapOf<String, Any?>("S1" to listOf("rent"), "S2" to "yes", "S3" to "no", "R1" to "1", "R2" to "individual", "R3" to "5000")
+            mapOf<String, Any?>("S1" to listOf("rent"), "S2" to "yes", "S7" to listOf("none")) +
+                mapOf("S3" to "no", "R1" to "1", "R2" to "individual", "R3" to "5000")
         interview.next(answers).obsolete.shouldBeEmpty()
 
         // the user goes back and says they were employed, not a landlord
@@ -278,7 +322,7 @@ class InterviewTest {
         step.obsolete shouldContainExactly listOf("R1", "R2", "R3")
         step.question!!.key shouldBe "E1"
         // answers that still apply are kept
-        step.progress.answered shouldBe 3
+        step.progress.answered shouldBe 4
     }
 
     @Test
@@ -301,10 +345,14 @@ class InterviewTest {
     fun `progress and block states follow the answers`() {
         val start = interview.next(emptyMap())
         start.blocks.first().state shouldBe "current"
-        val mid = interview.next(mapOf("S1" to listOf("employed"), "S2" to "yes", "S3" to "no", "E1" to "1", "E4" to "yes", "E5" to "no"))
+        val mid =
+            interview.next(
+                mapOf("S1" to listOf("employed"), "S2" to "yes", "S3" to "no", "E1" to "1") +
+                    noReliefs.filterKeys { it in setOf("S7", "E4", "E5") },
+            )
         mid.blocks.map { it.key to it.state } shouldContainExactly
             listOf("situation" to "done", "employment" to "done", "reliefs" to "current")
-        mid.progress.answered shouldBe 6
+        mid.progress.answered shouldBe 7
         (mid.progress.total > mid.progress.answered) shouldBe true
     }
 

@@ -6,6 +6,7 @@ import bg.taxfiller.engine.model.CorporatePaymentTax
 import bg.taxfiller.engine.model.CorporateWithholdingComputed
 import bg.taxfiller.engine.model.CorporateWithholdingInput
 import bg.taxfiller.engine.model.CorporateWithholdingPeriod
+import bg.taxfiller.engine.model.RuleDueDate
 import bg.taxfiller.engine.model.RuleFinding
 import bg.taxfiller.engine.rules.DueDates
 import java.math.BigDecimal
@@ -28,6 +29,7 @@ class CorporateWithholdingCalculator(
         return CorporateWithholdingComputed(
             payments = payments,
             periods = periods(payments),
+            yearly = yearly(input),
             amount = amount,
             tax = tax,
             net = amount - tax,
@@ -70,6 +72,12 @@ class CorporateWithholdingCalculator(
             val keys = own.flatMap { requireNotNull(pack.payment(it.kind)).deadlines }.distinct()
             CorporateWithholdingPeriod(period, own.fold(Amounts.NONE) { sum, p -> sum + p.tax }, keys.mapNotNull { dates.of(it, period) })
         }
+
+    /** A treaty applied without a request to the tax authority is declared once a year. */
+    private fun yearly(input: CorporateWithholdingInput): List<RuleDueDate> {
+        val applied = input.payments.any { treatyApplies(it, def(it)) && total(it) <= rules.treatyRequestAbove }
+        return if (applied) rules.treatyDeadlines.flatMap(dates::of) else emptyList()
+    }
 
     /** What must be there before profit is distributed; asked once for all dividends. */
     private fun distribution(input: CorporateWithholdingInput): List<RuleFinding> {

@@ -1,0 +1,52 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off (Q11).
+# Expected values worked by hand from the BG/2026 parameters (euro, EUR; rate 10%, rounding half up at the
+# row), not copied from the engine.
+# Only one home held over 3 years is exempt (б. "а"); neither is held over 5. The act does not say which one: the first entry
+# is taken and WARNING sale_exemption_choice names the choice (L3-02).
+#   home 1    150000.00 - 120000.00 = 30000.00 exempt
+#   home 2    100000.00 - 80000.00 = 20000.00; 10% = 2000.00; taxable 18000.00; tax due 1800.00
+# Before L3-02 both were taxed with P3A "no": 45000.00 x 10% = 4500.00.
+name: 'Two homes held four years sold in one year, the first is exempt and the choice is warned'
+status: engineering
+input:
+  answers:
+    S1: [sale]
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    S7: [none]
+    P1: [realestate]
+    P2: 3to5
+    P3: 'yes'
+    P3A: 'no'
+    P4: '2020-05-01'
+  items:
+    - {
+        id: item-1,
+        docType: notary_deed,
+        source: TYPED,
+        fields:
+          { sale_price: '150000.00', acquisition_cost: '120000.00', holding: 3to5, home: 'yes' },
+      }
+    - {
+        id: item-2,
+        docType: notary_deed,
+        source: TYPED,
+        fields:
+          { sale_price: '100000.00', acquisition_cost: '80000.00', holding: 3to5, home: 'yes' },
+      }
+  details: {}
+expected:
+  /transfers/0/exemption: 'home_over_3y'
+  /transfers/1/taxable: '18000.00'
+  /totalBase: '18000.00'
+  /tax/due: '1800.00'
+issueCodes: [sale_exemption_choice]

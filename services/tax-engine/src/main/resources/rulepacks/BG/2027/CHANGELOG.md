@@ -2,6 +2,12 @@
 
 One entry per released version, newest first (rules: services/tax-engine/README.md, "Released versions").
 
+## 2027.0.2 (draft, not released)
+
+- Legal review of December 2026: what 2026.6.0 changes in payroll, VAT, deadlines and obligations, for 2027 too. For 2027 only:
+  `food_voucher_tax_monthly` (ЗДДФЛ чл. 65, ал. 18, the end of the month after), the text on the property tax names 31 May 2027 like its deadline, and the
+  notes on reduced working capacity (440 euro a month) and on the voucher tax say what the act gives.
+
 ## 2027.0.1 (draft, not released)
 
 - TX26: the rules of the months of 2027 (`scope: monthly` in `pack.yaml`), authored as a copy of BG/2026 2026.4.0. There is no

@@ -5,6 +5,7 @@ import bg.taxfiller.engine.model.CivilContractComputed
 import bg.taxfiller.engine.model.CivilContractInput
 import bg.taxfiller.engine.model.CivilInsurance
 import bg.taxfiller.engine.model.PayrollContribution
+import bg.taxfiller.engine.model.PayrollFinding
 import bg.taxfiller.engine.model.PayrollTax
 import java.math.BigDecimal
 import java.time.YearMonth
@@ -42,8 +43,16 @@ class CivilContractCalculator(
             payerContributions = payer,
             paidOut = input.amount - own - tax.withheld,
             payerCost = input.amount + payer,
+            findings = findings(input, tax),
         )
     }
+
+    /** With reduced working capacity advance tax starts only above a yearly income this one payment does not show. */
+    private fun findings(
+        input: CivilContractInput,
+        tax: PayrollTax,
+    ): List<PayrollFinding> =
+        if (input.reducedCapacity && tax.withheld.signum() > 0) listOf(pack.finding(REDUCED_CAPACITY)) else emptyList()
 
     private fun insurance(
         input: CivilContractInput,
@@ -90,5 +99,9 @@ class CivilContractCalculator(
             explanation = def.explanation,
             legalRef = def.legalRef,
         )
+    }
+
+    private companion object {
+        const val REDUCED_CAPACITY = "civil.reduced_capacity"
     }
 }

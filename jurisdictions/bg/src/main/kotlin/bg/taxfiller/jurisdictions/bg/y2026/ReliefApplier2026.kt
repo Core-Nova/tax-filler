@@ -34,7 +34,9 @@ private class Split(
  * Step 5 of the 2026 order: reliefs in the order of the parameter `relief.order`. Each is cut to its
  * cap and to what is left of the base, so the running base never goes below zero; what is unused is lost, except the
  * children reliefs of a first parent (L1 "no"): their unused part is the relief's `remainder`, which the other parent may
- * use in their own return (чл. 22в, ал. 4; чл. 22г, ал. 4), with a warning that names the amount.
+ * use in their own return (чл. 22в, ал. 4; чл. 22г, ал. 4), with a warning that names the amount. The order is our choice:
+ * чл. 21 orders the tax bases, not the reliefs, and the act compares the relief with the sum of the bases, so whether
+ * earlier reliefs may make the remainder larger is [verify] (L3-14).
  * Percentage caps are shares of the total base (form row 1); the allowed amount is cut to the running base.
  * A public debt blocks every relief ([PublicDebts2026]).
  *

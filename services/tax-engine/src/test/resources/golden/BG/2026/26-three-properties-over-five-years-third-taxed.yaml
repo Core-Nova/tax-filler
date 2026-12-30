@@ -61,4 +61,4 @@ expected:
   /tax/due: '1800.00'
   /tax/result: '1800.00'
   /tax/discount/amount: '90.00'
-issueCodes: []
+issueCodes: [sale_exemption_choice]

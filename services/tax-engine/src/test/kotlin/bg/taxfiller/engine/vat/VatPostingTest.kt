@@ -284,6 +284,25 @@ class VatPostingTest {
     }
 
     @Test
+    fun `an invoice for an advance does not bring the month forward`() {
+        // ЗДДС чл. 51, ал. 4 and 5: invoice for an advance on 10 January, the goods leave on 20 March
+        val advance =
+            sold(eu, line("1000.00", reason = "intra_community_supply"))
+                .copy(documentDate = LocalDate.of(2026, 1, 10), taxEventDate = LocalDate.of(2026, 3, 20))
+        val proposal = proposer.propose(advance)
+        proposal.postings.single().period shouldBe "2026-04"
+        proposal.persons() shouldBe listOf("advance_invoice")
+        // an invoice after the supply and before the 15th still decides
+        val later = proposer.propose(advance.copy(documentDate = LocalDate.of(2026, 3, 25)))
+        later.postings.single().period shouldBe "2026-03"
+        later.persons().shouldBeEmpty()
+        val bought =
+            bought(eu, line("1000.00"))
+                .copy(supply = VatSupply.GOODS, documentDate = LocalDate.of(2026, 1, 10), taxEventDate = LocalDate.of(2026, 3, 20))
+        proposer.propose(bought).postings.map { it.period } shouldBe listOf("2026-04", "2026-04")
+    }
+
+    @Test
     fun `a service from abroad without a right to credit is charged and booked in column 9`() {
         val service =
             bought(abroad, line("300.00"))

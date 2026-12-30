@@ -110,6 +110,13 @@ test('single choices: number keys pick, a focused answer is confirmed with Enter
   await expect(page.getByTestId('keys-hint')).toBeVisible({ timeout: 15_000 });
 
   await keyAnswer(page, 'Да'); // S2
+  // S7 is multi-choice: tick "Neither of these" and continue, by keyboard
+  const s7 = await questionText(page);
+  await tabTo(page, 'option-none');
+  await page.keyboard.press('Space');
+  await tabTo(page, 'continue');
+  await page.keyboard.press('Enter');
+  await awaitNextQuestion(page, s7);
   await keyAnswer(page, '1'); // E1
   await keyAnswer(page, 'Да'); // E4
   await keyAnswer(page, 'Не'); // E5

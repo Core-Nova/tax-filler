@@ -17,6 +17,8 @@ import {
   declarations,
   finding,
   input,
+  pay,
+  payslip,
   run,
   runAnswers,
   said,
@@ -56,6 +58,7 @@ const show = (start: RunSection = 'overview', permissions = PAYROLL_CLOSER) =>
 const ready = (id: string) => waitFor(() => dom.getByTestId(id));
 const text = (id: string) => dom.getByTestId(id).textContent;
 const path = (rest: string) => `${V1}/payroll/runs/${RUN}${rest}`;
+const SLIP_AT = `GET ${V1}/payroll/runs/${RUN}/payslips/${CONTRACT}`;
 
 beforeEach(() => {
   setFlagOverride('firm.accounting', true);
@@ -329,6 +332,67 @@ describe('the payslips', () => {
     expect(text('payroll-tax-line')).toContain('Процент от основата');
     click('payroll-slip-back');
     expect(dom.getByTestId('payroll-sheet')).toBeTruthy();
+  });
+
+  it('say how social expenses come on top of the minimum income', async () => {
+    const insurable = {
+      ...pay().insurable,
+      pay: '650.00',
+      amount: '850.00',
+      reason: 'floor',
+      outsideFloor: '150.00',
+    };
+    const detail = payslip({ pay: pay({ insurable }) });
+    vatBff({
+      ...runAnswers(),
+      [SLIP_AT]: {
+        body: { revision: null, currency: 'EUR', packVersion: '1', payslip: detail },
+      },
+    });
+    show('payslips');
+    await ready('payroll-sheet');
+    click(`payroll-sheet-${CONTRACT}`);
+    await ready('payroll-slip');
+    expect(text('payroll-insurable-why')).toContain('Социалните разходи, 150,00 €');
+  });
+
+  it('of a civil contract show what a person has to check about the tax', async () => {
+    const { contributions, tax, verify, notChecked } = pay();
+    const civil = {
+      pack: { currency: 'EUR', packVersion: '1', packChecksum: 'c' },
+      income: '1000.00',
+      expensePercent: '25',
+      expenses: '250.00',
+      base: '750.00',
+      insurance: 'insured',
+      insurable: '750.00',
+      contributions,
+      tax,
+      employeeContributions: '89.85',
+      payerContributions: '118.65',
+      paidOut: '844.13',
+      payerCost: '1118.65',
+      findings: [finding({ code: 'civil.reduced_capacity', severity: 'warning' })],
+      verify,
+      notChecked,
+    };
+    vatBff({
+      ...runAnswers(),
+      [SLIP_AT]: {
+        body: {
+          revision: null,
+          currency: 'EUR',
+          packVersion: '1',
+          payslip: payslip({ kind: 'civil', pay: null, civil }),
+        },
+      },
+    });
+    show('payslips');
+    await ready('payroll-sheet');
+    click(`payroll-sheet-${CONTRACT}`);
+    await ready('payroll-slip');
+    expect(text('payroll-slip-findings')).toContain('Измислена грешка');
+    expect(dom.getByTestId('payroll-civil-why')).toBeTruthy();
   });
 
   it('are cards on a phone', async () => {

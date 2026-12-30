@@ -73,14 +73,14 @@ deadlines:
     title: { bg: 'Декларация образец 6 на самоосигуряващ се за годината', en: 'Declaration 6 of the self-insured for the year' }
     period: year
     due: { monthsAfterPeriod: 4, day: 30 }
-    legalRef: 'КСО чл. 6, ал. 8; Наредба № Н-13 от 17.12.2019 г.'
+    legalRef: 'КСО чл. 6, ал. 9; Наредба № Н-13 от 17.12.2019 г.'
     penalty: insurance_declaration_late
     verify: true
   - key: annual_return_sole_trader
     title: { bg: 'Годишна данъчна декларация на едноличен търговец', en: 'Annual tax return of a sole trader' }
     period: year
     due: { monthsAfterPeriod: 6, day: 30 }
-    legalRef: 'ЗДДФЛ чл. 53, ал. 2'
+    legalRef: 'ЗДДФЛ чл. 53, ал. 1'
     penalty: annual_return_late
     verify: true
   - key: annual_corporate_return

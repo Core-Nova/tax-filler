@@ -9,4 +9,5 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties
 data class VatPeriodPatch(
     val enteredCells: Map<String, String>? = null,
     val carriedCredit: String? = null,
+    val carriedCreditMonth: String? = null,
 )

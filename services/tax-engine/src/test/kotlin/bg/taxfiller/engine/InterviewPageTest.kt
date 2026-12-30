@@ -63,7 +63,7 @@ class InterviewPageTest {
         current.page!!.questions.all { it.block == current.question!!.block } shouldBe true
         val earlier = interview.next(answers, at = "S2", view = "block")
         earlier.page!!.block shouldBe "situation"
-        earlier.page!!.questions.map { it.key } shouldContainExactly listOf("S1", "S2")
+        earlier.page!!.questions.map { it.key } shouldContainExactly listOf("S1", "S2", "S7")
         earlier.question?.key shouldBe "S2"
     }
 

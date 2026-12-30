@@ -1,0 +1,1277 @@
+# What one person files, pays or registers for tax year 2026, and when (TX03). Read by tax-engine (`rules/ObligationPack`),
+# served by `GET /v1/BG/2026/obligation-questions` and `POST /v1/BG/2026/obligations`. Nothing about a person is stored.
+# Source: skill skills/tax-law/bg/filing-obligations-by-person: section 1 (profiles; the table test has every one of them),
+# section 2 (codes A1 to L11) and section 3 (decision list; `row` names its row).
+#
+# questions     the short profile, in the order to ask
+#   key         stable name; the key of the answer
+#   type        yes_no (`yes`, `no`), choice (one option), multi_choice (a list of options, empty = none of them) or
+#               date (ISO)
+#   optional    true = left out means "no" (a date that has not come), not "not known"
+#   text, help  plain words, both languages, no amounts (PlainText): an amount is in `amounts`
+#   askWhen     ask only when ONE of these holds: { question, any: [answers] } of an earlier question. A question that is not
+#               asked counts as "no" for the rules; one that is asked and not answered counts as "not known"
+#   amounts     amounts to show beside the question
+# groups        names for conditions used often: one of the lists of `any` must hold as a whole
+# obligations   what may be owed
+#   code        the code of the skill, section 2
+#   actions     file, pay, register
+#   authority   nra, bnb, nsi, municipality, registry_agency, farm_register or employer
+#   recurrence  once, month, quarter or year
+#   because     the reasons: each `when` is a list of conditions that must all hold; one reason is enough. `text` says why.
+#               A condition: { question, any: [answers] }, { question, none: [answers] } (answered, and with none of them),
+#               { question, inYear: true } (a date in the tax year or later), { group: name }, { notGroup: name }
+#   unless      conditions that must not all hold: then it is not owed at all
+#   optionalWhen  conditions under which it is a choice, not a duty; `optional: true` = always a choice
+#   alongside   applies only together with that obligation
+#   deadlines   rule keys of deadlines.yaml; `from` and `until` name the date questions that cut the periods
+#   event       a term of `events` in deadlines.yaml from the date question `date`
+#   correctionOf  the last day of the correction window of that return
+#   note        what a person must know besides
+#   documents   document types (documents.yaml, or `documents` below for those the product has no type for yet): a plain type is for
+#               everyone, `{ type, when: [conditions] }` only when all of the conditions hold; while an open question decides it,
+#               the document stays in the answer with `certain: false`
+#   amounts     keys of `amounts`; penalty: only when it is not the one of its deadline
+#   support     what the product does today (skill, section 5): yes, partly or no; left out: `unsupported`
+#   verify      true = not checked against the primary source; the mark of a deadline adds to it
+# hints         things to tell beside the list, for the traps of the skill's section 6
+# amounts       numbers with their dates, in the pack currency; `percent: true` = a percentage; `parameter` takes the value,
+#               its dates and its mark from parameters.yaml instead
+# annualReturn  how the answer about the yearly return is made: `obligations` that are one. When none applies the answer is
+#               `notFound`, NEVER "no return needed".
+#
+# Not here [open]: acquisition tax at the transfer (L8: nothing to file), bought pension service (H3), and the advance-tax
+# limit of people with reduced working capacity: it would ask for health data (note of advance_tax).
+
+questions:
+  - key: resident
+    row: '1'
+    type: choice
+    text: { bg: 'Живяхте ли в България през 2026 г.?', en: 'Did you live in Bulgaria in 2026?' }
+    help: { bg: 'Да, ако прекара тук повече от 183 дни за 12 месеца, или ако домът, семейството и работата ти са тук.', en: 'Yes if you were here for more than 183 days in 12 months, or if your home, family and work are here.' }
+    options:
+      - { value: 'yes', label: { bg: 'Да', en: 'Yes' } }
+      - { value: moved, label: { bg: 'Преместих се през годината', en: 'I moved during the year' } }
+      - { value: 'no', label: { bg: 'Не', en: 'No' } }
+  - key: bg_income
+    row: '1'
+    type: multi_choice
+    askWhen: [{ question: resident, any: ['no'] }]
+    text: { bg: 'Какъв доход имахте от България?', en: 'What income did you have from Bulgaria?' }
+    options:
+      - { value: work, label: { bg: 'От работа', en: 'From work' } }
+      - { value: sale, label: { bg: 'От продажба на имот или дялове', en: 'From selling property or shares' } }
+  - key: work
+    row: '2 to 6'
+    type: multi_choice
+    text: { bg: 'Как работихте през 2026 г.?', en: 'How did you work in 2026?' }
+    help: { bg: 'Избери всичко, което важи за теб.', en: 'Choose everything that applies to you.' }
+    options:
+      - { value: employed, label: { bg: 'На трудов договор в България', en: 'Employed in Bulgaria' } }
+      - { value: foreign_employer, label: { bg: 'От България за чуждестранен работодател', en: 'From Bulgaria for a foreign employer' } }
+      - { value: abroad, label: { bg: 'На работа в чужбина', en: 'Working abroad' } }
+      - { value: civil_contract, label: { bg: 'На граждански договор', en: 'On a civil contract' } }
+      - { value: freelance, label: { bg: 'На свободна професия', en: 'As a freelancer' } }
+      - { value: own_company, label: { bg: 'В собствената си фирма', en: 'In my own company' } }
+      - { value: sole_trader, label: { bg: 'Като едноличен търговец', en: 'As a sole trader' } }
+      - { value: patent, label: { bg: 'С патентен данък', en: 'On patent tax' } }
+      - { value: taxi, label: { bg: 'Таксиметров превоз', en: 'Taxi driving' } }
+      - { value: farmer, label: { bg: 'Като земеделски стопанин', en: 'As a farmer' } }
+  - key: employer_settled
+    row: '2'
+    type: choice
+    askWhen: [{ question: work, any: [employed] }]
+    text: { bg: 'Последният ти работодател изравни ли данъка за цялата година?', en: 'Did your last employer settle the tax for the whole year?' }
+    help: { bg: 'Работодателят ти към 31 декември изравнява данъка през януари. Ако смени работа през годината, той може да го направи само със служебните бележки от предишните работодатели.', en: 'Your employer on 31 December settles the tax in January. If you changed jobs, they can do it only with the certificates of your earlier employers.' }
+    options:
+      - { value: all, label: { bg: 'Да, за всички доходи от работа', en: 'Yes, for all my employment income' } }
+      - { value: not_all, label: { bg: 'Не, или не за всички', en: 'No, or not for all of it' } }
+  - key: relief_missed
+    row: '2'
+    type: yes_no
+    askWhen: [{ question: work, any: [employed] }]
+    text: { bg: 'Имаш ли данъчно облекчение, което работодателят не е приложил?', en: 'Do you have a tax relief your employer did not apply?' }
+    help: { bg: 'Например дарения, лихви по ипотека или ремонт на жилище.', en: 'For example donations, mortgage interest or a home repair.' }
+  - key: farmer_type
+    row: '5d, 5e'
+    type: choice
+    askWhen: [{ question: work, any: [farmer] }]
+    text: { bg: 'Какъв земеделски стопанин си?', en: 'What kind of farmer are you?' }
+    options:
+      - { value: registered, label: { bg: 'Регистриран, с признати разходи по закон', en: 'Registered, with expenses set by the law' } }
+      - { value: as_trader, label: { bg: 'Регистриран, избрах облагане като едноличен търговец', en: 'Registered, I chose to be taxed as a sole trader' } }
+      - { value: not_registered, label: { bg: 'Не съм регистриран', en: 'Not registered' } }
+  - key: only_unprocessed
+    row: '5d'
+    type: yes_no
+    askWhen: [{ question: farmer_type, any: [registered] }]
+    text: { bg: 'Произвеждаш ли само непреработена продукция?', en: 'Do you produce only unprocessed produce?' }
+  - key: bar_member
+    row: '5'
+    type: yes_no
+    askWhen: [{ question: work, any: [freelance] }]
+    text: { bg: 'Адвокат или нотариус ли си?', en: 'Are you a lawyer or a notary?' }
+  - key: activity_from
+    row: '5'
+    type: date
+    askWhen: &own_risk [{ question: work, any: [freelance, own_company, sole_trader, patent, taxi] }, { question: farmer_type, any: [registered, as_trader] }]
+    text: { bg: 'От коя дата работиш за своя сметка?', en: 'Since when have you worked for yourself?' }
+  - key: activity_until
+    row: '5b'
+    type: date
+    optional: true
+    askWhen: *own_risk
+    text: { bg: 'Ако спря или прекъсна, от коя дата?', en: 'If you stopped or paused, from which date?' }
+  - key: pension_only
+    row: '5a'
+    type: yes_no
+    askWhen: *own_risk
+    text: { bg: 'Осигуряваш ли се само за пенсия, без болест и майчинство?', en: 'Are you insured for pension only, not for sickness and maternity?' }
+    help: { bg: 'Това е изборът ти в декларацията за самоосигуряващо се лице.', en: 'You chose this in the declaration of a self-insured person.' }
+  - key: pensioner
+    row: '5c'
+    type: yes_no
+    askWhen: *own_risk
+    text: { bg: 'Получаваш ли пенсия?', en: 'Do you receive a pension?' }
+  - key: trader_sales
+    row: '5e'
+    type: choice
+    askWhen: [{ question: work, any: [sole_trader] }, { question: farmer_type, any: [as_trader] }]
+    text: { bg: 'Колко бяха приходите от продажби през 2024 г.?', en: 'What were your net sales in 2024?' }
+    help: { bg: 'От тях зависи дали правиш авансови вноски през 2026 г.', en: 'They decide whether you pay advance instalments in 2026.' }
+    amounts: [trader_sales_low, trader_sales_high]
+    options:
+      - { value: low, label: { bg: 'До първата сума', en: 'Up to the first amount' } }
+      - { value: middle, label: { bg: 'Между двете суми', en: 'Between the two amounts' } }
+      - { value: high, label: { bg: 'Над втората сума', en: 'Above the second amount' } }
+      - { value: new, label: { bg: 'Започнах през 2025 или 2026 г.', en: 'I started in 2025 or 2026' } }
+  - key: rent
+    row: '7'
+    type: multi_choice
+    text: { bg: 'Отдавахте ли имот под наем?', en: 'Did you rent out property?' }
+    options:
+      - { value: to_people, label: { bg: 'На хора', en: 'To private people' } }
+      - { value: to_companies, label: { bg: 'На фирми', en: 'To companies' } }
+      - { value: by_night, label: { bg: 'За нощувки, например през платформа', en: 'By the night, for example through a platform' } }
+      - { value: farm_land, label: { bg: 'Земеделска земя', en: 'Farm land' } }
+  - key: paid_without_tax
+    row: '4a'
+    type: yes_no
+    askWhen:
+      - { question: work, any: [civil_contract, freelance, farmer] }
+      - { question: rent, any: [to_people] }
+    text: { bg: 'Плати ли ти някой, без да удържи данък?', en: 'Did anyone pay you without withholding tax?' }
+    help: { bg: 'Така плащат хората, клиентите от чужбина и фирмите, пред които декларира, че си самоосигуряващо се лице.', en: 'Private people and clients abroad pay this way, and so do companies you told that you are self-insured.' }
+  - key: vat
+    row: '11'
+    type: choice
+    askWhen: &business [{ question: work, any: [freelance, sole_trader, patent, taxi, farmer] }, { question: rent, any: [to_people, to_companies, by_night] }]
+    text: { bg: 'Имаш ли регистрация по ДДС?', en: 'Are you registered for VAT?' }
+    options:
+      - { value: 'no', label: { bg: 'Не', en: 'No' } }
+      - { value: services, label: { bg: 'Да, само за услуги от или към Европейския съюз', en: 'Yes, only for services from or to the European Union' } }
+      - { value: full, label: { bg: 'Да, обща регистрация', en: 'Yes, a general registration' } }
+  - key: eu_services
+    row: '11'
+    type: yes_no
+    askWhen: *business
+    text: { bg: 'Купуваш ли за дейността си услуги от фирми в ЕС, или продаваш услуги на такива фирми?', en: 'Do you buy services for your activity from businesses in the EU, or sell services to them?' }
+    help: { bg: 'Например реклама в интернет, такса на платформа за нощувки или клиент в Германия. Сумата няма значение.', en: 'For example online advertising, the fee of a booking platform or a client in Germany. The amount does not matter.' }
+  - key: eu_services_from
+    row: '11'
+    type: date
+    askWhen: [{ question: eu_services, any: ['yes'] }]
+    text: { bg: 'Кога е първата такава услуга?', en: 'When is the first such service?' }
+  - key: vat_limit_passed
+    row: '11a'
+    type: yes_no
+    askWhen: *business
+    text: { bg: 'Надхвърли ли оборотът ти за 2026 г. границата за ДДС?', en: 'Did your turnover in 2026 pass the VAT limit?' }
+    amounts: [vat_turnover]
+  - key: vat_limit_passed_on
+    row: '11a'
+    type: date
+    askWhen: [{ question: vat_limit_passed, any: ['yes'] }]
+    text: { bg: 'В кой ден я надхвърли?', en: 'On which day did it pass it?' }
+  - key: paid_people
+    row: '17'
+    type: multi_choice
+    askWhen: *own_risk
+    text: { bg: 'Плащахте ли на други хора за дейността си?', en: 'Did you pay other people for your activity?' }
+    options:
+      - { value: wages, label: { bg: 'Заплати', en: 'Wages' } }
+      - { value: fees, label: { bg: 'Хонорари по граждански договор', en: 'Fees on civil contracts' } }
+      - { value: rent, label: { bg: 'Наем на физическо лице', en: 'Rent to a private person' } }
+  - key: sold
+    row: '8'
+    type: multi_choice
+    askWhen: &resident [{ question: resident, any: ['yes', moved] }]
+    text: { bg: 'Продадохте ли нещо от това през 2026 г.?', en: 'Did you sell any of these in 2026?' }
+    options:
+      - { value: property, label: { bg: 'Имот', en: 'Property' } }
+      - { value: new_vehicle, label: { bg: 'Кола, която притежаваше до една година', en: 'A car you had for up to one year' } }
+      - { value: old_vehicle, label: { bg: 'Кола, която притежаваше повече от година', en: 'A car you had for more than a year' } }
+      - { value: listed, label: { bg: 'Акции или фондове на регулиран пазар в ЕС', en: 'Shares or funds on a regulated market in the EU' } }
+      - { value: other_investments, label: { bg: 'Други акции, криптовалута или валута', en: 'Other shares, crypto or currency' } }
+  - key: property_exempt
+    row: '8'
+    type: yes_no
+    askWhen: [{ question: sold, any: [property] }]
+    text: { bg: 'Важи ли за всеки продаден имот нещо от изброеното?', en: 'Is one of these true of every property you sold?' }
+    help: { bg: 'Едно жилище, което притежаваше повече от 3 години. До два други имота, които притежаваше повече от 5 години. Земеделска земя или гора, която притежаваше повече от 5 години. Наследен имот.', en: 'One home you had for more than 3 years. Up to two other properties you had for more than 5 years. Farm land or forest you had for more than 5 years. An inherited property.' }
+  - key: foreign
+    row: '9, 9a'
+    type: multi_choice
+    askWhen: *resident
+    text: { bg: 'Имахте ли нещо от това в чужбина?', en: 'Did you have any of these abroad?' }
+    options:
+      - { value: holdings, label: { bg: 'Акции, дялове или имот към 31 декември', en: 'Shares or property on 31 December' } }
+      - { value: dividends, label: { bg: 'Дивиденти от чуждестранни фирми', en: 'Dividends from foreign companies' } }
+      - { value: accounts, label: { bg: 'Сметки, дадени заеми или ценни книжа без български посредник', en: 'Accounts, loans given, or securities without a Bulgarian broker' } }
+      - { value: loan_received, label: { bg: 'Заем, взет от чужбина', en: 'A loan taken from abroad' } }
+  - key: foreign_total
+    row: '9a'
+    type: yes_no
+    askWhen: [{ question: foreign, any: [accounts, loan_received] }]
+    text: { bg: 'Общо към 31 декември достигат ли сумата по-долу?', en: 'Do they reach the amount below in total on 31 December?' }
+    amounts: [spb8_threshold]
+  - key: loans
+    row: '10'
+    type: yes_no
+    askWhen: *resident
+    text: { bg: 'Имаш ли върнат само отчасти или невърнат заем, даден на някого или взет не от банка?', en: 'Is there a loan not fully repaid, which you gave or took from someone other than a bank?' }
+    help: { bg: 'Отговори с „Да“, ако остатъкът от заемите за 2026 г. е над първата сума, или остатъкът от тази и петте предишни години е над втората.', en: 'Answer yes if what is left of the loans of 2026 is above the first amount, or what is left of this and the five years before is above the second.' }
+    amounts: [loans_year, loans_six_years]
+  - key: uninsured
+    row: '12'
+    type: yes_no
+    text: { bg: 'Имаше ли месец, в който никой не ти плащаше здравните осигуровки?', en: 'Was there a month in which nobody paid your health insurance?' }
+    help: { bg: 'Тоест без работа на договор, без пенсия или обезщетение и без осигуряване като самоосигуряващо се лице. Не се отнася за хора под 18 години и редовни студенти до 26 години.', en: 'That is, with no job, no pension or benefit, and not self-insured. This is not about people under 18 and full-time students up to 26.' }
+  - key: uninsured_from
+    row: '12'
+    type: date
+    askWhen: [{ question: uninsured, any: ['yes'] }]
+    text: { bg: 'От коя дата?', en: 'Since when?' }
+  - key: uninsured_until
+    row: '12'
+    type: date
+    optional: true
+    askWhen: [{ question: uninsured, any: ['yes'] }]
+    text: { bg: 'Ако вече имаш осигуряване, до коя дата беше това?', en: 'If you are insured again, until when was it?' }
+  - key: long_abroad
+    row: '12a'
+    type: yes_no
+    text: { bg: 'Бяхте ли извън България повече от 183 дни през годината?', en: 'Were you outside Bulgaria for more than 183 days in the year?' }
+  - key: gift
+    row: '13'
+    type: yes_no
+    text: { bg: 'Получихте ли пари или вещи като подарък от някой извън най-близкото семейство?', en: 'Did you get money or things as a gift from someone outside your closest family?' }
+    help: { bg: 'Най-близкото семейство са съпругът или съпругата, родителите, децата, бабите, дядовците и внуците.', en: 'The closest family is your spouse, parents, children, grandparents and grandchildren.' }
+  - key: gift_on
+    row: '13'
+    type: date
+    askWhen: [{ question: gift, any: ['yes'] }]
+    text: { bg: 'Кога го получихте?', en: 'When did you get it?' }
+  - key: inherited
+    row: '14'
+    type: yes_no
+    text: { bg: 'Наследихте ли някого?', en: 'Did you inherit from someone?' }
+  - key: death_on
+    row: '14'
+    type: date
+    askWhen: &heir [{ question: inherited, any: ['yes'] }]
+    text: { bg: 'Кога почина човекът?', en: 'When did the person die?' }
+  - key: inherited_vehicle
+    row: '14'
+    type: yes_no
+    askWhen: *heir
+    text: { bg: 'Наследи ли кола или друго превозно средство?', en: 'Did you inherit a car or another vehicle?' }
+  - key: deceased_had
+    row: '14'
+    type: multi_choice
+    askWhen: *heir
+    text: { bg: 'Какво важи за починалия?', en: 'What is true of the person who died?' }
+    options:
+      - { value: income, label: { bg: 'Имал е доход, за който няма подадена декларация', en: 'Had income with no return filed for it' } }
+      - { value: self_insured, label: { bg: 'Осигурявал се е сам', en: 'Was self-insured' } }
+      - { value: vat, label: { bg: 'Бил е регистриран по ДДС', en: 'Was registered for VAT' } }
+  - key: owns
+    row: '15'
+    type: multi_choice
+    text: { bg: 'Притежаваш ли нещо от това?', en: 'Do you own any of these?' }
+    options:
+      - { value: property, label: { bg: 'Жилище или друг имот', en: 'A home or other property' } }
+      - { value: vehicle, label: { bg: 'Кола или друго превозно средство', en: 'A car or other vehicle' } }
+  - key: property_change
+    row: '15'
+    type: yes_no
+    askWhen: [{ question: owns, any: [property] }]
+    text: { bg: 'Построи ли, промени ли имота, или искаш облекчение за основно жилище?', en: 'Did you build or change the property, or do you want the relief for a main home?' }
+    help: { bg: 'При обикновена покупка не подаваш нищо.', en: 'After an ordinary purchase you file nothing.' }
+  - key: property_change_on
+    row: '15'
+    type: date
+    askWhen: [{ question: property_change, any: ['yes'] }]
+    text: { bg: 'От коя дата е промяната?', en: 'What is the date of the change?' }
+  - key: vehicle_case
+    row: '15'
+    type: yes_no
+    askWhen: [{ question: owns, any: [vehicle] }]
+    text: { bg: 'Колата съсобствена ли е, или искаш облекчение за нея?', en: 'Is the car owned together with someone, or do you want a relief for it?' }
+  - key: vehicle_case_on
+    row: '15'
+    type: date
+    askWhen: [{ question: vehicle_case, any: ['yes'] }]
+    text: { bg: 'Кога я придобихте?', en: 'When did you acquire it?' }
+  - key: new_vehicle_eu
+    row: 'V4'
+    type: yes_no
+    askWhen: [{ question: owns, any: [vehicle] }]
+    text: { bg: 'Купихте ли през 2026 г. нова кола от друга държава в ЕС?', en: 'Did you buy a new car from another EU country in 2026?' }
+  - key: new_vehicle_eu_on
+    row: 'V4'
+    type: date
+    askWhen: [{ question: new_vehicle_eu, any: ['yes'] }]
+    text: { bg: 'Кога я получихте?', en: 'When did you receive it?' }
+  - key: children
+    row: '16'
+    type: yes_no
+    askWhen: *resident
+    text: { bg: 'Имаш ли деца под 18 години?', en: 'Do you have children under 18?' }
+  - key: child_relief_applied
+    row: '16'
+    type: yes_no
+    askWhen: [{ question: children, any: ['yes'] }]
+    text: { bg: 'Работодателят ти приложи ли цялото облекчение за деца?', en: 'Did your employer apply the whole relief for children?' }
+  - key: mistake
+    row: '18'
+    type: yes_no
+    text: { bg: 'Открихте ли грешка в подадена декларация за 2026 г.?', en: 'Did you find a mistake in a return you filed for 2026?' }
+
+groups:
+  - key: self_insured
+    any:
+      - [{ question: work, any: [freelance, own_company, sole_trader, patent, taxi] }]
+      - [{ question: farmer_type, any: [registered, as_trader] }]
+  # files the return with Appendix 2, by 30 June (ЗДДФЛ чл. 28, 29а, 53, ал. 1)
+  - key: files_as_trader
+    any:
+      - [{ question: work, any: [sole_trader] }]
+      - [{ question: farmer_type, any: [as_trader] }]
+  # paid by a company or a self-insured payer, who gives a slip or a certificate (ЗДДФЛ чл. 45, ал. 4 and 5)
+  - key: paid_by_company
+    any:
+      - [{ question: work, any: [civil_contract, freelance] }]
+      - [{ question: farmer_type, any: [registered, not_registered] }]
+      - [{ question: rent, any: [to_companies] }]
+  - key: income_from_abroad
+    any:
+      - [{ question: work, any: [abroad] }]
+      - [{ question: foreign, any: [dividends] }]
+  - key: patent_activity
+    any:
+      - [{ question: work, any: [patent] }]
+      - [{ question: rent, any: [by_night] }]
+
+# which fines apply (`entityKinds` of the penalties in deadlines.yaml): the first kind whose conditions hold, else person
+kinds:
+  - { kind: sole_trader, when: [{ question: work, any: [sole_trader] }] }
+
+# support of an obligation that names none
+unsupported: { level: 'no', note: { bg: 'Още не подготвяме това. Показваме само срока.', en: 'We do not prepare this yet. We only show the date.' } }
+
+annualReturn:
+  obligations: [annual_return, annual_return_trader, annual_return_nonresident]
+  required:
+    bg: 'По отговорите ти трябва да подадеш годишна данъчна декларация.'
+    en: 'By your answers you must file an annual tax return.'
+  undecided:
+    bg: 'Още не можем да кажем дали трябва да подадеш годишна данъчна декларация. Отговори на оставащите въпроси.'
+    en: 'We cannot say yet whether you must file an annual tax return. Answer the remaining questions.'
+  notFound:
+    bg: 'По тези отговори не открихме причина, която да те задължава да подадеш годишна данъчна декларация. Ако имаше друг доход, провери го. Може да подадеш и по желание, за да ползваш облекчение.'
+    en: 'From these answers we found no reason that obliges you to file an annual tax return. If you had other income, check it. You may also file by choice, to use a relief.'
+
+obligations:
+  # ---- the yearly return (codes A1, A2, A4 to A7)
+  - key: annual_return
+    code: A1
+    title: { bg: 'Годишна данъчна декларация', en: 'Annual tax return' }
+    actions: [file, pay]
+    authority: nra
+    recurrence: year
+    unless: [{ group: files_as_trader }]
+    because:
+      - when: [{ question: resident, any: ['yes', moved] }, { question: work, any: [employed] }, { question: employer_settled, any: [not_all] }]
+        text: { bg: 'Работодателят не е изравнил данъка за всички доходи от работа.', en: 'Your employer did not settle the tax for all your employment income.' }
+      - when: [{ question: resident, any: ['yes', moved] }, { question: relief_missed, any: ['yes'] }]
+        text: { bg: 'Облекчението, което работодателят не е приложил, се ползва само с декларация.', en: 'A relief your employer did not apply is used only with a return.' }
+      - when: [{ question: resident, any: ['yes', moved] }, { question: work, any: [foreign_employer] }]
+        text: { bg: 'Имаше работа при чуждестранен работодател. Тогава декларация се подава винаги.', en: 'You worked for a foreign employer. Then a return is always filed.' }
+      - when: [{ question: resident, any: ['yes', moved] }, { question: work, any: [own_company] }]
+        text: { bg: 'Получаваше плащане за личен труд в собствената си фирма. Тогава декларация се подава винаги.', en: 'You were paid for personal work in your own company. Then a return is always filed.' }
+      - when: [{ question: resident, any: ['yes', moved] }, { question: work, any: [abroad] }]
+        text: { bg: 'Доходът от работа в чужбина се декларира и в България.', en: 'Income from work abroad is declared in Bulgaria too.' }
+      - when: [{ question: resident, any: ['yes', moved] }, { question: work, any: [civil_contract, freelance] }]
+        text: { bg: 'Имаше доход от граждански договор или свободна професия.', en: 'You had income from a civil contract or a free profession.' }
+      - when: [{ question: resident, any: ['yes', moved] }, { question: work, any: [patent, taxi] }]
+        text: { bg: 'Доходът с патентен данък или от таксиметров превоз се вписва в декларацията.', en: 'Income on patent tax or from taxi driving is entered in the return.' }
+      - when: [{ question: resident, any: ['yes', moved] }, { question: farmer_type, any: [registered, not_registered] }]
+        text: { bg: 'Имаше доход от земеделие.', en: 'You had income from farming.' }
+      - when: [{ question: resident, any: ['yes', moved] }, { question: rent, any: [to_people, to_companies, by_night] }]
+        text: { bg: 'Получаваше наем.', en: 'You received rent.' }
+      - when: [{ question: sold, any: [property] }, { question: property_exempt, any: ['no'] }]
+        text: { bg: 'Имаше продажба на имот, за която се дължи данък.', en: 'You sold a property on which tax is due.' }
+      - when: [{ question: sold, any: [new_vehicle] }]
+        text: { bg: 'Имаше продажба на кола, която притежаваше до една година.', en: 'You sold a car you had for up to one year.' }
+      - when: [{ question: sold, any: [other_investments] }]
+        text: { bg: 'Имаше продажби на акции извън регулиран пазар, криптовалута или валута.', en: 'You sold shares outside a regulated market, crypto or currency.' }
+      - when: [{ question: foreign, any: [holdings, dividends] }]
+        text: { bg: 'Имаше акции, дялове или имот в чужбина, или дивиденти от чужбина.', en: 'You had shares or property abroad, or dividends from abroad.' }
+      - when: [{ question: loans, any: ['yes'] }]
+        text: { bg: 'Невърнатите заеми над праговете се декларират, дори без доход.', en: 'Unpaid loans above the limits are declared, even with no income.' }
+      - when: [{ question: children, any: ['yes'] }, { question: child_relief_applied, any: ['no'] }]
+        text: { bg: 'Облекчението за деца, което работодателят не е приложил, се ползва с декларация.', en: 'A relief for children your employer did not apply is used with a return.' }
+    deadlines: [annual_personal_return]
+    legalRef: 'ЗДДФЛ чл. 50, 52 и чл. 53, ал. 1'
+    note: { bg: 'Самоосигуряващите се лица подават само електронно.', en: 'If you are self-insured, you file only electronically.' }
+    # not here: the certificate for other sources (sb_45_7), because no question of the profile asks about such income
+    documents:
+      - { type: sb_45_1, when: [{ question: work, any: [employed, own_company] }] }
+      - { type: sb_45_5, when: [{ group: paid_by_company }] }
+      - { type: smetka_izplateni_sumi, when: [{ group: paid_by_company }] }
+      - { type: rental_contract, when: [{ question: rent, any: [to_people, to_companies] }] }
+      - { type: notary_deed, when: [{ question: sold, any: [property] }, { question: property_exempt, any: ['no'] }] }
+      - { type: broker_statement, when: [{ question: sold, any: [listed, other_investments] }] }
+      - { type: foreign_tax_proof, when: [{ group: income_from_abroad }] }
+      - { type: loan_agreement, when: [{ question: loans, any: ['yes'] }] }
+    support: { level: partly, note: { bg: 'Още не попълваме частите за заеми и за доход с патентен данък.', en: 'We do not yet fill in the parts for loans and for income on patent tax.' } }
+    verify: false
+  - key: annual_return_trader
+    code: A2
+    title: { bg: 'Годишна данъчна декларация с приложение за едноличен търговец', en: 'Annual tax return with the sole trader appendix' }
+    actions: [file, pay]
+    authority: nra
+    recurrence: year
+    because:
+      - when: [{ question: work, any: [sole_trader] }]
+        text: { bg: 'Имаше дейност като едноличен търговец. Подаваш една декларация за всички доходи.', en: 'You worked as a sole trader. You file one return for all your income.' }
+      - when: [{ question: farmer_type, any: [as_trader] }]
+        text: { bg: 'Изборът ти е да се облагаш като едноличен търговец.', en: 'You chose to be taxed as a sole trader.' }
+    deadlines: [annual_return_sole_trader]
+    legalRef: 'ЗДДФЛ чл. 28, 29а, 51 и чл. 53, ал. 1'
+    note: { bg: 'Подава се от 1 март, само електронно.', en: 'It is filed from 1 March, only electronically.' }
+    documents:
+      - financial_statements
+      - { type: sb_45_1, when: [{ question: work, any: [employed, own_company] }] }
+      - { type: sb_45_5, when: [{ group: paid_by_company }] }
+    verify: false
+  - key: annual_return_nonresident
+    code: A1
+    title: { bg: 'Годишна данъчна декларация на чуждестранно лице', en: 'Annual tax return of a non-resident' }
+    actions: [file, pay]
+    authority: nra
+    recurrence: year
+    because:
+      - when: [{ question: resident, any: ['no'] }, { question: bg_income, any: [work] }]
+        text: { bg: 'Живееш в чужбина, но имаше доход от работа в България.', en: 'You live abroad but had income from work in Bulgaria.' }
+    deadlines: [annual_personal_return]
+    legalRef: 'ЗДДФЛ чл. 50, ал. 2 и чл. 53, ал. 1'
+    documents:
+      - { type: sb_45_1, when: [{ question: work, any: [employed, own_company] }] }
+      - { type: sb_45_5, when: [{ group: paid_by_company }] }
+      - tax_residence_certificate
+    verify: false
+  - key: early_filing_discount
+    code: A1
+    title: { bg: 'Отстъпка за ранно подаване и плащане', en: 'Discount for filing and paying early' }
+    actions: [file, pay]
+    authority: nra
+    recurrence: year
+    optional: true
+    alongside: annual_return
+    because:
+      - when: []
+        text: { bg: 'Ако подадеш електронно, платиш навреме и нямаш задължения към държавата, плащаш по-малко.', en: 'If you file electronically, pay in time and have no debts to the state, you pay less.' }
+    deadlines: [early_filing_discount]
+    legalRef: 'ЗДДФЛ чл. 53, ал. 6'
+    amounts: [discount_rate, discount_cap]
+    support: { level: 'yes' }
+    verify: false
+  - key: return_correction
+    code: A1
+    title: { bg: 'Поправка на подадена декларация', en: 'Correction of a filed return' }
+    actions: [file]
+    authority: nra
+    recurrence: once
+    because:
+      - when: [{ question: mistake, any: ['yes'] }]
+        text: { bg: 'В декларацията има грешка. До срока за подаване може да подадеш нова декларация колкото пъти е нужно, след него само веднъж.', en: 'You found a mistake. Until the filing date you may file a new return as often as needed, after it only once.' }
+    correctionOf: annual_personal_return
+    legalRef: 'ЗДДФЛ чл. 53, ал. 2; ДОПК чл. 103 и 104'
+    note: { bg: 'Ако се променят и осигуровките, подай в същия срок и нова декларация образец 6.', en: 'If your contributions change too, file a new declaration 6 by the same date.' }
+    support: { level: 'yes' }
+    verify: false
+  - key: activity_report
+    code: A2
+    title: { bg: 'Годишен отчет за дейността', en: 'Annual activity report' }
+    actions: [file]
+    authority: nsi
+    recurrence: year
+    because:
+      - when: [{ group: files_as_trader }]
+        text: { bg: 'Подава се заедно с декларацията на едноличния търговец.', en: 'It is filed together with the sole trader''s return.' }
+    deadlines: [annual_activity_report_nsi]
+    legalRef: 'ЗДДФЛ чл. 51; ЗКПО чл. 92, ал. 3'
+    documents: [nsi_report]
+    verify: false
+  - key: foreign_assets_report
+    code: A5
+    title: { bg: 'Форма СПБ-8 до Българската народна банка', en: 'Form SPB-8 to the Bulgarian National Bank' }
+    actions: [file]
+    authority: bnb
+    recurrence: year
+    because:
+      - when: [{ question: foreign, any: [accounts, loan_received] }, { question: foreign_total, any: ['yes'] }]
+        text: { bg: 'Сметките, заемите или ценните ти книжа в чужбина достигат прага.', en: 'Your accounts, loans or securities abroad reach the limit.' }
+    deadlines: [bnb_annual_report_person]
+    legalRef: 'Валутен закон чл. 10, ал. 2; Наредба № 27 на БНБ чл. 13'
+    note: { bg: 'Не се плаща нищо. Подава се до банката, не до НАП.', en: 'There is nothing to pay. It goes to the national bank, not to the NRA.' }
+    documents: [bnb_spb8, bank_statement]
+    amounts: [spb8_threshold]
+    verify: true
+  - key: trader_taxation_choice
+    code: A6
+    title: { bg: 'Избор земеделски стопанин да се облага като едноличен търговец', en: 'A farmer''s choice to be taxed as a sole trader' }
+    actions: [file]
+    authority: nra
+    recurrence: year
+    optional: true
+    because:
+      - when: [{ question: farmer_type, any: [registered] }]
+        text: { bg: 'Ако искаш друг начин на облагане от 2027 г., избери го до края на 2026 г. Изборът важи пет години.', en: 'If you want the other way of taxation from 2027, choose it by the end of 2026. The choice holds for five years.' }
+    deadlines: [trader_taxation_choice]
+    legalRef: 'ЗДДФЛ чл. 29а, ал. 4 и 5'
+    verify: true
+  - key: paid_people_report
+    code: A7
+    title: { bg: 'Справка за изплатени доходи', en: 'Report of income paid to people' }
+    actions: [file]
+    authority: nra
+    recurrence: year
+    because:
+      - when: [{ question: paid_people, any: [wages, fees, rent] }]
+        text: { bg: 'Плащаше на други хора за дейността си.', en: 'You paid other people for your activity.' }
+    deadlines: [income_report_art73]
+    legalRef: 'ЗДДФЛ чл. 73, ал. 4 и 5'
+    documents: [income_report_art73]
+    verify: false
+
+  # ---- insurance (A3, M1, M2, M4, H1, H2, R2, R3)
+  - key: self_insured_registration
+    code: R2
+    title: { bg: 'Регистрация като самоосигуряващо се лице', en: 'Registration as a self-insured person' }
+    actions: [register]
+    authority: nra
+    recurrence: once
+    because:
+      - when: [{ group: self_insured }, { question: activity_from, inYear: true }]
+        text: { bg: 'През годината започна работа за своя сметка.', en: 'You started to work for yourself during the year.' }
+    optionalWhen: &by_choice [{ question: pensioner, any: ['yes'] }]
+    event: { rule: self_insured_event, date: activity_from }
+    legalRef: 'НООСЛБГРЧМЛ чл. 1, ал. 2 и 3'
+    note: { bg: 'Ако закъснееш, до края на годината осигуряването ти е само за пенсия.', en: 'If you are late, you are insured only for pension until the end of the year.' }
+    documents: [self_insured_registration, bulstat_card]
+    verify: true
+  - key: self_insured_pause
+    code: R2
+    title: { bg: 'Деклариране на прекъсване или край на дейността', en: 'Declaration that the activity paused or ended' }
+    actions: [file]
+    authority: nra
+    recurrence: once
+    because:
+      - when: [{ group: self_insured }, { question: activity_until, inYear: true }]
+        text: { bg: 'Работата ти за своя сметка е спряна или прекъсната.', en: 'You stopped or paused working for yourself.' }
+    event: { rule: self_insured_event, date: activity_until }
+    legalRef: 'НООСЛБГРЧМЛ чл. 1, ал. 2 и 3'
+    note: { bg: 'Когато започнеш отново, подаваш нова декларация.', en: 'When you start again, you file a new declaration.' }
+    documents: [self_insured_registration]
+    verify: true
+  - key: insurance_type_change
+    code: R3
+    title: { bg: 'Промяна на вида осигуряване', en: 'Change of the type of insurance' }
+    actions: [file]
+    authority: nra
+    recurrence: year
+    optional: true
+    because:
+      - when: [{ group: self_insured }]
+        text: { bg: 'Само през януари може да избереш дали да се осигуряваш и за болест и майчинство.', en: 'Only in January may you choose whether to be insured for sickness and maternity too.' }
+    deadlines: [self_insured_insurance_type_change]
+    legalRef: 'НООСЛБГРЧМЛ чл. 1, ал. 4'
+    documents: [self_insured_registration]
+    verify: true
+  - key: monthly_declaration_1
+    code: M1
+    title: { bg: 'Месечна декларация образец 1', en: 'Monthly declaration 1' }
+    actions: [file]
+    authority: nra
+    recurrence: month
+    because:
+      - when: [{ group: self_insured }, { question: pension_only, any: ['no'] }]
+        text: { bg: 'Ти си самоосигуряващо се лице и се осигуряваш и за болест и майчинство.', en: 'You are self-insured, for sickness and maternity too.' }
+    optionalWhen: *by_choice
+    deadlines: [declaration_1_monthly]
+    from: activity_from
+    until: activity_until
+    legalRef: 'КСО чл. 5, ал. 4; Наредба № Н-13, чл. 4, ал. 1, т. 2'
+    documents: [declaration_1_file]
+    verify: true
+  - key: yearly_declaration_1
+    code: M1
+    title: { bg: 'Декларация образец 1 веднъж за годината', en: 'Declaration 1 once for the year' }
+    actions: [file]
+    authority: nra
+    recurrence: year
+    because:
+      - when: [{ group: self_insured }, { question: pension_only, any: ['yes'] }]
+        text: { bg: 'Осигуряваш се само за пенсия, затова я подаваш веднъж, а не всеки месец.', en: 'You are insured for pension only, so you file it once and not every month.' }
+    optionalWhen: *by_choice
+    deadlines: [declaration_1_self_insured_annual]
+    from: activity_from
+    until: activity_until
+    legalRef: 'Наредба № Н-13, чл. 6'
+    note: { bg: 'Ако започна през годината, подай я до 25-о число на месеца след първия пълен месец.', en: 'If you started during the year, file it by the 25th of the month after your first full month.' }
+    documents: [declaration_1_file]
+    verify: true
+  - key: monthly_contributions
+    code: M2
+    title: { bg: 'Месечни осигурителни вноски', en: 'Monthly insurance contributions' }
+    actions: [pay]
+    authority: nra
+    recurrence: month
+    because:
+      - when: [{ group: self_insured }]
+        text: { bg: 'Ти си самоосигуряващо се лице.', en: 'You are self-insured.' }
+    optionalWhen: *by_choice
+    deadlines: [contributions_payment_monthly]
+    from: activity_from
+    until: activity_until
+    legalRef: 'КСО чл. 6, ал. 8 и чл. 7, ал. 4; ЗЗО чл. 40, ал. 1, т. 2'
+    note: { bg: 'Плащаш върху доход, който избираш между най-малкия и най-големия. При няколко дейности плащаш само за една.', en: 'You pay on an income you choose between the lowest and the highest. With several activities you pay for only one.' }
+    documents: [contribution_payment_order]
+    amounts: [self_insured_income_min, self_insured_income_max, pension_rate, health_rate]
+    verify: false
+  - key: yearly_declaration_6
+    code: A3
+    title: { bg: 'Декларация образец 6 и доплащане на осигуровки', en: 'Declaration 6 and the balance of contributions' }
+    actions: [file, pay]
+    authority: nra
+    recurrence: year
+    unless: [{ group: files_as_trader }]
+    because:
+      - when: [{ question: work, any: [freelance, own_company, patent, taxi] }]
+        text: { bg: 'Ти си самоосигуряващо се лице, затова осигуровките се изравняват с дохода за годината.', en: 'You are self-insured, so your contributions are settled with the income of the year.' }
+      - when: [{ question: farmer_type, any: [registered] }, { question: only_unprocessed, any: ['no'] }]
+        text: { bg: 'Осигуряваш се като земеделски стопанин и имаш и преработена продукция.', en: 'You are insured as a farmer and sell processed produce too.' }
+    optionalWhen: *by_choice
+    deadlines: [declaration_6_self_insured_annual]
+    legalRef: 'КСО чл. 6, ал. 9; Наредба № Н-13, чл. 4, ал. 3, т. 2'
+    documents: [declaration_6_file, contribution_payment_order, insurable_income_statement]
+    support: { level: partly, note: { bg: 'Изчисляваме доплащането, но още не подготвяме самата декларация.', en: 'We compute the balance but do not prepare the declaration itself yet.' } }
+    verify: true
+  - key: yearly_declaration_6_trader
+    code: A3
+    title: { bg: 'Декларация образец 6 и доплащане на осигуровки', en: 'Declaration 6 and the balance of contributions' }
+    actions: [file, pay]
+    authority: nra
+    recurrence: year
+    because:
+      - when: [{ group: files_as_trader }]
+        text: { bg: 'Ти си самоосигуряващо се лице. Срокът е като на декларацията на едноличния търговец.', en: 'You are self-insured. The date is the one of the sole trader''s return.' }
+    optionalWhen: *by_choice
+    deadlines: [declaration_6_self_insured_annual_trader]
+    legalRef: 'КСО чл. 6, ал. 9; Наредба № Н-13, чл. 4, ал. 3, т. 2'
+    documents: [declaration_6_file, contribution_payment_order]
+    verify: true
+  - key: uninsured_declaration
+    code: H1
+    title: { bg: 'Декларация образец 7 за здравно осигуряване', en: 'Declaration 7 for health insurance' }
+    actions: [register]
+    authority: nra
+    recurrence: once
+    because:
+      - when: [{ question: uninsured, any: ['yes'] }]
+        text: { bg: 'Никой друг не плаща здравните ти осигуровки, затова ги плащаш ти.', en: 'Nobody pays your health insurance, so you do it yourself.' }
+    event: { rule: uninsured_declaration_7, date: uninsured_from }
+    legalRef: 'ЗЗО чл. 40, ал. 5, т. 2; Наредба № Н-13, чл. 4, ал. 4'
+    documents: [health_insurance_status, termination_order]
+    verify: true
+  - key: uninsured_contributions
+    code: M4
+    title: { bg: 'Месечна здравна вноска', en: 'Monthly health contribution' }
+    actions: [pay]
+    authority: nra
+    recurrence: month
+    because:
+      - when: [{ question: uninsured, any: ['yes'] }]
+        text: { bg: 'Никой друг не плаща здравните ти осигуровки. Вноската се дължи всеки месец, дори без доход.', en: 'Nobody pays your health insurance. The contribution is due every month, even with no income.' }
+    deadlines: [health_contribution_uninsured_monthly]
+    from: uninsured_from
+    until: uninsured_until
+    legalRef: 'ЗЗО чл. 40, ал. 5, т. 1'
+    documents: [health_insurance_status, contribution_payment_order]
+    amounts: [uninsured_least, health_rate]
+    verify: false
+  - key: uninsured_settlement
+    code: M4
+    title: { bg: 'Годишно изравняване на здравните вноски', en: 'Yearly settlement of the health contributions' }
+    actions: [file, pay]
+    authority: nra
+    recurrence: year
+    alongside: annual_return
+    because:
+      - when: [{ question: uninsured, any: ['yes'] }]
+        text: { bg: 'Ако имаше облагаем доход, здравните вноски се изравняват с него в годишната декларация.', en: 'If you had taxable income, the health contributions are settled with it in the annual return.' }
+    deadlines: [annual_personal_return]
+    legalRef: 'ЗЗО чл. 40, ал. 5, т. 1'
+    verify: false
+  - key: long_abroad_application
+    code: H2
+    title: { bg: 'Заявление за живот в чужбина над 183 дни', en: 'Application for living abroad over 183 days' }
+    actions: [file]
+    authority: nra
+    recurrence: once
+    optional: true
+    because:
+      - when: [{ question: long_abroad, any: ['yes'] }]
+        text: { bg: 'С него не плащаш здравни вноски в България, докато си в чужбина.', en: 'With it you pay no health contributions in Bulgaria while you are abroad.' }
+    legalRef: 'ЗЗО чл. 40а'
+    note: { bg: 'Подай го, преди да заминеш. Когато се върнеш, правата ти се възстановяват след половин година вноски или с еднократно плащане.', en: 'File it before you leave. When you return, your rights come back after half a year of contributions or with one payment.' }
+    verify: true
+
+  # ---- quarterly tax (Q1 to Q3)
+  - key: advance_tax
+    code: Q2
+    title: { bg: 'Авансов данък за тримесечие', en: 'Quarterly advance tax' }
+    actions: [file, pay]
+    authority: nra
+    recurrence: quarter
+    unless: [{ question: resident, any: ['no'] }]
+    because:
+      - when: [{ question: paid_without_tax, any: ['yes'] }]
+        text: { bg: 'Имаше доход, от който никой не е удържал данък.', en: 'You received income from which nobody withheld tax.' }
+    deadlines: [advance_tax_quarterly]
+    legalRef: 'ЗДДФЛ чл. 43, ал. 6; чл. 44, ал. 3; чл. 55, ал. 2 и чл. 67, ал. 1 и 2'
+    note: { bg: 'Само за тримесечията, в които имаше такъв доход. За четвъртото не се плаща аванс. За хора с намалена работоспособност авансът започва от по-висок доход.', en: 'Only for the quarters in which you had such income. There is no advance for the fourth. For people with reduced working capacity it starts from a higher income.' }
+    documents: [tax_declaration_4001, invoice, rental_contract, payment_order]
+    support: { level: partly, note: { bg: 'Отчитаме платения авансов данък в годишната декларация, но още не подготвяме тримесечната.', en: 'We count the advance tax you paid in the annual return but do not prepare the quarterly one yet.' } }
+    verify: false
+  - key: trader_advance_declaration
+    code: Q2
+    title: { bg: 'Декларация за авансови вноски на едноличен търговец', en: 'Declaration of a sole trader''s advance instalments' }
+    actions: [file]
+    authority: nra
+    recurrence: year
+    because:
+      - when: [{ group: files_as_trader }, { question: trader_sales, any: [middle, high] }]
+        text: { bg: 'Приходите ти през 2024 г. са над границата за авансови вноски.', en: 'Your sales in 2024 are above the limit for advance instalments.' }
+    deadlines: [corporate_advance_declaration]
+    legalRef: 'ЗДДФЛ чл. 43, ал. 8; ЗКПО чл. 87а, ал. 1'
+    amounts: [trader_sales_low, trader_sales_high]
+    verify: false
+  - key: trader_advance_quarterly
+    code: Q2
+    title: { bg: 'Тримесечни авансови вноски на едноличен търговец', en: 'Quarterly advance instalments of a sole trader' }
+    actions: [pay]
+    authority: nra
+    recurrence: quarter
+    because:
+      - when: [{ group: files_as_trader }, { question: trader_sales, any: [middle] }]
+        text: { bg: 'Приходите ти през 2024 г. са между двете граници.', en: 'Your sales in 2024 are between the two limits.' }
+    deadlines: [corporate_advance_quarterly, corporate_advance_quarterly_q3]
+    legalRef: 'ЗДДФЛ чл. 43, ал. 8; ЗКПО чл. 85 и 90'
+    verify: false
+  - key: trader_advance_monthly
+    code: Q2
+    title: { bg: 'Месечни авансови вноски на едноличен търговец', en: 'Monthly advance instalments of a sole trader' }
+    actions: [pay]
+    authority: nra
+    recurrence: month
+    because:
+      - when: [{ group: files_as_trader }, { question: trader_sales, any: [high] }]
+        text: { bg: 'Приходите ти през 2024 г. са над втората граница.', en: 'Your sales in 2024 are above the second limit.' }
+    deadlines: [corporate_advance_monthly_q1, corporate_advance_monthly, corporate_advance_monthly_december]
+    legalRef: 'ЗДДФЛ чл. 43, ал. 8; ЗКПО чл. 84 и 90'
+    verify: false
+  - key: nonresident_final_tax
+    code: Q3
+    title: { bg: 'Окончателен данък за продажба в България', en: 'Final tax on a sale in Bulgaria' }
+    actions: [file, pay]
+    authority: nra
+    recurrence: quarter
+    because:
+      - when: [{ question: resident, any: ['no'] }, { question: bg_income, any: [sale] }]
+        text: { bg: 'Живееш в чужбина и имаше продажба на имот или дялове в България.', en: 'You live abroad and sold property or shares in Bulgaria.' }
+    deadlines: [final_tax_nonresident_quarterly]
+    legalRef: 'ЗДДФЛ чл. 37, ал. 1; чл. 46 и чл. 67, ал. 1'
+    note: { bg: 'Само за тримесечието на продажбата, четвъртото също.', en: 'Only for the quarter of the sale, the fourth one too.' }
+    documents: [tax_declaration_4001, notary_deed]
+    verify: false
+  - key: payer_tax_declaration
+    code: Q1
+    title: { bg: 'Декларация за данък, удържан от хонорари и наеми', en: 'Declaration of tax withheld from fees and rent' }
+    actions: [file, pay]
+    authority: nra
+    recurrence: quarter
+    because:
+      - when: [{ question: paid_people, any: [fees, rent] }]
+        text: { bg: 'Плащаше хонорари или наем на хора и удържаш данъка.', en: 'You paid fees or rent to people and withhold the tax.' }
+    deadlines: [payer_tax_declaration_quarterly, payer_tax_declaration_q4]
+    legalRef: 'ЗДДФЛ чл. 43, ал. 4; чл. 44, ал. 4; чл. 55 и 56; чл. 65, ал. 12 и 13'
+    note: { bg: 'Само за тримесечията с такива плащания. За октомври, ноември и декември данък се удържа само ако получателят е поискал това писмено. Срокът в края на януари важи само за този случай.', en: 'Only for the quarters with such payments. For October, November and December tax is withheld only when the recipient asked for it in writing. The date at the end of January is only for that case.' }
+    documents: [tax_declaration_4001, smetka_izplateni_sumi]
+    verify: false
+
+  # ---- people on the payroll and the foreign employer (M6, E1)
+  - key: employer_monthly
+    code: M6
+    title: { bg: 'Месечни декларации и вноски като работодател', en: 'Monthly declarations and contributions as an employer' }
+    actions: [file, pay]
+    authority: nra
+    recurrence: month
+    because:
+      - when: [{ question: paid_people, any: [wages, fees] }]
+        text: { bg: 'Плащаше заплати или хонорари.', en: 'You paid wages or fees.' }
+    deadlines: [declaration_6_monthly]
+    legalRef: 'Наредба № Н-13, чл. 4, ал. 1, т. 1 и ал. 3, т. 1 и 5'
+    note: { bg: 'За месеците с плащания: декларации образец 1 и 6, осигуровките и данъкът са в един и същ ден.', en: 'For the months with payments: declarations 1 and 6, the contributions and the tax are due on the same day.' }
+    documents: [declaration_1_file, declaration_6_file]
+    verify: true
+  - key: foreign_employer_registration
+    code: E1
+    title: { bg: 'Регистрация на чуждестранния работодател в НАП', en: 'Registration of the foreign employer with the NRA' }
+    actions: [register]
+    authority: nra
+    recurrence: once
+    because:
+      - when: [{ question: work, any: [foreign_employer] }]
+        text: { bg: 'Работиш само от България, затова осигуровките се плащат тук. Прави го работодателят, не ти.', en: 'You work only from Bulgaria, so the contributions are paid here. The employer does it, not you.' }
+    legalRef: 'Регламент (ЕС) № 883/2004 чл. 11; Регламент № 987/2009 чл. 21; ДОПК чл. 84, ал. 3'
+    note: { bg: 'Попитай работодателя си дали се е регистрирал. Работодател от ЕС може да се договори с теб да го правиш вместо него.', en: 'Ask your employer whether they have registered. An employer in the EU may agree with you that you do it for them.' }
+    documents: [employment_contract, a1_certificate]
+    verify: true
+
+  # ---- VAT (V1 to V4, M5)
+  - key: vat_registration
+    code: V1
+    title: { bg: 'Регистрация по ДДС заради оборота', en: 'VAT registration because of turnover' }
+    actions: [register]
+    authority: nra
+    recurrence: once
+    because:
+      - when: [{ question: vat, any: ['no', services] }, { question: vat_limit_passed, any: ['yes'] }]
+        text: { bg: 'Оборотът ти е надхвърлил границата.', en: 'Your turnover passed the limit.' }
+    event: { rule: vat_registration_application, date: vat_limit_passed_on }
+    legalRef: 'ЗДДС чл. 96, ал. 1 и 6'
+    documents: [vat_registration_application]
+    amounts: [vat_turnover]
+    verify: false
+  - key: vat_registration_services
+    code: V2
+    title: { bg: 'Регистрация по ДДС за услуги от или към ЕС', en: 'VAT registration for services from or to the EU' }
+    actions: [register]
+    authority: nra
+    recurrence: once
+    because:
+      - when: [{ question: vat, any: ['no'] }, { question: eu_services, any: ['yes'] }]
+        text: { bg: 'Купуваш услуги от фирми в ЕС или продаваш услуги на такива фирми. Регистрацията е преди първата услуга, при всяка сума.', en: 'You buy services from businesses in the EU or sell services to them. You register before the first service, at any amount.' }
+    event: { rule: vat_registration_services, date: eu_services_from }
+    legalRef: 'ЗДДС чл. 97а'
+    documents: [vat_registration_application, foreign_invoice]
+    verify: false
+  - key: vat_return
+    code: M5
+    title: { bg: 'Справка-декларация по ДДС', en: 'VAT return' }
+    actions: [file, pay]
+    authority: nra
+    recurrence: month
+    because:
+      - when: [{ question: vat, any: [services, full] }]
+        text: { bg: 'Имаш регистрация по ДДС. Декларацията се подава всеки месец, и без дейност.', en: 'You are registered for VAT. The return is filed every month, also with no activity.' }
+    deadlines: [vat_return_monthly]
+    legalRef: 'ЗДДС чл. 87, 89 и 125'
+    note: { bg: 'За месеците с услуги към фирми в ЕС се подава и VIES-декларация.', en: 'For months with services to businesses in the EU a VIES declaration is filed too.' }
+    documents: [vat_return, sales_ledger, purchase_ledger]
+    verify: false
+  - key: new_vehicle_declaration
+    code: V4
+    title: { bg: 'ДДС за нова кола от ЕС', en: 'VAT on a new car from the EU' }
+    actions: [file, pay]
+    authority: nra
+    recurrence: once
+    because:
+      - when: [{ question: new_vehicle_eu, any: ['yes'] }]
+        text: { bg: 'За нова кола от друга държава в ЕС данъкът се плаща в България, и от частни лица.', en: 'For a new car from another EU country the tax is paid in Bulgaria, by private people too.' }
+    event: { rule: new_vehicle_from_eu, date: new_vehicle_eu_on }
+    legalRef: 'ЗДДС чл. 91 и 168'
+    documents: [vehicle_registration_certificate, invoice]
+    verify: false
+
+  # ---- registers (R1)
+  - key: bulstat_registration
+    code: R1
+    title: { bg: 'Регистрация в регистър БУЛСТАТ', en: 'Registration in the BULSTAT register' }
+    actions: [register]
+    authority: registry_agency
+    recurrence: once
+    because:
+      - when: [{ question: work, any: [freelance] }, { question: bar_member, any: ['no'] }, { question: activity_from, inYear: true }]
+        text: { bg: 'През годината започна свободна професия.', en: 'You started a free profession during the year.' }
+      - when: [{ question: work, any: [patent] }, { question: work, none: [sole_trader] }, { question: activity_from, inYear: true }]
+        text: { bg: 'През годината започна занаят.', en: 'You started a craft during the year.' }
+    event: { rule: bulstat_registration, date: activity_from }
+    legalRef: 'Закон за регистър БУЛСТАТ чл. 3, ал. 1, т. 9 и чл. 12'
+    documents: [bulstat_card]
+    verify: true
+  - key: farm_register_update
+    code: R1
+    title: { bg: 'Годишно обновяване в регистъра на земеделските стопани', en: 'Yearly update in the register of farmers' }
+    actions: [register]
+    authority: farm_register
+    recurrence: year
+    because:
+      - when: [{ question: farmer_type, any: [registered, as_trader] }]
+        text: { bg: 'Имаш регистрация като земеделски стопанин.', en: 'You are a registered farmer.' }
+    legalRef: 'Наредба № 3 от 1999 г. за регистъра на земеделските стопани, чл. 5, ал. 3'
+    note: { bg: 'Започва на 1 октомври. Крайната дата провери в областната дирекция.', en: 'It starts on 1 October. Check the last day with the regional directorate.' }
+    documents: [farmer_registration_card]
+    verify: true
+
+  # ---- the municipality (L1 to L11)
+  - key: patent_declaration
+    code: L3
+    title: { bg: 'Декларация за патентен данък', en: 'Patent tax declaration' }
+    actions: [file]
+    authority: municipality
+    recurrence: year
+    unless: [{ question: vat, any: [full] }]
+    because:
+      - when: [{ question: work, any: [patent] }]
+        text: { bg: 'Работиш с патентен данък.', en: 'You work on patent tax.' }
+      - when: [{ question: rent, any: [by_night] }]
+        text: { bg: 'Стаите и апартаментите за нощувки се облагат с патентен данък, ако са в списъка на закона.', en: 'Rooms and apartments let by the night are under patent tax if they are on the list of the law.' }
+    deadlines: [patent_tax_declaration]
+    legalRef: 'ЗМДТ чл. 61з до 61н'
+    note: { bg: 'Нова дейност се декларира, преди да започне. Промяна се декларира до 7 дни. Не важи, ако оборотът ти за предишната година е над границата.', en: 'A new activity is declared before it starts. A change is declared within 7 days. It does not apply if your turnover of the year before is above the limit.' }
+    documents: [patent_tax_declaration, rental_contract]
+    amounts: [patent_turnover]
+    verify: true
+  - key: patent_instalments
+    code: L4
+    title: { bg: 'Вноски за патентен данък', en: 'Patent tax instalments' }
+    actions: [pay]
+    authority: municipality
+    recurrence: quarter
+    unless: [{ question: vat, any: [full] }]
+    because:
+      - when: [{ group: patent_activity }]
+        text: { bg: 'Патентният данък се плаща на четири вноски.', en: 'Patent tax is paid in four instalments.' }
+    deadlines: [patent_tax_instalment]
+    legalRef: 'ЗМДТ чл. 61н, ал. 2 и чл. 61п'
+    note: { bg: 'Има отстъпка от 5 на сто, ако декларираш и платиш всичко до 31 януари. Сумата определя общината. Ако започна през годината, първата вноска е до 7 дни след декларацията.', en: 'There is a discount of 5 percent if you declare and pay everything by 31 January. The municipality sets the amount. If you started during the year, the first instalment is due 7 days after the declaration.' }
+    documents: [local_tax_receipt]
+    verify: false
+  - key: guest_registration
+    code: L5
+    title: { bg: 'Регистрация на стаи или апартамент за гости', en: 'Registration of guest rooms or an apartment' }
+    actions: [register]
+    authority: municipality
+    recurrence: once
+    because: &by_night
+      - when: [{ question: rent, any: [by_night] }]
+        text: { bg: 'Отдаваш за нощувки.', en: 'You let by the night.' }
+    legalRef: 'Закон за туризма чл. 111, 113 и 116'
+    note: { bg: 'Прави се, преди да предложиш мястото, и в платформа. Води се и регистър на гостите.', en: 'It is done before you offer the place, on a platform too. A guest register is kept as well.' }
+    documents: [activity_licence]
+    verify: false
+  - key: tourist_tax
+    code: L6
+    title: { bg: 'Туристически данък', en: 'Tourist tax' }
+    actions: [pay]
+    authority: municipality
+    recurrence: month
+    because: *by_night
+    deadlines: [tourist_tax_monthly]
+    legalRef: 'ЗМДТ чл. 61р и 61с'
+    note: { bg: 'Ако за годината е под 30 на сто от пълния капацитет, разликата се доплаща до 1 март.', en: 'If it is below 30 percent of full capacity for the year, the difference is paid by 1 March.' }
+    documents: [platform_seller_report]
+    verify: false
+  - key: tourist_tax_declaration
+    code: L7
+    title: { bg: 'Годишна декларация за туристически данък', en: 'Yearly tourist tax declaration' }
+    actions: [file]
+    authority: municipality
+    recurrence: year
+    because: *by_night
+    deadlines: [tourist_tax_annual_declaration]
+    legalRef: 'ЗМДТ чл. 61р, ал. 5'
+    documents: [tourist_tax_declaration]
+    verify: false
+  - key: taxi_tax
+    code: L11
+    title: { bg: 'Данък за таксиметров превоз', en: 'Taxi tax' }
+    actions: [file, pay]
+    authority: municipality
+    recurrence: year
+    because:
+      - when: [{ question: work, any: [taxi] }]
+        text: { bg: 'Извършваш таксиметров превоз.', en: 'You drive a taxi.' }
+    legalRef: 'ЗМДТ чл. 61ф до 61ш'
+    note: { bg: 'Декларира се и се плаща, преди да получиш разрешението.', en: 'It is declared and paid before you receive the permit.' }
+    documents: [activity_licence]
+    verify: false
+  - key: property_tax
+    code: L10
+    title: { bg: 'Данък върху имота', en: 'Property tax' }
+    actions: [pay]
+    authority: municipality
+    recurrence: year
+    because:
+      - when: [{ question: owns, any: [property] }]
+        text: { bg: 'Притежаваш имот.', en: 'You own property.' }
+    deadlines: [property_tax_discount, property_tax_first_instalment, property_tax_second_instalment]
+    legalRef: 'ЗМДТ чл. 28'
+    note: { bg: 'Декларация не се подава. Ако платиш всичко до 30 април, има отстъпка от 5 на сто. Сумата е в съобщението на общината.', en: 'There is no declaration. If you pay everything by 30 April, there is a discount of 5 percent. The amount is in the municipality''s notice.' }
+    documents: [local_tax_notice]
+    verify: false
+  - key: waste_fee
+    code: L10
+    title: { bg: 'Такса битови отпадъци', en: 'Waste fee' }
+    actions: [pay]
+    authority: municipality
+    recurrence: year
+    because:
+      - when: [{ question: owns, any: [property] }]
+        text: { bg: 'Притежаваш имот.', en: 'You own property.' }
+    legalRef: 'ЗМДТ чл. 69'
+    note: { bg: 'Всяка община определя свои срокове. Виж съобщението.', en: 'Each municipality sets its own dates. See the notice.' }
+    documents: [local_tax_notice]
+    verify: true
+  - key: vehicle_tax
+    code: L10
+    title: { bg: 'Данък върху превозното средство', en: 'Vehicle tax' }
+    actions: [pay]
+    authority: municipality
+    recurrence: year
+    because:
+      - when: [{ question: owns, any: [vehicle] }]
+        text: { bg: 'Притежаваш превозно средство.', en: 'You own a vehicle.' }
+    deadlines: [vehicle_tax_discount, vehicle_tax_first_instalment, vehicle_tax_second_instalment]
+    legalRef: 'ЗМДТ чл. 60'
+    note: { bg: 'Ако платиш всичко до 30 април, има отстъпка от 5 на сто. За кола, купена през годината, срокът е два месеца.', en: 'If you pay everything by 30 April, there is a discount of 5 percent. For a car bought during the year the term is two months.' }
+    documents: [local_tax_notice, vehicle_registration_certificate]
+    verify: false
+  - key: property_declaration
+    code: L1
+    title: { bg: 'Декларация за имот', en: 'Property declaration' }
+    actions: [file]
+    authority: municipality
+    recurrence: once
+    because:
+      - when: [{ question: property_change, any: ['yes'] }]
+        text: { bg: 'Имотът е построен или променен, или искаш облекчение.', en: 'You built or changed a property, or want a relief.' }
+    event: { rule: property_declaration, date: property_change_on }
+    legalRef: 'ЗМДТ чл. 14 и 27'
+    documents: [local_tax_property_declaration, notary_deed]
+    verify: false
+  - key: vehicle_declaration
+    code: L2
+    title: { bg: 'Декларация за превозно средство', en: 'Vehicle declaration' }
+    actions: [file]
+    authority: municipality
+    recurrence: once
+    because:
+      - when: [{ question: vehicle_case, any: ['yes'] }]
+        text: { bg: 'Колата е съсобствена или искаш облекчение.', en: 'The car is owned together with someone, or you want a relief.' }
+    event: { rule: vehicle_declaration, date: vehicle_case_on }
+    legalRef: 'ЗМДТ чл. 54, ал. 1, 3 и 4'
+    documents: [local_tax_vehicle_declaration, vehicle_registration_certificate]
+    verify: false
+  - key: vehicle_inherited_declaration
+    code: L2
+    title: { bg: 'Декларация за наследено превозно средство', en: 'Declaration of an inherited vehicle' }
+    actions: [file]
+    authority: municipality
+    recurrence: once
+    because:
+      - when: [{ question: inherited_vehicle, any: ['yes'] }]
+        text: { bg: 'Наследи кола или друго превозно средство.', en: 'You inherited a car or another vehicle.' }
+    event: { rule: vehicle_inherited_declaration, date: death_on }
+    legalRef: 'ЗМДТ чл. 54, ал. 4 и чл. 32'
+    note: { bg: 'Срокът е като за декларацията за наследство: 6 месеца.', en: 'The term is the one of the inheritance declaration: 6 months.' }
+    documents: [local_tax_vehicle_declaration, vehicle_registration_certificate]
+    verify: false
+  - key: gift_declaration
+    code: L8g
+    title: { bg: 'Декларация и данък за подарък', en: 'Declaration and tax on a gift' }
+    actions: [file, pay]
+    authority: municipality
+    recurrence: once
+    because:
+      - when: [{ question: gift, any: ['yes'] }]
+        text: { bg: 'Имаше подарък от човек извън най-близкото семейство.', en: 'You received a gift from someone outside your closest family.' }
+    event: { rule: gift_declaration, date: gift_on }
+    legalRef: 'ЗМДТ чл. 44, 47, 48 и чл. 49, ал. 3 и 4'
+    note: { bg: 'Данъкът е по-малък за братя, сестри и техните деца. Размерът определя общината.', en: 'The tax is lower for brothers, sisters and their children. The municipality sets the rate.' }
+    documents: [donation, bank_statement]
+    verify: false
+  - key: inheritance_declaration
+    code: L9
+    title: { bg: 'Декларация за наследство', en: 'Inheritance declaration' }
+    actions: [file]
+    authority: municipality
+    recurrence: once
+    because:
+      - when: [{ question: inherited, any: ['yes'] }]
+        text: { bg: 'Имаше наследство.', en: 'You inherited from someone.' }
+    event: { rule: inheritance_declaration, date: death_on }
+    legalRef: 'ЗМДТ чл. 31, 32 и 36'
+    note: { bg: 'Съпругът или съпругата, децата и родителите не плащат данък. В същия срок се декларират наследените имоти и коли. Ако си наследник извън най-близките роднини, 6-те месеца текат от деня, в който разбереш за наследството.', en: 'The spouse, children and parents pay no tax. Inherited property and cars are declared by the same date. If you are an heir outside the closest relatives, the 6 months run from the day you learn of the inheritance.' }
+    documents: [property_valuation_certificate, bank_statement]
+    verify: false
+
+  # ---- for a person who died (A4, D1, D2)
+  - key: deceased_return
+    code: A4
+    title: { bg: 'Данъчна декларация за починал', en: 'Tax return for a person who died' }
+    actions: [file, pay]
+    authority: nra
+    recurrence: once
+    because:
+      - when: [{ question: deceased_had, any: [income] }]
+        text: { bg: 'Починалият е имал доход, за който няма декларация. Подава я един от наследниците.', en: 'The person who died had income with no return. One of the heirs files it.' }
+    event: { rule: deceased_final_return, date: death_on }
+    legalRef: 'ЗДДФЛ чл. 50, ал. 9; чл. 53, ал. 3 до 5; чл. 67, ал. 6'
+    note: { bg: 'Може да се подаде и в обичайния срок, ако той е по-късно. Данъкът се плаща до един месец след края на срока.', en: 'It may also be filed by the usual date if that is later. The tax is paid within one month after the term ends.' }
+    documents: [sb_45_1, sb_45_5]
+    verify: false
+  - key: deceased_declaration_1
+    code: D1
+    title: { bg: 'Последна декларация образец 1 за починал', en: 'Last declaration 1 for a person who died' }
+    actions: [file]
+    authority: nra
+    recurrence: once
+    because:
+      - when: [{ question: deceased_had, any: [self_insured] }]
+        text: { bg: 'Починалият се е осигурявал сам.', en: 'The person who died was self-insured.' }
+    event: { rule: deceased_declaration_1, date: death_on }
+    legalRef: 'Наредба № Н-13, чл. 4, ал. 1, т. 6'
+    documents: [declaration_1_file]
+    verify: true
+  - key: deceased_vat_return
+    code: D2
+    title: { bg: 'Последна справка-декларация по ДДС за починал', en: 'Last VAT return for a person who died' }
+    actions: [file, pay]
+    authority: nra
+    recurrence: once
+    because:
+      - when: [{ question: deceased_had, any: [vat] }]
+        text: { bg: 'Починалият е бил регистриран по ДДС.', en: 'The person who died was registered for VAT.' }
+    event: { rule: deceased_vat_return, date: death_on }
+    legalRef: 'ЗДДС чл. 125, ал. 13'
+    note: { bg: 'Срокът е два месеца, след като приемеш наследството. Датата тук е най-късната възможна.', en: 'The term is two months after you accept the inheritance. The date here is the latest possible one.' }
+    documents: [vat_return]
+    verify: false
+
+  # ---- papers for the employer
+  - key: child_relief_papers
+    code: A1
+    title: { bg: 'Декларация за облекчение за деца пред работодателя', en: 'Declaration to the employer for the children''s relief' }
+    actions: [file]
+    authority: employer
+    recurrence: year
+    optional: true
+    because:
+      - when: [{ question: children, any: ['yes'] }, { question: work, any: [employed] }]
+        text: { bg: 'Работодателят може да приложи облекчението, без да подаваш данъчна декларация за него.', en: 'Your employer can apply the relief without your filing a tax return for it.' }
+    deadlines: [employee_relief_papers]
+    legalRef: 'ЗДДФЛ чл. 22в, ал. 8'
+    note: { bg: 'Подава се от 30 ноември до 31 декември.', en: 'It is filed from 30 November to 31 December.' }
+    documents: [children_relief_declaration]
+    verify: false
+
+hints:
+  - key: farm_land_rent
+    when: [{ question: rent, any: [farm_land] }]
+    text: { bg: 'Наемът и арендата за земеделска земя не се облагат и не се декларират.', en: 'Rent for farm land is not taxed and not declared.' }
+  - key: platform_data
+    when: [{ question: rent, any: [by_night] }]
+    text: { bg: 'Платформите съобщават доходите ти на НАП и ти дават същите данни до 31 януари. Сравни ги с декларацията си.', en: 'Platforms report your income to the NRA and give you the same data by 31 January. Compare them with your return.' }
+  - key: pension_not_taxed
+    when: [{ question: pensioner, any: ['yes'] }]
+    text: { bg: 'Пенсията не се облага. Осигуряването като самоосигуряващ се е по твой избор.', en: 'Your pension is not taxed. Insurance as a self-insured person is your choice.' }
+  - key: residence_changed
+    when: [{ question: resident, any: [moved] }]
+    text: { bg: 'Ако се премести през годината, провери в НАП къде се облага целият ти доход.', en: 'If you moved during the year, check with the NRA where you owe tax on all your income.' }
+  - key: health_without_work
+    when: [{ question: uninsured, any: ['yes'] }]
+    text: { bg: 'Здравната вноска се дължи и когато не подаваш годишна декларация.', en: 'The health contribution is due even when you file no annual return.' }
+
+documents:
+  rental_contract: { bg: 'Договор за наем', en: 'Rental contract' }
+  loan_agreement: { bg: 'Договор за заем', en: 'Loan agreement' }
+  financial_statements: { bg: 'Годишен финансов отчет', en: 'Annual financial statements' }
+  tax_residence_certificate: { bg: 'Удостоверение за местно лице', en: 'Certificate of tax residence' }
+  nsi_report: { bg: 'Годишен отчет за дейността', en: 'Annual activity report' }
+  bnb_spb8: { bg: 'Форма СПБ-8', en: 'Form SPB-8' }
+  bank_statement: { bg: 'Извлечение по сметка', en: 'Bank statement' }
+  income_report_art73: { bg: 'Справка по чл. 73', en: 'Report under Art. 73' }
+  self_insured_registration: { bg: 'Декларация за регистрация на самоосигуряващо се лице', en: 'Registration declaration of a self-insured person' }
+  bulstat_card: { bg: 'Карта за идентификация БУЛСТАТ', en: 'BULSTAT identification card' }
+  declaration_1_file: { bg: 'Декларация образец 1', en: 'Declaration 1' }
+  declaration_6_file: { bg: 'Декларация образец 6', en: 'Declaration 6' }
+  contribution_payment_order: { bg: 'Платежно за осигуровки или данък', en: 'Payment order for contributions or tax' }
+  insurable_income_statement: { bg: 'Справка за осигурителния стаж и доход', en: 'Statement of insured income' }
+  health_insurance_status: { bg: 'Справка за здравноосигурителен статус', en: 'Health insurance status' }
+  termination_order: { bg: 'Заповед за прекратяване на договор', en: 'Order ending the employment' }
+  tax_declaration_4001: { bg: 'Декларация по чл. 55 ЗДДФЛ', en: 'Declaration under Art. 55' }
+  invoice: { bg: 'Фактура', en: 'Invoice' }
+  foreign_invoice: { bg: 'Фактура от чужд доставчик', en: 'Invoice of a foreign supplier' }
+  payment_order: { bg: 'Платежно нареждане', en: 'Payment order' }
+  employment_contract: { bg: 'Трудов договор', en: 'Employment contract' }
+  a1_certificate: { bg: 'Удостоверение A1', en: 'A1 certificate' }
+  vat_registration_application: { bg: 'Заявление за регистрация по ДДС', en: 'Application for VAT registration' }
+  vat_return: { bg: 'Справка-декларация по ДДС', en: 'VAT return' }
+  sales_ledger: { bg: 'Дневник за продажбите', en: 'Sales ledger' }
+  purchase_ledger: { bg: 'Дневник за покупките', en: 'Purchase ledger' }
+  vehicle_registration_certificate: { bg: 'Свидетелство за регистрация на автомобила', en: 'Vehicle registration certificate' }
+  farmer_registration_card: { bg: 'Регистрационна карта на земеделски стопанин', en: 'Farmer registration card' }
+  patent_tax_declaration: { bg: 'Декларация за патентен данък', en: 'Patent tax declaration' }
+  local_tax_receipt: { bg: 'Квитанция за местни данъци', en: 'Receipt for local taxes' }
+  local_tax_notice: { bg: 'Съобщение от общината за данъка', en: 'Tax notice of the municipality' }
+  local_tax_property_declaration: { bg: 'Декларация за имот', en: 'Property declaration' }
+  local_tax_vehicle_declaration: { bg: 'Декларация за превозно средство', en: 'Vehicle declaration' }
+  property_valuation_certificate: { bg: 'Удостоверение за данъчна оценка', en: 'Tax valuation certificate' }
+  activity_licence: { bg: 'Разрешение или удостоверение за категоризация', en: 'Permit or category certificate' }
+  platform_seller_report: { bg: 'Справка от платформата', en: 'Statement of the platform' }
+  tourist_tax_declaration: { bg: 'Декларация за туристически данък', en: 'Tourist tax declaration' }
+  children_relief_declaration: { bg: 'Декларация за облекчение за деца', en: 'Declaration for the children''s relief' }
+
+amounts:
+  - { key: spb8_threshold, title: { bg: 'Праг за форма СПБ-8', en: 'Limit for form SPB-8' }, value: '25000.00', legalRef: 'Наредба № 27 на БНБ чл. 13', verify: true }
+  - { key: loans_year, title: { bg: 'Остатък от заемите за годината', en: 'What is left of the loans of the year' }, value: '5112.92', legalRef: 'ЗДДФЛ чл. 50, ал. 1, т. 5', verify: true }
+  - { key: loans_six_years, title: { bg: 'Остатък от тази и петте предишни години', en: 'What is left of this and the five years before' }, value: '20451.68', legalRef: 'ЗДДФЛ чл. 50, ал. 1, т. 5', verify: true }
+  - { key: vat_turnover, title: { bg: 'Граница за регистрация по ДДС', en: 'VAT registration limit' }, value: '51130.00', legalRef: 'ЗДДС чл. 96, ал. 1' , verify: false }
+  - { key: patent_turnover, title: { bg: 'Граница за патентен данък', en: 'Limit for patent tax' }, value: '51129.18', legalRef: 'ЗМДТ чл. 61з', verify: true }
+  - { key: trader_sales_low, title: { bg: 'Първа сума: без авансови вноски до нея', en: 'First amount: no instalments up to it' }, value: '153387.56', legalRef: 'ЗКПО чл. 83, ал. 2', verify: true }
+  - { key: trader_sales_high, title: { bg: 'Втора сума: месечни вноски над нея', en: 'Second amount: monthly instalments above it' }, value: '1533875.64', legalRef: 'ЗКПО чл. 84', verify: true }
+  # half the minimum of the self-insured (ЗЗО чл. 40, ал. 5, т. 1) at 8%, computed in the skill, section 4
+  - { key: uninsured_least, title: { bg: 'Най-малка здравна вноска за месец', en: 'Lowest health contribution per month' }, value: '22.03', validFrom: '2026-01-01', validTo: '2026-07-31', legalRef: 'ЗЗО чл. 40, ал. 5, т. 1', verify: true }
+  - { key: uninsured_least, title: { bg: 'Най-малка здравна вноска за месец', en: 'Lowest health contribution per month' }, value: '24.81', validFrom: '2026-08-01', legalRef: 'ЗЗО чл. 40, ал. 5, т. 1', verify: true }
+  - { key: self_insured_income_min, title: { bg: 'Най-малък месечен осигурителен доход', en: 'Lowest monthly insurable income' }, parameter: selfinsured.income.min }
+  - { key: self_insured_income_max, title: { bg: 'Най-голям месечен осигурителен доход', en: 'Highest monthly insurable income' }, parameter: selfinsured.income.max }
+  - { key: pension_rate, title: { bg: 'Вноска за пенсия', en: 'Pension contribution' }, percent: true, parameter: selfinsured.rate.pension }
+  - { key: health_rate, title: { bg: 'Здравна вноска', en: 'Health contribution' }, percent: true, parameter: selfinsured.rate.health }
+  - { key: discount_rate, title: { bg: 'Отстъпка', en: 'Discount' }, percent: true, parameter: discount.rate }
+  - { key: discount_cap, title: { bg: 'Най-много', en: 'At most' }, parameter: discount.cap }

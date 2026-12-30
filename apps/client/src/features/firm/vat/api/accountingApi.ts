@@ -104,7 +104,11 @@ export function accountingCalls(api: Requester, language: () => 'bg' | 'en') {
       ),
     editPeriod: (
       id: string,
-      patch: { enteredCells?: Record<string, string>; carriedCredit?: string | null },
+      patch: {
+        enteredCells?: Record<string, string>;
+        carriedCredit?: string | null;
+        carriedCreditMonth?: string | null;
+      },
       version: number,
     ) =>
       write<VatPeriod>(via, ['PATCH', periodPath(id)], patch, {

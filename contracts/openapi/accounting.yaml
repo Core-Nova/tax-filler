@@ -4137,6 +4137,7 @@ components:
         period: { $ref: '#/components/schemas/Month' }
         enteredCells: { $ref: '#/components/schemas/DecimalMap' }
         carriedCredit: { oneOf: [{ $ref: '#/components/schemas/Decimal' }, { type: 'null' }], description: Null means the amount the previous month's close carried on }
+        carriedCreditMonth: { oneOf: [{ $ref: '#/components/schemas/Month' }, { type: 'null' }], description: 'The month `carriedCredit` arose in: it is deducted in the next two months only' }
         checked: { oneOf: [{ $ref: '#/components/schemas/VatStep' }, { type: 'null' }] }
         approved: { oneOf: [{ $ref: '#/components/schemas/VatStep' }, { type: 'null' }] }
         closed: { oneOf: [{ $ref: '#/components/schemas/VatStep' }, { type: 'null' }] }
@@ -4155,6 +4156,7 @@ components:
       properties:
         enteredCells: { $ref: '#/components/schemas/DecimalMap' }
         carriedCredit: { oneOf: [{ $ref: '#/components/schemas/Decimal' }, { type: 'null' }] }
+        carriedCreditMonth: { oneOf: [{ $ref: '#/components/schemas/Month' }, { type: 'null' }], description: 'An earlier month than the period' }
     VatPeriod:
       allOf:
         - $ref: '#/components/schemas/RecordEnvelope'
@@ -4426,6 +4428,14 @@ components:
         refundRequested: { $ref: '#/components/schemas/Decimal' }
         carriedBefore: { $ref: '#/components/schemas/Decimal' }
         carriedAfter: { $ref: '#/components/schemas/Decimal' }
+        openCredits: { type: array, items: { $ref: '#/components/schemas/VatOpenCredit' }, description: 'The credit carried on by the month it arose in' }
+    VatOpenCredit:
+      type: object
+      description: VAT to recover of one month's return that is still open
+      required: [month, amount]
+      properties:
+        month: { $ref: '#/components/schemas/Month' }
+        amount: { $ref: '#/components/schemas/Decimal' }
     VatReturn:
       type: object
       description: "The return as tax-engine computed it; nothing here is computed by this service"
@@ -4977,6 +4987,7 @@ components:
         capLeft: { type: string, description: 'What earlier grounds left of the cap' }
         amount: { $ref: '#/components/schemas/Decimal' }
         reason: { type: string }
+        outsideFloor: { $ref: '#/components/schemas/Decimal', description: 'The part of `pay` that comes on top of the minimum: social expenses' }
     PayrollIncomeTax:
       type: object
       required: [taxable, contributions, relief, base, percent, amount, withheld, explanation, legalRef]
@@ -5048,6 +5059,7 @@ components:
         payerContributions: { $ref: '#/components/schemas/Decimal' }
         paidOut: { $ref: '#/components/schemas/Decimal' }
         payerCost: { $ref: '#/components/schemas/Decimal' }
+        findings: { type: array, items: { $ref: '#/components/schemas/PayrollFinding' }, description: What a person has to decide }
         verify: { type: array, items: { $ref: '#/components/schemas/EngineNote' } }
         notChecked: { type: array, items: { $ref: '#/components/schemas/EngineNote' } }
     Payslip:
@@ -5920,6 +5932,7 @@ components:
       required: [expense]
       properties:
         expense: { $ref: '#/components/schemas/Decimal' }
+        allExpense: { oneOf: [{ $ref: '#/components/schemas/Decimal' }, { type: 'null' }], description: 'Every interest expense, that of banks and leases too; not below `expense`' }
         income: { $ref: '#/components/schemas/Decimal' }
         averageDebt: { oneOf: [{ $ref: '#/components/schemas/Decimal' }, { type: 'null' }] }
         averageEquity: { oneOf: [{ $ref: '#/components/schemas/Decimal' }, { type: 'null' }] }

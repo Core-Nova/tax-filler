@@ -16,6 +16,7 @@ import {
 } from './fixtures';
 import {
   answerEmployerQuestions,
+  answerNothingAbroad,
   heading,
   interview,
   pick,
@@ -94,6 +95,7 @@ async function answerAsEmployeeWithoutChildren(page: Page): Promise<void> {
   await tick(page, 'На трудов договор');
   await proceed(page);
   await pick(page, 'Да'); // S2
+  await answerNothingAbroad(page); // S7
   await pick(page, '1'); // E1
   await answerEmployerQuestions(page); // E4 yes, E5 no
   await pick(page, 'Не'); // S4

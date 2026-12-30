@@ -53,6 +53,7 @@ object CorporateRules {
     const val ASSET_BELOW_THRESHOLD = "corporate.asset_below_threshold"
     const val DONATION_NOT_RECOGNISED = "corporate.donation_not_recognised"
     const val THIN_CAP_UNPROVEN = "corporate.thin_cap_unproven"
+    const val INTEREST_TOTAL_MISSING = "corporate.interest_total_missing"
     const val INTEREST_LIMIT = "corporate.interest_limit"
     const val LOSS_OVERDRAWN = "corporate.loss_overdrawn"
     const val LOSS_EXPIRED = "corporate.loss_expired"
@@ -60,6 +61,7 @@ object CorporateRules {
     const val ADVANCES_MISSING = "corporate.advances_missing"
     const val INTEREST_RATE_MISSING = "corporate.interest_rate_missing"
     const val EXPENSE_DEBTS_UNKNOWN = "corporate.expense_debts_unknown"
+    const val EXPENSE_POOLED = "corporate.expense_pooled"
     const val EXPENSE_CHOICE_MISSING = "corporate.expense_choice_missing"
     const val EXPENSE_TAXED_AS_INCOME = "corporate.expense_taxed_as_income"
     const val ADVANCE_SALES_MISSING = "corporate.advance_sales_missing"
@@ -85,7 +87,8 @@ object CorporateRules {
             setOf(INTEREST_RATE_MISSING, EXPENSE_DEBTS_UNKNOWN, EXPENSE_CHOICE_MISSING, EXPENSE_TAXED_AS_INCOME) +
             setOf(ADVANCE_SALES_MISSING, ADVANCE_FORECAST_LOW, ADVANCE_NOT_VOLUNTARY, DISTRIBUTION_MISSING, STATEMENTS_NOT_ADOPTED) +
             setOf(DECISION_NOT_MINUTED, PROFIT_TOO_LOW, TREATY_NO_PROOF, TREATY_NOT_APPLICABLE, TREATY_NOT_LOWER, TREATY_REQUEST) +
-            setOf(TREATY_TOTAL_MISSING, PAYMENT_CONDITIONS, SIZE_HISTORY_SHORT, SIZE_FINANCING_MISSING)
+            setOf(TREATY_TOTAL_MISSING, PAYMENT_CONDITIONS, SIZE_HISTORY_SHORT, SIZE_FINANCING_MISSING) +
+            setOf(INTEREST_TOTAL_MISSING, EXPENSE_POOLED)
 }
 
 /** When an unconfirmed rule or a missing check of `corporate.yaml` matters; the entity kind itself is a topic too. */

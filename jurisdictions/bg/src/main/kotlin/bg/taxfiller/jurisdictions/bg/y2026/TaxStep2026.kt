@@ -36,6 +36,8 @@ class TaxStep2026(
                 listOfNotNull("tax.due", "credit.cashless".takeIf { credits.signum() > 0 }),
                 incomes.map { "income:${it.id}" },
             )
+        val discount = discount(result)
+        euroPayment(result, discount)
         return TaxResult(
             rate = rate.stripTrailingZeros().toPlainString(),
             due = due,
@@ -44,7 +46,7 @@ class TaxStep2026(
             credits = credits,
             afterDeductions = afterDeductions,
             result = result,
-            discount = discount(result),
+            discount = discount,
         )
     }
 
@@ -91,7 +93,29 @@ class TaxStep2026(
         return Discount(true, amount, result - amount)
     }
 
+    /**
+     * A return declared in another currency and paid in euro (BG/2025, L3-16): the euro amount of form row 11 (to pay) or
+     * row 12 (overpaid), whole units as on the form, in the text of a step beside the amount of the return. Only for a pack
+     * with the parameter `payment.euro_rate`.
+     */
+    private fun euroPayment(
+        result: BigDecimal,
+        discount: Discount,
+    ) {
+        if (!run.params.has(EURO_RATE)) return
+        val pays = result.signum() > 0
+        val amount = Money.wholeDown(if (pays) discount.toPayAfter else result.negate())
+        if (amount.signum() <= 0) return
+        val euro = Money.round(Money.ratio(amount, BigDecimal.ONE, run.params.number(EURO_RATE)))
+        val id = if (pays) "payment.euro.to_pay" else "payment.euro.to_refund"
+        val values = mapOf("amount" to amount.toPlainString(), "euro" to euro.toPlainString())
+        run.steps += Step(id, run.messages.step(id, values), amount, run.params.article(EURO_RATE), listOf("tax.result"), run.incomeRefs)
+    }
+
     private companion object {
+        /** Optional: units of the return's currency for one euro, when the tax is paid in euro. */
+        const val EURO_RATE = "payment.euro_rate"
+
         /** Optional reference: the discount deadline of the pack's year has passed for every return the pack serves. */
         const val DISCOUNT_CLOSED = "discount.closed"
     }

@@ -116,6 +116,7 @@ data class PayrollInput(
 /**
  * One payment without an employment contract (TX11). [kind] is one of the pack's `civilKinds`. [insuredElsewhere]: insured on another
  * ground in the month, so any amount is insured. [pensionByChoice]: a pensioner who chose to be insured for a pension.
+ * [reducedCapacity]: 50 percent or more reduced working capacity, which may mean that no advance tax is due yet.
  */
 data class CivilContractInput(
     val period: String,
@@ -132,6 +133,7 @@ data class CivilContractInput(
     @param:JsonDeserialize(using = DecimalTextDeserializer::class)
     @get:JsonSerialize(using = MoneySerializer::class)
     val earlierInsurable: BigDecimal = Amounts.NONE,
+    val reducedCapacity: Boolean = false,
 ) {
     override fun toString(): String = "CivilContractInput(period=$period, kind=$kind)"
 }

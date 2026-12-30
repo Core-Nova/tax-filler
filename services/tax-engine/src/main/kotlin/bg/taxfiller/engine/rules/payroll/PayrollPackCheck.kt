@@ -119,6 +119,7 @@ object PayrollPackCheck {
                 "payroll.accident_missing",
                 "payroll.reduced_capacity",
                 "payroll.leave_base",
+                "civil.reduced_capacity",
                 "tax.assumed_paid_in_month",
             )
 }

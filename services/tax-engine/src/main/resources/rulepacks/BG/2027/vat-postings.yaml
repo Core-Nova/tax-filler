@@ -8,7 +8,8 @@
 # type      the document type of the row; BY_KIND takes it from `kinds`
 # amounts   ledger column: BASE, VAT (as printed) or COMPUTED_VAT (base x rate, half up)
 # credit    PURCHASES only: the columns of `credit` for the chosen credit instead of `amounts`
-# period    DOCUMENT (month of the document) or INTRA_COMMUNITY (15th of the month after the supply, or the document if earlier)
+# period    DOCUMENT (month of the document) or INTRA_COMMUNITY (15th of the month after the supply, or the document if earlier; a
+#           document from before the supply is taken as one for an advance and does not count: ЗДДС чл. 51, ал. 5 and чл. 63, ал. 5)
 # person    keys of `personReasons`: a person must decide or add something
 kinds: { INVOICE: '01', DEBIT_NOTE: '02', CREDIT_NOTE: '03', CUSTOMS_DECLARATION: '07', PROTOCOL: '09', SALES_REPORT: '81', OSS_REPORT: '81' }
 negativeKinds: [CREDIT_NOTE]
@@ -261,6 +262,9 @@ personReasons:
   protocol_needed:
     bg: 'Издай протокол и попълни номера и датата му.'
     en: 'Issue a protocol and fill in its number and date.'
+  advance_invoice:
+    bg: 'Документът е отпреди данъчното събитие. Месецът е по 15-о число след събитието, както при фактура за аванс. Ако преди това не е имало плащане, месецът е този на фактурата.'
+    en: 'The document is from before the tax event. The month is that of the 15th after the event, as for an invoice for an advance. If nothing was paid before, the month is that of the invoice.'
   partner_id_missing:
     bg: 'Липсва номер на контрагента.'
     en: 'The number of the counterparty is missing.'

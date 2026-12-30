@@ -89,4 +89,4 @@ expected:
   /tax/advancePaid: '400.00'
   /tax/result: '899.60'
   /tax/discount/amount: '44.98'
-issueCodes: []
+issueCodes: [selfinsured_kind_missing]

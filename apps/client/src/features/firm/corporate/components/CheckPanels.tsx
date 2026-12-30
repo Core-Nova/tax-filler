@@ -233,6 +233,16 @@ function WithholdingAnswer({ answer }: Readonly<{ answer: WithholdingResult }>) 
             </View>
           </View>
         ))}
+        {result.yearly?.length ? (
+          <View style={{ gap: space.xs }} testID="corp-withholding-yearly">
+            <Text variant="label">{copyOf('firm.corp.withholding.yearly')}</Text>
+            <View accessibilityRole="list" style={{ gap: space.xs }}>
+              {result.yearly.map((due) => (
+                <DueLine key={due.ruleKey} due={due} />
+              ))}
+            </View>
+          </View>
+        ) : null}
         <Text variant="caption">{copyOf('firm.corp.withholding.byHand')}</Text>
       </Section>
       <BasisCard basis={basis} />

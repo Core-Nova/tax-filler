@@ -171,8 +171,8 @@ documents:
     title: { bg: 'Годишен отчет на брокера', en: 'Broker annual statement' }
     help:
       {
-        bg: 'Един запис за всяка сделка по продажба от годишния отчет за реализираните печалби и загуби: вид на актива, дата, приходи, цена на придобиване в лева (по курса на БНБ към датата на сделката) и дали е сключена на регулиран пазар в ЕС или ЕИП.',
-        en: 'One entry for each sale in the yearly report of realised gains and losses: kind of asset, date, proceeds and acquisition cost in leva (at the BNB rate of the trade date), and whether it was made on a regulated EU or EEA market.',
+        bg: 'Един запис за всяка сделка по продажба от годишния отчет за реализираните печалби и загуби: вид на актива, дата, приходи, цена на придобиване в лева (по курса на БНБ към датата на сделката) и дали е сключена на регулиран пазар или на пазар за растеж в ЕС или ЕИП.',
+        en: 'One entry for each sale in the yearly report of realised gains and losses: kind of asset, date, proceeds and acquisition cost in leva (at the BNB rate of the trade date), and whether it was made on a regulated market or a growth market in the EU or EEA.',
       }
     when: { includes: [P1, securities] }
     required: { includes: [P1, securities] }
@@ -878,7 +878,7 @@ fields:
     - { key: currency, type: text, label: { bg: 'Валута', en: 'Currency' } }
 
   # One trade (lot). asset_kind decides the Appendix 5 Table 2 code (508, 5082 crypto, 509 currency) and whether the
-  # regulated market exemption can apply (§ 1, т. 11 ДР: shares, fund units, rights, government securities only).
+  # market exemption (regulated or growth market) can apply (§ 1, т. 11 ДР: shares, fund units, rights, government securities only).
   broker_statement:
     - { key: instrument, type: text, label: { bg: 'Инструмент', en: 'Instrument' } }
     - { key: isin, type: text, label: { bg: 'ISIN', en: 'ISIN' } }
@@ -927,8 +927,8 @@ fields:
         type: checkbox,
         label:
           {
-            bg: 'Сключена на регулиран пазар в ЕС или ЕИП (или обратно изкупуване от фонд от ЕС/ЕИП)',
-            en: 'Made on a regulated EU or EEA market (or a redemption by an EU/EEA fund)',
+            bg: 'Сключена на регулиран пазар или на пазар за растеж в ЕС или ЕИП (например beam на БФБ), или при обратно изкупуване от фонд от ЕС/ЕИП, или при търгово предлагане',
+            en: 'Made on a regulated market or a growth market in the EU or EEA (for example beam of the Bulgarian Stock Exchange), or a redemption by an EU/EEA fund, or a tender offer',
           },
       }
     - { key: currency, type: text, label: { bg: 'Валута', en: 'Currency' } }

@@ -1,0 +1,41 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off (Q11).
+# Expected values worked by hand from the BG/2026 parameters (euro, EUR; rate 10%, rounding half up at the
+# row), not copied from the engine.
+# The inputs of case 16. КСО чл. 4, ал. 6: a person with a pension is insured for pension only by choice; health is owed (L3-07).
+#   due        15000.00 x 8% = 1200.00; advance 9600.00 x 8% = 768.00; balance 432.00
+#   taxable    15000.00 - 1200.00 = 13800.00; tax due 1380.00
+name: 'Pensioner self-insured for health only'
+status: engineering
+input:
+  answers:
+    S1: [freelance]
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    S7: [none]
+    F1: [civil]
+    F2: [individuals]
+    F3: 'yes'
+    F3A: health_only
+    F6A: amount
+    F6: '800.00'
+    F7: 12
+    F4: none
+    F5: '20000.00'
+  items: []
+  details: {}
+expected:
+  /equalisation/pensionDue: '0.00'
+  /equalisation/contributionsDue: '1200.00'
+  /equalisation/balance: '432.00'
+  /incomes/0/taxable: '13800.00'
+  /tax/due: '1380.00'
+issueCodes: []

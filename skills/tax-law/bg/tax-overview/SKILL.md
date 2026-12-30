@@ -24,14 +24,17 @@ current-year form on nra.bg before a tax-year rule pack ships. Items marked
   is not taxable (чл. 13, ал. 1, т. 8; the 8% tax was repealed, ДВ 17/2022; act read on lex.bg, 27 December 2026).
 - **Currency:** tax year 2025 is declared in BGN. Bulgaria adopted the euro on
   1 Jan 2026, so tax year 2026 onward is declared in EUR. Fixed rate 1 EUR =
-  1.95583 BGN. Currency belongs to the tax year, never to the user or the app.
+  1.95583 BGN. Currency belongs to the tax year, never to the user or the app. The tax of a 2025 return is paid only in euro,
+  whatever the day of filing.
 
 ## Who must file the annual return (Art. 50)
 
 Must file: anyone with income not fully taxed at source by an employer — civil
 contracts, freelance work, rent, sale of property or shares, foreign income,
 sole-trader income — and anyone who holds shares or real estate abroad or received
-or gave loans above the reporting thresholds.
+or gave loans above the reporting thresholds (чл. 50, ал. 1, т. 4 and 5: more than 10 000 лв / EUR 5 112.92 not repaid of the year's
+loans, or balances above 40 000 лв / EUR 20 451.68; bank loans received do not count). The last two are due whatever the
+other income, also of an employee.
 
 Need not file: a person with only employment income where the employer did the
 annual reconciliation by 31 January and nothing is owed. They **may** file to claim

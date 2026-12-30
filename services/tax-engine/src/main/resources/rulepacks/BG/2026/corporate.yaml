@@ -22,7 +22,8 @@ donations:
     - { kind: health_fund, name: { bg: 'Здравна каса, за лечение', en: 'Health fund, for treatment' }, capPercent: '50', legalRef: 'ЗКПО чл. 31' }
     - { kind: culture, name: { bg: 'Меценатство', en: 'Patronage of culture' }, capPercent: '15', legalRef: 'ЗКПО чл. 31' }
     - { kind: other, name: { bg: 'Друг получател', en: 'Another recipient' }, legalRef: 'ЗКПО чл. 26' }
-# interest      чл. 43: interest above resultPercent of the result before interest, unless debt <= debtToEquity x equity.
+# interest      чл. 43: interest above resultPercent of the result before ALL interest (bank and lease interest too), unless debt <=
+#               debtToEquity x equity.
 #               чл. 43а matters only above limitNetCost
 interest: { resultPercent: '75', debtToEquity: '3', limitNetCost: '3000000.00' }
 lines:
@@ -60,7 +61,7 @@ notChecked:
   - { key: alternative_taxes, topic: RETURN, text: { bg: 'Алтернативните данъци и данъкът на бюджетните предприятия не се изчисляват.', en: 'The alternative taxes and the tax of budget enterprises are not computed.' } }
   - { key: foreign_profits, topic: RETURN, text: { bg: 'Печалби от чужбина и контролирани чуждестранни дружества не се изчисляват.', en: 'Profits from abroad and controlled foreign companies are not computed.' } }
   - { key: relief_conditions, topic: RELIEF, text: { bg: 'Условията за данъчното облекчение не се проверяват.', en: 'The conditions of the tax relief are not checked.' } }
-  - { key: thin_cap_loans, topic: THIN_CAPITALISATION, text: { bg: 'Лихвите по банкови заеми и лизинг участват само когато заемът е от свързано лице или е гарантиран от него. Въведи само тези лихви.', en: 'Interest on bank loans and leases counts only when the loan is from a related party or guaranteed by one. Enter only that interest.' } }
+  - { key: thin_cap_loans, topic: THIN_CAPITALISATION, text: { bg: 'Лихвите по банкови заеми и лизинг участват само когато заемът е от свързано лице или е гарантиран от него. В първото поле въведи само тези лихви, а в полето за всички лихви въведи и банковите.', en: 'Interest on bank loans and leases counts only when the loan is from a related party or guaranteed by one. Enter only that interest in the first field, and all interest, bank interest too, in the field for all interest.' } }
   - { key: asset_disposals, topic: DEPRECIATION, text: { bg: 'Отписаните активи не се преобразуват автоматично; въведи ги като корекция.', en: 'Assets disposed of are not adjusted by themselves; enter them as an adjustment.' } }
   - { key: loss_rule_change, topic: LOSS_LEFT, text: { bg: 'От 2027 г. загубите се приспадат до 70 на сто от печалбата за 10 години. Посочената последна година е по новото правило.', en: 'From 2027 losses are deducted up to 70 percent of the profit for 10 years. The last year shown follows the new rule.' } }
   - { key: expense_cash, topic: EXPENSE_TAX, text: { bg: 'Социални разходи, дадени в пари, са доход на лицето и не влизат тук. Условията за освобождаване на осигуровките и ваучерите се проверяват от човек.', en: 'Social benefits in cash are income of the person and do not belong here. A person checks the other conditions of the exemptions for insurance and vouchers.' } }

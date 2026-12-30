@@ -109,11 +109,23 @@ data class VatCallOffRow(
     override fun toString(): String = "VatCallOffRow(number=$number)"
 }
 
-/** What a person chooses: the open credit of earlier months and the cells entered by hand. */
+/** VAT to recover that is still open: [amount] of the return of [period] (`YYYY-MM`). */
+data class VatOpenCredit(
+    val period: String,
+    @param:JsonDeserialize(using = DecimalTextDeserializer::class)
+    @get:JsonSerialize(using = MoneySerializer::class)
+    val amount: BigDecimal,
+)
+
+/**
+ * What a person chooses: the open credit of earlier months and the cells entered by hand. [openCredits] says from which months it is and
+ * then counts instead of [carriedCredit]: a credit is deducted in the next two returns only.
+ */
 data class VatReturnOptions(
     @param:JsonDeserialize(using = DecimalTextDeserializer::class)
     @get:JsonSerialize(using = MoneySerializer::class)
     val carriedCredit: BigDecimal = BigDecimal.ZERO.setScale(Amounts.SCALE),
+    val openCredits: List<VatOpenCredit> = emptyList(),
     @param:JsonDeserialize(contentUsing = DecimalTextDeserializer::class)
     @get:JsonSerialize(contentUsing = MoneySerializer::class)
     val enteredCells: Map<String, BigDecimal> = emptyMap(),

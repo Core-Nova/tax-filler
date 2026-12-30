@@ -112,7 +112,8 @@ data class EqualisationMonth(
 /**
  * The yearly equalisation of a self-insured person (H16): contributions due on the final insurable income
  * against the advance contributions paid. [balance] above 0 is still to pay, below 0 overpaid. [contributionsDue]
- * is the full amount for the year and is what reduces the tax base.
+ * is the full amount for the year and is what reduces the tax base. [sicknessDue] is there only for who also insures
+ * themselves for sickness and maternity (F3A, L3-07) and is part of [contributionsDue].
  */
 data class Equalisation(
     val months: List<EqualisationMonth>,
@@ -128,6 +129,9 @@ data class Equalisation(
     @get:JsonSerialize(using = MoneySerializer::class) val advancePaid: BigDecimal,
     @get:JsonSerialize(using = MoneySerializer::class) val balance: BigDecimal,
     val refs: List<String>,
+    @get:JsonInclude(JsonInclude.Include.NON_NULL)
+    @get:JsonSerialize(using = MoneySerializer::class)
+    val sicknessDue: BigDecimal? = null,
 )
 
 /**

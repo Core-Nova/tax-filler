@@ -10,6 +10,7 @@ import bg.taxfiller.contracts.taxengine.VatBranch
 import bg.taxfiller.contracts.taxengine.VatDeclarant
 import bg.taxfiller.contracts.taxengine.VatEarlierDocument
 import bg.taxfiller.contracts.taxengine.VatLedgerRow
+import bg.taxfiller.contracts.taxengine.VatOpenCredit
 import bg.taxfiller.contracts.taxengine.VatPartner
 import bg.taxfiller.contracts.taxengine.VatPostingLine
 import bg.taxfiller.contracts.taxengine.VatPostingRequest
@@ -30,6 +31,7 @@ internal object VatRequestMapper {
             options =
                 VatReturnOptions(
                     carriedCredit = request.carriedCredit.toPlainString(),
+                    openCredits = request.openCredits.map { VatOpenCredit(it.month.toString(), it.amount.toPlainString()) },
                     enteredCells = plain(request.enteredCells),
                     alreadyFiled = request.alreadyFiled,
                 ),

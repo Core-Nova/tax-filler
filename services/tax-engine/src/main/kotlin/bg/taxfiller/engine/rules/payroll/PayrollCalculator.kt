@@ -2,6 +2,7 @@ package bg.taxfiller.engine.rules.payroll
 
 import bg.taxfiller.engine.model.Amounts
 import bg.taxfiller.engine.model.PayrollComputed
+import bg.taxfiller.engine.model.PayrollContract
 import bg.taxfiller.engine.model.PayrollContribution
 import bg.taxfiller.engine.model.PayrollInput
 import bg.taxfiller.engine.model.PayrollInsurable
@@ -22,7 +23,7 @@ class PayrollCalculator(
         val month = PayrollMonth(pack, input)
         val pay = PayrollPay(month)
         val lines = pay.lines()
-        val insurable = insurable(month, lines)
+        val insurable = insurable(month, lines, pay.outsideFloor())
         val contributions = contributions(month, insurable.amount)
         val tax = tax(input, lines, contributions)
         val computed =
@@ -39,24 +40,27 @@ class PayrollCalculator(
         return computed.copy(findings = PayrollChecks(month, pay, computed).findings())
     }
 
+    /** Pay raised to the minimum, social expenses ([outside]) on top of it, and the sum cut to what is left of the cap. */
     private fun insurable(
         month: PayrollMonth,
         lines: List<PayrollLine>,
+        outside: BigDecimal,
     ): PayrollInsurable {
         val pay = lines.filter { it.insurable }.sumOf { it.amount }.setScale(Amounts.SCALE)
         val full = fullFloor(month)
         val floor = Amounts.round(month.forDays((full ?: BigDecimal.ZERO).multiply(month.hoursShare), month.days.insured))
         val cap = month.period.cap
         val capLeft = (cap - month.input.earlierInsurable).max(Amounts.NONE)
-        val amount = pay.max(floor).min(capLeft)
+        val uncut = (pay - outside).max(floor) + outside
+        val amount = uncut.min(capLeft)
         val reason =
             when {
                 amount.signum() == 0 && pay.signum() == 0 -> PayrollInsurableReason.NONE
-                amount < pay.max(floor) -> PayrollInsurableReason.CAP
+                amount < uncut -> PayrollInsurableReason.CAP
                 amount > pay -> PayrollInsurableReason.FLOOR
                 else -> PayrollInsurableReason.PAY
             }
-        return PayrollInsurable(pay, full, floor, cap, capLeft, amount, reason)
+        return PayrollInsurable(pay, outside, full, floor, cap, capLeft, amount, reason)
     }
 
     /** The minimum of a full month and full day: the table's, or the minimum wage where no table row applies; null when unknown. */
@@ -73,19 +77,22 @@ class PayrollCalculator(
         insurable: BigDecimal,
     ): List<PayrollContribution> {
         val kinds = rates.of(month.month, month.input.contract)
-        if (kinds.isEmpty()) return emptyList()
+        val health = kinds.firstOrNull { it.kind == ContributionKind.HEALTH } ?: return emptyList()
         val onPay = if (insurable.signum() == 0) emptyList() else kinds.map { rates.contribution(it, insurable) }
-        return onPay + withoutPay(month)
+        return onPay + withoutPay(month, health.employer)
     }
 
-    /** Health insurance for days without pay, by days of the month. */
-    private fun withoutPay(month: PayrollMonth): List<PayrollContribution> {
+    /** Health insurance for days without pay, by days of the month; benefit days at [employerPercent], what the employer owes on pay. */
+    private fun withoutPay(
+        month: PayrollMonth,
+        employerPercent: BigDecimal,
+    ): List<PayrollContribution> {
         val absence = pack.main.healthAbsence
         val zero = BigDecimal.ZERO
         val whole = month.period.selfInsuredMinimum
         val half = Amounts.percentOf(whole, rules.unpaidHealthBasePercent)
         return listOf(
-            Triple(AbsenceHealth.BENEFIT, whole, PayrollRate(ContributionKind.HEALTH_BENEFIT, absence.benefitPercent, zero)),
+            Triple(AbsenceHealth.BENEFIT, whole, PayrollRate(ContributionKind.HEALTH_BENEFIT, employerPercent, zero)),
             Triple(AbsenceHealth.UNPAID_EMPLOYEE, half, PayrollRate(ContributionKind.HEALTH_UNPAID, zero, absence.unpaidPercent)),
             Triple(AbsenceHealth.UNPAID_EMPLOYER, half, PayrollRate(ContributionKind.HEALTH_UNPAID, absence.unpaidPercent, zero)),
         ).mapNotNull { (health, base, rate) ->
@@ -170,6 +177,13 @@ class PayrollCalculator(
             "EMPLOYER_SICK_PAY".takeIf { month.absentDays { it.pay == AbsencePay.EMPLOYER_SICK } > 0 },
             "SINGLE_FLOOR".takeIf { row?.single != null },
             "REDUCED_CAPACITY".takeIf { month.input.reducedCapacity },
+            "STATE_CATEGORY".takeIf { stateCategory(month) },
         )
+    }
+
+    /** A civil servant in a labour category with extra pension contributions. */
+    private fun stateCategory(month: PayrollMonth): Boolean {
+        val contract = month.input.contract
+        return pack.insuredKind(contract.insuredKind)?.group == PayrollGroup.STATE && contract.category < PayrollContract.THIRD_CATEGORY
     }
 }

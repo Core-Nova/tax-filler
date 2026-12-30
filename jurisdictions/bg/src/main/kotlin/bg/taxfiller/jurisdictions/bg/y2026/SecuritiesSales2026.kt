@@ -13,7 +13,9 @@ import java.math.BigDecimal
  * the code of its asset kind (508 shares, funds, bonds, derivatives and other financial assets; 5082 crypto; 509
  * foreign currency). The year's gains less the year's losses of all codes together, never below 0, less 10% expenses, is
  * the taxable income. Lots exempt under чл. 13, ал. 1, т. 3 (shares, fund units, rights and government securities traded
- * on a regulated EU or EEA market, § 1, т. 11 ДР) are reported and stay out of the table.
+ * on a regulated market or a growth market of the EU or EEA, fund redemptions and tender offers: § 1, т. 11 ДР; the growth
+ * market for 2025 by § 80 of the act amending ЗДДС, ДВ 104/2020) are reported and stay out of the table. The item's
+ * field `regulated_market` and the exemption code of the same name stand for all of them (L3-03).
  */
 class SecuritiesSales2026(
     private val run: Run2026,

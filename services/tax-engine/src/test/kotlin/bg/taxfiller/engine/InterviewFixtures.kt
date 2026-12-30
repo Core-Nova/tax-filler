@@ -2,9 +2,11 @@ package bg.taxfiller.engine
 
 import bg.taxfiller.engine.rules.Interview
 
-/** Answers to the relief and employment checks that every walk through the 2026 interview needs (DX16). */
-internal val INTERVIEW_NO_RELIEFS: Map<String, String> =
+/** Answers to the relief and employment checks, and to S7, that every walk through the 2026 interview needs (DX16). */
+internal val INTERVIEW_NO_RELIEFS: Map<String, Any> =
     mapOf(
+        // shares or property abroad and large loans: asked of everyone (L3-10)
+        "S7" to listOf("none"),
         // employment checks (DX16): asked only of employees, ignored otherwise
         "E4" to "yes",
         "E5" to "no",

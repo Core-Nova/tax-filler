@@ -1,7 +1,15 @@
 import type { Page } from '@playwright/test';
 import { BFF, expect, test } from './fixtures';
 import { Synthetic } from '../../test-data/src/index';
-import { answerEmployerQuestions, heading, pick, proceed, startInterview, tick } from './helpers';
+import {
+  answerEmployerQuestions,
+  answerNothingAbroad,
+  heading,
+  pick,
+  proceed,
+  startInterview,
+  tick,
+} from './helpers';
 import { pdfPagesText } from './pdfText';
 
 // DX20: the spouse (Appendix 10 Part V т. 6) and the address of the repaired home (Part VIII т. 3) are entered on
@@ -39,6 +47,7 @@ async function answerAsEmployeeWithReliefs(page: Page): Promise<void> {
   await tick(page, 'На трудов договор');
   await proceed(page);
   await pick(page, 'Да'); // S2
+  await answerNothingAbroad(page); // S7
   await pick(page, '1'); // E1
   await answerEmployerQuestions(page); // E4 yes, E5 no
   await pick(page, 'Не'); // S4

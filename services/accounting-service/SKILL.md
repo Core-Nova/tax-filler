@@ -58,7 +58,8 @@ reception and portal contacts nothing. Settings need `firm.manage`, an erasure `
 - **A document's rows are always drafts.** `needsPerson` carries the reasons; a bulk `mark_ready` skips them, so a person
   opens each one. The caller sends the confirmed document's facts with its id and version.
 - **Imports** of another program's files must be of the same month and VAT number; the files are not kept.
-- **Carried credit** is the person's figure, else what the last close of the month before carried on, else zero.
+- **Carried credit** is the person's figure with the month it is from (`carriedCreditMonth`), else what the last close of the month before carried on, by
+  month of origin (`openCredits`), else zero. tax-engine deducts a credit in the next two months only, so the month always goes along.
 - **Tenancy.** Every table except `outbox_event` has forced RLS on `firm_id`; `FirmTransactions` binds the token's firm. A
   restricted client's records are 404 and left out of lists.
 - **Events** through the outbox (stream `ACCOUNTING`): `accounting.profile.changed.v1`,

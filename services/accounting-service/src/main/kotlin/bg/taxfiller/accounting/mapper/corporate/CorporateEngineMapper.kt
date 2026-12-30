@@ -38,7 +38,13 @@ class CorporateEngineMapper(
             donations = inputs.donations.map { CorporateDonation(it.kind, it.amount.text(), it.ref) },
             interest =
                 inputs.interest?.let {
-                    CorporateInterest(it.expense.text(), it.income.text(), it.averageDebt?.text(), it.averageEquity?.text())
+                    CorporateInterest(
+                        expense = it.expense.text(),
+                        allExpense = it.allExpense?.text(),
+                        income = it.income.text(),
+                        averageDebt = it.averageDebt?.text(),
+                        averageEquity = it.averageEquity?.text(),
+                    )
                 },
             losses = inputs.losses.map { CorporateLossInput(it.year, it.amount.text(), it.used.text(), it.foreign) },
             openDifferences = inputs.openDifferences.map { CorporateOpenDifference(it.code, it.amount.text()) },

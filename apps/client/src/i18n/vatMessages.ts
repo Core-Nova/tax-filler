@@ -174,6 +174,10 @@ export const vatMessages = {
     'firm.vat.entered.credit': 'Кредит от предишния месец',
     'firm.vat.entered.credit.hint':
       'Попълни го само ако предишният месец не е воден тук. Иначе се взема от него.',
+    'firm.vat.entered.creditMonth': 'От кой месец е кредитът',
+    'firm.vat.entered.creditMonth.hint':
+      'Например 1.2026. Приспада се само в следващите два месеца, а остатъкът се иска обратно.',
+    'firm.vat.wrong.creditMonth': 'Напиши по-ранен месец, например 1.2026.',
     'firm.vat.entered.save': 'Запази сумите',
     'firm.vat.vies.required': 'За този месец се подава VIES декларация.',
     'firm.vat.vies.notRequired': 'За този месец не се подава VIES декларация.',
@@ -599,6 +603,10 @@ export const vatMessages = {
     'firm.vat.entered.credit': 'Credit from the month before',
     'firm.vat.entered.credit.hint':
       'Fill it in only when the month before is not kept here. Otherwise it is taken from it.',
+    'firm.vat.entered.creditMonth': 'Which month the credit is from',
+    'firm.vat.entered.creditMonth.hint':
+      'For example 1.2026. It is deducted in the next two months only, and the rest is asked back.',
+    'firm.vat.wrong.creditMonth': 'Enter an earlier month, for example 1.2026.',
     'firm.vat.entered.save': 'Save the amounts',
     'firm.vat.vies.required': 'A VIES declaration is due for this month.',
     'firm.vat.vies.notRequired': 'No VIES declaration is due for this month.',

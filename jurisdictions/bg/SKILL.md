@@ -32,19 +32,21 @@ service. tax-engine, submission-service and filing-service (CY11) load it as `ru
   (`NraStatement2026`, DX15: one item per NRA row; a row whose payer EIK and code a payer document gives is not counted,
   `nra_row_duplicates_document` or `nra_row_amount_differs`, never summed; the other rows are the fallback, employer rows
   with their reliefs); `EmployerAnswers2026` checks E4/E5 against the main-employer box and relief rows), total base, reliefs (`ReliefApplier2026` with one `ReliefRule` per relief
-  in `ReliefRules2026`, order from `relief.order`), tax, credit and discount (`TaxStep2026`; a public debt, S4, blocks every relief and the cashless credit through `PublicDebts2026`; percentage caps use the total base; the discount is 5% of the whole tax to pay and `discount.toPayAfter` is form row 11 with cents; the form row cuts it down; `relief.order` follows чл. 21: 18, 19, 20, 22в, 22г, then donations, mortgage interest, home repair; `HomeRepairRelief` (чл. 22е, FX11, DX11): the cap is per home and shared by co-owners, so L9A to L9C ask about co-ownership, whether another co-owner claims and the person's part (never above the cap); the conditions of ал. 1 are L9E (work by a person or firm resident in BG or the EU/EEA), L9F (the home is not in a trader's enterprise) and L9G (not related to whoever did the work), each not met gives a warning (`relief_contractor_condition`, `relief_home_business_condition`) and no relief; a firm may do the work; the amount is the labour of the `home_repair_invoice` documents, else the detail. `MortgageInterestRelief` takes the bank certificates' `interest_on_limit` when there are `mortgage_bank_certificate` items (DX12). Relief documents go to `reliefs[].documents` through `ReliefDocuments2026` and feed `app10.V.certificate[]` and `app10.VIII.document[]`), the self-insured yearly balance
-  (`Equalisation2026`, H16: contributions due on the insurable income held between the date-ranged monthly minima and
-  maxima, against advance paid; result in `equalisation`, contributions of the year taken off the freelance incomes),
+  in `ReliefRules2026`, order from `relief.order`), tax, credit and discount (`TaxStep2026`; a public debt, S4, blocks every relief and the cashless credit through `PublicDebts2026`; percentage caps use the total base; the discount is 5% of the whole tax to pay and `discount.toPayAfter` is form row 11 with cents; the form row cuts it down; `relief.order` is our choice (18, 19, 20, 22в, 22г, then donations, mortgage interest, home repair): чл. 21 orders the tax bases, not the reliefs (L3-14), `[verify]` for the remainder; `HomeRepairRelief` (чл. 22е, FX11, DX11): the cap is per home and shared by co-owners, so L9A to L9C ask about co-ownership, whether another co-owner claims and the person's part (never above the cap); the conditions of ал. 1 are L9E (work by a person or firm resident in BG or the EU/EEA), L9F (the home is not in a trader's enterprise) and L9G (not related to whoever did the work), each not met gives a warning (`relief_contractor_condition`, `relief_home_business_condition`) and no relief; a firm may do the work; the amount is the labour of the `home_repair_invoice` documents, else the detail. `MortgageInterestRelief` takes the bank certificates' `interest_on_limit` when there are `mortgage_bank_certificate` items (DX12). Relief documents go to `reliefs[].documents` through `ReliefDocuments2026` and feed `app10.V.certificate[]` and `app10.VIII.document[]`), the self-insured yearly balance
+  (`Equalisation2026`, H16, with `SelfInsuredMonths2026`: the activity income spread over the months, each held between its own
+  date-ranged minimum and maximum, L3-05; the rates by F3A, L3-07; against the advance paid, F6A or F6 and the months F7, F7A,
+  L3-08; result in `equalisation`, contributions of the year taken off the freelance incomes; codes 301 and 3011 have no balance,
+  L3-04; with employment in the year it is an estimate and a warning, L3-06),
   sales (`SalesBuilder2026`, H18: `transfers` for appendix 5 plus TRANSFER incomes; `PropertySales2026` is Table 1 from
   `notary_deed` items: share of price and cost, `acquired_by` (inheritance or restitution exempt by чл. 13, ал. 1, т. 26;
   gift cost 0), holding period from the item, its two dates or P2, code 501 or 502 with the part of the gain received in
-  the year (чл. 33, ал. 7); `SecuritiesSales2026` is Table 2 from `broker_statement` lots: code 508/5082/509 by
-  `asset_kind`, the regulated-market exemption only for shares, fund units and government securities, gains less losses
+  the year (чл. 33, ал. 7), and which sales are exempt is decided over all of them in `PropertyExemptions2026`, L3-02; `SecuritiesSales2026` is Table 2 from `broker_statement` lots: code 508/5082/509 by
+  `asset_kind`, the market exemption (regulated or growth market) only for shares, fund units and government securities, gains less losses
   of all codes less 10% (чл. 33, ал. 3) in `securities`; DX13, DX14), and scope hooks (`ScopeChecks2026`: abroad and a non-resident route to an
-  issue; a vehicle held up to a year and "something else" sold still raise `sales_needs_accountant`).
+  issue; S7, shares or property abroad and large loans, warns that Appendices 8 and 11 are not prepared, L3-10; a vehicle held up to a year and "something else" sold still raise `sales_needs_accountant`).
 - `model/Neutral` turns the result into the neutral `Computation` (summary, `tree` = `ComputationTree`, steps, issues,
   verify) with the full Bulgarian computation as its `document`, which tax-engine returns as the response body unchanged.
-  `BgModule` (adapter `bg` 1.0.0, years 2025..2026) also gives `BgFormFiller` (form 2001 rows from the computation),
+  `BgModule` (adapter `bg` 1.1.0, years 2025..2026) also gives `BgFormFiller` (form 2001 rows from the computation),
   `BgFilingChannels` (electronic only for the self-insured; the only copy of the rule since CY16, submission-service asks for it
   through the registry; table in `BgFilingChannelsTest`),
   `BgIdentifier` (ЕГН, ЛНЧ, ЕИК with their checksums in `BgIdentifiers.kt` (`Egn`, `Lnch`, `Eik`, moved from libs/validation
@@ -52,7 +54,7 @@ service. tax-engine, submission-service and filing-service (CY11) load it as `ru
   `BgDetailsRules` (CY10, filing-service's only details validation since CY11: checks the details against the pack's
   `details.yaml` through `SchemaDetailsCheck`: types, names, identifier kinds, choices, lengths and control characters,
   patterns, counts 0 to 20, non-negative amounts, fields required inside a given group or list item (a group whose values
-  are all blank is not given), and the Bulgarian hooks `requiredWhen: personal_id_not_egn` (only next to a valid ЛНЧ) and
+  are all blank is not given), a child whose birth date gives no relief in the year (`child_age_not_eligible`, `ChildAge`, L3-01), and the Bulgarian hooks `requiredWhen: personal_id_not_egn` (only next to a valid ЛНЧ) and
   `validator: domestic_iban`; then `BgCrossChecks`: `child_in_state_care`, `exceeds_children_count`,
   `children_count_mismatch`. `BgDetailsCodes` turns the generic codes into the details API's (`invalid_egn`,
   `invalid_residence`, `invalid_role`, `invalid_name`, `invalid_address`, `invalid_text`, `too_many_children`,

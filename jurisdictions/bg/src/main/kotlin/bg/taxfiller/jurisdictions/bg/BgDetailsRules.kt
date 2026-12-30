@@ -28,7 +28,8 @@ class BgDetailsRules(
         details: Map<String, Any?>,
     ): List<FieldProblem> {
         val schema = schemas.computeIfAbsent(pack.checksum) { schemaOf(pack) }
-        return bySchema.problems(schema, details) + BgCrossChecks.problems(details, schema.field(CHILDREN)?.maxItems)
+        val taxYear = pack.header.key.taxYear
+        return bySchema.problems(schema, details) + BgCrossChecks.problems(details, schema.field(CHILDREN)?.maxItems, taxYear)
     }
 
     private fun schemaOf(pack: JurisdictionPack): DetailsSchema {

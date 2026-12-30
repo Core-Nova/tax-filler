@@ -17,4 +17,5 @@ data class CivilContractInput(
     val selfInsured: Boolean? = null,
     val withholdInFourthQuarter: Boolean? = null,
     val earlierInsurable: String? = null,
+    val reducedCapacity: Boolean? = null,
 )

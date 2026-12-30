@@ -40,4 +40,4 @@ expected:
   /equalisation/balance: '55.88'
   /incomes/0/taxable: '2166.00'
   /tax/due: '216.60'
-issueCodes: [selfinsured_months_assumed, selfinsured_months_invalid]
+issueCodes: [selfinsured_months_assumed, selfinsured_months_invalid, selfinsured_kind_missing]

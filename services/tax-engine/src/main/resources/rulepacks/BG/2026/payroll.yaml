@@ -65,13 +65,18 @@ contributions:
   - { kind: SOCIAL, fund: UNEMPLOYMENT, group: STATE, from: '2026-08', employer: '0.8', employee: '0.2', legalRef: 'КСО чл. 6, ал. 5а' }
   - { kind: UNIVERSAL, fund: UNIVERSAL, group: STATE, from: '2026-08', born: AFTER_1959, employer: '4', employee: '1', legalRef: 'КСО чл. 157' }
   - { kind: HEALTH, fund: HEALTH, group: STATE, from: '2026-08', employer: '6.4', employee: '1.6', legalRef: 'ЗБДОО 2026, § 20 (80:20)' }
+  # labour category I and II: the occupational fund, all year, from the employer
+  - { kind: PROFESSIONAL, fund: PROFESSIONAL, group: STATE, categories: [1], employer: '12', employee: '0', legalRef: 'КСО чл. 127, ал. 2 и чл. 157, ал. 1, т. 2' }
+  - { kind: PROFESSIONAL, fund: PROFESSIONAL, group: STATE, categories: [2], employer: '7', employee: '0', legalRef: 'КСО чл. 127, ал. 2 и чл. 157, ал. 1, т. 2' }
   # civil contracts: pension risk only
   - { kind: SOCIAL, fund: PENSIONS, group: CIVIL, born: BEFORE_1960, employer: '11.02', employee: '8.78', legalRef: 'КСО чл. 4, ал. 3 и чл. 6, ал. 4' }
   - { kind: SOCIAL, fund: PENSIONS, group: CIVIL, born: AFTER_1959, employer: '8.22', employee: '6.58', legalRef: 'КСО чл. 4, ал. 3 и чл. 6, ал. 4' }
   - { kind: UNIVERSAL, fund: UNIVERSAL, group: CIVIL, born: AFTER_1959, employer: '2.8', employee: '2.2', legalRef: 'КСО чл. 157' }
   - { kind: HEALTH, fund: HEALTH, group: CIVIL, employer: '4.8', employee: '3.2', legalRef: 'ЗЗО чл. 40, ал. 1, т. 3' }
-# healthAbsence  health insurance without pay: on the self-insured minimum for benefit days (employer), on half of it for unpaid
-healthAbsence: { benefitPercent: '4.8', unpaidPercent: '8', legalRef: 'ЗЗО чл. 40, ал. 1, т. 1 и 5' }
+# healthAbsence  health insurance without pay. For benefit days: on the self-insured minimum, at the part of the HEALTH rate above that
+#             the employer or the institution owes for the same group and month (ЗЗО чл. 40, ал. 1, т. 5: "равни на дължимата от него
+#             част"), so there is no number for it here. For unpaid leave: on half of that minimum
+healthAbsence: { unpaidPercent: '8', legalRef: 'ЗЗО чл. 40, ал. 1, т. 1 и 5' }
 # verify      what is not confirmed; `topic` says when it matters (left out: always)
 verify:
   - key: tax_rounding
@@ -92,7 +97,12 @@ verify:
     text: { bg: 'Редът има един минимален доход; за коя група професии е, не личи от текста на вестника.', en: 'The row has one minimum income; the text of the gazette does not show for which profession group.' }
   - key: working_capacity
     topic: REDUCED_CAPACITY
-    text: { bg: 'Месечното облекчение за намалена работоспособност за 2026 г. не е в правилата; данъкът е изчислен без него.', en: 'The monthly relief for reduced working capacity in 2026 is not in the rules; the tax is computed without it.' }
+    text: { bg: 'Законът дава месечно облекчение за намалена работоспособност: 660 лв. (337,45 евро) за 2026 г. То не се прилага тук и данъкът е изчислен без него.', en: 'The act gives a monthly relief for reduced working capacity: 660 leva (337.45 euro) in 2026. It is not applied here and the tax is computed without it.' }
+  # КСО чл. 6, ал. 5а, т. 1 names no extra points for August to December 2026 (they are written in only from 2027, т. 2, б. „в“), while
+  # чл. 6, ал. 1, т. 1 and 2 give 3 points more for everyone in these categories: an accountant has to decide
+  - key: state_category_points
+    topic: STATE_CATEGORY
+    text: { bg: 'За държавен служител с първа или втора категория труд не е потвърдено дали през 2026 г. се дължат още 3 процентни пункта за фонд „Пенсии“. Те не са включени. Провери със счетоводител.', en: 'For a civil servant in the first or second labour category it is not confirmed whether 3 more percentage points for the Pensions fund are due in 2026. They are not included. Check with an accountant.' }
   - key: correction_total
     topic: CORRECTION
     text: { bg: 'Има коригиращи или заличаващи редове: сумите за декларация № 6 са общите по тези редове, а не разликата за подаване.', en: 'There are correcting or deleting rows: the sums for declaration № 6 are the totals of these rows, not the difference to file.' }

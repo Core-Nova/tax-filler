@@ -135,12 +135,14 @@ class PeriodService(
         support.transactions.inFirm(caller.firmId) {
             val current = locked(caller, id, ifMatch)
             requireUnlocked(PeriodStatus.lockOf(current))
-            val merged = merge.apply(PeriodFigures(current.data.enteredCells, current.data.carriedCredit), patch)
+            val before = with(current.data) { PeriodFigures(enteredCells, carriedCredit, carriedCreditMonth) }
+            val merged = merge.apply(before, patch)
             val figures = merged.value
             val data =
                 current.data.copy(
                     enteredCells = EntryRules.cells(figures.enteredCells),
                     carriedCredit = EntryRules.credit(figures.carriedCredit),
+                    carriedCreditMonth = EntryRules.creditMonth(figures, current.data.month),
                 )
             if (data == current.data) {
                 view(caller, current)

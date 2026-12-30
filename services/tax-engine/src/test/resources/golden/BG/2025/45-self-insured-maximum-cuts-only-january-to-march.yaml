@@ -1,0 +1,46 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off (Q11).
+# Expected values worked by hand from the BG/2025 parameters (leva, BGN; rate 10%, rounding half up at the
+# row), not copied from the engine.
+# КСО чл. 6, ал. 9: the final income of each month is held between the minimum and maximum of that month (L3-05).
+#   activity income   64000.00 - 25% = 48000.00, 4000.00 a month
+#   insurable         3 x 3750.00 (the maximum to March) + 9 x 4000.00 = 11250.00 + 36000.00 = 47250.00
+#   due               47250.00 x 19.8% = 9355.50; x 8% = 3780.00; together 13135.50
+#   advance paid      12 x 4000.00 = 48000.00: 9504.00 + 3840.00 = 13344.00; balance -208.50
+#   taxable           48000.00 - 13135.50 = 34864.50; tax due 3486.45
+# Before L3-05 the year was compared with the sum of the maxima (48420.00): due 13344.00, tax 3465.60.
+name: '2025: Self-insured, the maximum cuts only January to March'
+status: engineering
+input:
+  answers:
+    S1: [freelance]
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    S7: [none]
+    F1: [civil]
+    F2: [individuals]
+    F3: 'yes'
+    F3A: pension_health
+    F6A: amount
+    F6: '4000.00'
+    F7: 12
+    F4: none
+    F5: '64000.00'
+  items: []
+  details: {}
+expected:
+  /equalisation/insurableIncome: '47250.00'
+  /equalisation/limit: 'MAXIMUM'
+  /equalisation/contributionsDue: '13135.50'
+  /equalisation/balance: '-208.50'
+  /incomes/0/taxable: '34864.50'
+  /tax/due: '3486.45'
+issueCodes: []

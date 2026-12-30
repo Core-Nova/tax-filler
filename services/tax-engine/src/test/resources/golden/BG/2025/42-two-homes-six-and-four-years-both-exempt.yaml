@@ -1,0 +1,55 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off (Q11).
+# Expected values worked by hand from the BG/2025 parameters (leva, BGN; rate 10%, rounding half up at the
+# row), not copied from the engine.
+# чл. 13, ал. 1, т. 1: б. "а" exempts one home held over 3 years AND б. "б" up to two properties held over 5 years (L3-02).
+#   home held over 5 years     200000.00 - 150000.00 = 50000.00, exempt under б. "б"
+#   home held 3 to 5 years     130000.00 - 100000.00 = 30000.00, exempt under б. "а": the older home leaves it this place
+#   tax due                    0.00
+# Before L3-02 the older home took the place for a home and the other one was taxed: 27000.00 x 10% = 2700.00. P3A is "no"
+# (another home was sold), and both homes are entered, so that answer takes nothing away.
+name: '2025: Homes held six and four years sold in one year, both exempt'
+status: engineering
+input:
+  answers:
+    S1: [sale]
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    S7: [none]
+    P1: [realestate]
+    P2: 3to5
+    P3: 'yes'
+    P3A: 'no'
+    P4: '2020-05-01'
+  items:
+    - {
+        id: item-1,
+        docType: notary_deed,
+        source: TYPED,
+        fields:
+          { sale_price: '200000.00', acquisition_cost: '150000.00', holding: gt5, home: 'yes' },
+      }
+    - {
+        id: item-2,
+        docType: notary_deed,
+        source: TYPED,
+        fields:
+          { sale_price: '130000.00', acquisition_cost: '100000.00', holding: 3to5, home: 'yes' },
+      }
+  details: {}
+expected:
+  /transfers/0/exemption: 'property_over_5y'
+  /transfers/0/exemptGain: '50000.00'
+  /transfers/1/exemption: 'home_over_3y'
+  /transfers/1/exemptGain: '30000.00'
+  /totalBase: '0.00'
+  /tax/due: '0.00'
+issueCodes: []

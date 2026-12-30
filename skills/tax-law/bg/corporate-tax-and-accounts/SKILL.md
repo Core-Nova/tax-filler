@@ -120,9 +120,9 @@ Rules worth coding:
   sale, or on a court or insolvency event.
 - **Donations (чл. 31):** recognised up to 10% of accounting profit for listed recipients, 50% to the health fund for
   treatment, 15% for patronage of culture; at most 65% in total. No profit, no recognition.
-- **Thin capitalisation (чл. 43):** unrecognised interest = interest expense − interest income − 0.75 × (result before all
-  interest, not below 0). Not applied when average debt ≤ 3 × average equity. Bank loans and leases count only when from,
-  or guaranteed by, a related party.
+- **Thin capitalisation (чл. 43):** unrecognised interest = interest expense − interest income − 0.75 × (result before **all**
+  interest, not below 0). Not applied when average debt ≤ 3 × average equity. In the first term bank loans and leases count only when
+  from, or guaranteed by, a related party (ал. 4); the result is taken before every interest, theirs too. So two figures are needed.
 - **Interest limit (чл. 43а):** 30% of tax EBITDA; only when net borrowing cost exceeds €3 000 000.
 - **Non-arm's-length terms (чл. 16):** interest-free loans between related parties are adjusted to market interest. Flag any
   loan to or from an owner with no interest entry.
@@ -204,9 +204,13 @@ A negative base is 0. Product rule: in October compare the running result with t
 - Declared in Part VIII of form 1010 and paid by **30 June** of Y+1 (чл. 217). The tax itself is deductible (чл. 206). It is due
   **even when the company has a loss**.
 - Social exempt parts: voluntary insurance up to 60 лв (€30.68) per person a month, only with no enforceable public debts (чл. 208);
-  food vouchers up to 200 лв (€102.26) in 2026 and **€200** from 1 January 2027 (чл. 209а; paper vouchers ended with 2024).
+  food vouchers up to 200 лв (€102.26) in 2026 and **€200** from 1 January 2027 (чл. 209а; paper vouchers ended with 2024), also only with
+  no enforceable public debts at the end of the month (ал. 1, т. 2). From 2027 the part above €102.26 is income of the person: 7% final tax
+  withheld by the employer (ЗКПО чл. 205а; ЗДДФЛ чл. 38, ал. 16, чл. 46, ал. 2, т. 2).
+- The limit is for **each person in each month** (чл. 213, ал. 2; чл. 214, ал. 2): what one person did not use does not cover another.
 - Cash social benefits are pay, not this tax.
-- Vehicles: base by kilometres or hours of private use, or a flat 50% (чл. 215а); other assets 20%.
+- Private use (чл. 215а): vehicles by kilometres or hours, or a flat 50% (ал. 2); real estate by private area or hours, with **no** flat share
+  (ал. 3); other assets 20%, or another share proven with documents (ал. 4).
 - The choice to tax benefits in kind under ЗКПО for year Y is made in Part IX of the return for **Y−1**; a new company makes it
   in its first return. No choice means they are taxed as income of the person. **Ask every client with a company car by June.**
 
@@ -224,9 +228,13 @@ The dividend rate is 5% in 2026 **and unchanged in 2027** (consolidated texts wi
 
 - Dividends: declare (form 4001) and pay by the **end of the month after the quarter of the distribution decision**, paid out or
   not (ЗДДФЛ чл. 65, ал. 2; ЗКПО чл. 202, ал. 1). The trigger is the date of the decision.
+- Liquidation share of an individual: the base is the share less the documented price of the holding (ЗДДФЛ чл. 38, ал. 4), not the whole.
+- Hidden profit distribution to an individual, a foreign company or a local non-trader: 5% on the gross sum, by the end of the month after
+  the quarter in which it was made (ЗДДФЛ чл. 38, ал. 3 and чл. 65, ал. 3; ЗКПО чл. 194); the EU exemption does not cover it.
 - Other income of foreign companies: end of the month after the quarter of **accrual** (ЗКПО чл. 201, ал. 1; чл. 202, ал. 2).
 - A lower treaty rate needs proof of residence. Up to 500 000 лв (€255 645.94) a year per foreign person the payer keeps the proof;
-  above it a request goes to the NRA (ДОПК чл. 137 to 139, 142).
+  above it a request goes to the NRA (ДОПК чл. 137 to 139, 142). A payer that applied a treaty without a request declares the income and the
+  relief by **31 March** of the next year (чл. 142, ал. 5; deadline `treaty_relief_declaration`); the form was not checked `[verify]`.
 - The Q4 declaration also carries yearly data for automatic exchange (чл. 201, ал. 5).
 - Dividend check: adopted statements for the year; distributable profit ≥ the amount; decision minuted; for ООД the
   partners' shares; tax computed; 4001 job created with the quarter of the decision.
@@ -251,13 +259,15 @@ A category is not exceeded when at least **two of three** limits are kept at 31 
 | Medium   | €25 000 000 | €50 000 000 | 250           |
 | Large    | above       | above       | above         |
 
-The category changes after **two consecutive** periods over or under the limits, from the third (чл. 20).
+The category changes after **two consecutive** periods over or under the limits, from the third (чл. 20, ал. 1). When the two periods fall in
+two different categories, the last one decides (ал. 2): small, then medium makes a former micro enterprise medium.
 
 ### What each prepares and publishes
 
 | Category                                   | Prepares (чл. 29)                                 | Publishes at least                             |
 | ------------------------------------------ | ------------------------------------------------- | ---------------------------------------------- |
 | Sole trader ≤ €130 000 net sales, no audit | P&L only                                          | nothing                                        |
+| Sole trader above it, no audit             | as its category                                   | nothing (чл. 38, ал. 9, т. 1)                  |
 | Micro                                      | short balance sheet by sections, short P&L        | what it prepares                               |
 | Small, no audit                            | short balance sheet and P&L, notes                | balance sheet and notes (чл. 38, ал. 4)        |
 | Medium, large, public interest             | full set: also cash flow, equity, activity report | all, audit report and profit-distribution data |
@@ -279,6 +289,9 @@ The category changes after **two consecutive** periods over or under the limits,
 | Small enterprise               | two of: assets €2 050 000, net sales €4 100 000, staff 50               |
 | Medium, large, public interest | always                                                                  |
 | Public-benefit ЮЛНЦ            | one of: assets €510 000, income €1 020 000, financing received €510 000 |
+
+Financing is what was received in the year **plus** what earlier years left unused on 31 December (чл. 37, ал. 4, т. 3). A public-benefit ЮЛНЦ that
+mediates in international adoption (чл. 116 СК) is always audited (ал. 5).
 
 `[verify]` that these limits already apply to the statements for 2026: § 33 of ДВ бр. 113/2026 names the size categories only.
 Run the test in **October of Y**: an ООД chooses its auditor before the end of the calendar year (ТЗ чл. 146, ал. 3).

@@ -1,7 +1,7 @@
 # Question set for tax year 2025 (BG/2025, CY20: copied from BG/2026 at 2026.0.18; texts name 2025, amounts in leva). Source: design document, tab "UI 2 · Questionnaire".
 # Wording has had no accountant or native-speaker review yet.
 taxYear: 2025
-version: '2025.1.5'
+version: '2025.2.0'
 currency: BGN
 
 blocks:
@@ -188,24 +188,26 @@ questions:
       }
     options: *yesNoUnsure
 
+  # чл. 50, ал. 1, т. 4 and 5 ЗДДФЛ: declared whatever the income, so asked of everyone (L3-10; before, only after "none of
+  # these" at S1). Appendices 8 and 11 are not prepared here: the computation warns (holdings_abroad_not_prepared,
+  # loans_not_prepared). The limits are the parameters declare.loans.*; a test compares the text with them.
   - key: S7
     block: situation
     type: MULTI
-    when: { includes: [S1, none] }
     text:
       {
-        bg: 'Към 31 декември 2025 г. отнасяше ли се за теб нещо от това?',
-        en: 'On 31 December 2025, did any of these apply to you?',
+        bg: 'Към 31 декември 2025 г. имаше ли акции или имот в чужбина, или големи заеми?',
+        en: 'On 31 December 2025, did you have shares or property abroad, or large loans?',
       }
     help:
       {
-        bg: 'Избери всичко, което важи. Тези неща се декларират дори без доход.',
-        en: 'Pick all that apply. These are declared even without income.',
+        bg: 'Избери всичко, което важи. Тези неща се декларират, какъвто и доход да имаш. Акции, купени през чуждестранно приложение, също се броят, когато дружеството е чуждестранно. Заем е голям, ако непогасената част от дадените през годината заеми е общо над 10 000 лв, или ако неизплатените остатъци от дадените през тази и предходните пет години са общо над 40 000 лв. Същите граници важат отделно за получените заеми. Кредитите от банка не се броят.',
+        en: 'Pick all that apply. These are declared whatever income you have. Shares you bought in a foreign app also count when the company is foreign. A loan is large when the unpaid part of the loans you gave in the year is above 10,000 leva in total, or when the unpaid balances of the loans you gave in this and the previous five years are above 40,000 leva in total. The same limits apply separately to loans you received. Bank loans do not count.',
       }
     options:
       - {
           value: holdings_abroad,
-          label: { bg: 'Имах акции или имот в чужбина', en: 'I held shares or property abroad' },
+          label: { bg: 'Имах акции, дялове или имот в чужбина', en: 'I held shares, company stakes or property abroad' },
         }
       - {
           value: large_loan,
@@ -287,7 +289,8 @@ questions:
         en: 'The kind of work decides which share of expenses the law recognises. Pick every kind you had. For income with a document from the payer the share comes from the document itself; with several kinds and no document you will enter the income per kind.',
       }
     # each option is an income code of Appendix 3 (parameters income.code.*): civil 307, profession 306, lawyer 3061,
-    # royalties 304, farming by F1A
+    # craft 305 (чл. 29, ал. 1, т. 2, б. "в"), royalties 304, farming by F1A. A notary has 25% in 2025 (code 306): the 40% of
+    # б. "г" covers a notary only from 1 January 2026 (ДВ 30/2026)
     options:
       - { value: civil, label: { bg: 'Граждански договори', en: 'Civil contracts' } }
       - {
@@ -295,6 +298,10 @@ questions:
           label: { bg: 'Регистрирана свободна професия', en: 'Registered freelance profession' },
         }
       - { value: lawyer, label: { bg: 'Адвокат', en: 'Lawyer' } }
+      - {
+          value: craft,
+          label: { bg: 'Занаят, за който не плащам патентен данък', en: 'A craft for which I pay no patent tax' },
+        }
       - {
           value: royalties,
           label: { bg: 'Авторски или лицензионни възнаграждения', en: 'Author or licence fees' },
@@ -368,6 +375,33 @@ questions:
         }
       - { value: unsure, label: { bg: 'Не съм сигурен', en: 'Not sure' } }
 
+  # L3-07: which funds the contributions go to (КСО чл. 4, ал. 4 and 6; parameters selfinsured.rate.*). A case without the
+  # answer is computed as pension_health, with WARNING selfinsured_kind_missing
+  - key: F3A
+    block: freelance
+    type: SINGLE
+    when: { eq: [F3, 'yes'] }
+    text: { bg: 'За какво се осигуряваш?', en: 'What do you insure yourself for?' }
+    help:
+      {
+        bg: 'Изборът за общо заболяване и майчинство се прави с декларация пред НАП. Който получава пенсия, плаща пенсионни осигуровки само по желание, но здравни дължи.',
+        en: 'The choice of sickness and maternity is made with a declaration to the NRA. A person who receives a pension pays pension contributions only by choice, but owes health contributions.',
+      }
+    options:
+      - { value: pension_health, label: { bg: 'Пенсия и здраве', en: 'Pension and health' } }
+      - {
+          value: sickness,
+          label:
+            {
+              bg: 'Пенсия, здраве, общо заболяване и майчинство',
+              en: 'Pension, health, sickness and maternity',
+            },
+        }
+      - {
+          value: health_only,
+          label: { bg: 'Само здраве, защото получавам пенсия', en: 'Health only, because I receive a pension' },
+        }
+
   - key: F4
     block: freelance
     type: SINGLE
@@ -403,10 +437,30 @@ questions:
         en: 'There is no payer document for these payments, so we need the amount from you. If you had several kinds of work, also enter the amounts per kind under "Business income without a payer document".',
       }
 
+  # L3-08: the minimum changes during the year, so one amount cannot say "the minimum every month". Without this answer the
+  # amount F6 is used, as before
+  - key: F6A
+    block: freelance
+    type: SINGLE
+    when: { eq: [F3, 'yes'] }
+    text:
+      {
+        bg: 'Върху минималния осигурителен доход ли плащаше всеки месец?',
+        en: 'Did you pay on the minimum insurable income every month?',
+      }
+    help:
+      {
+        bg: 'Минималният доход се промени през годината. Ако винаги си плащал/а върху него, знаем сумата за всеки месец.',
+        en: 'The minimum changed during the year. If you always paid on it, we know the amount for each month.',
+      }
+    options:
+      - { value: minimum, label: { bg: 'Да, върху минималния', en: 'Yes, on the minimum' } }
+      - { value: amount, label: { bg: 'Не, върху друга сума', en: 'No, on another amount' } }
+
   - key: F6
     block: freelance
     type: MONEY
-    when: { eq: [F3, 'yes'] }
+    when: { all: [{ eq: [F3, 'yes'] }, { not: { eq: [F6A, minimum] } }] }
     text:
       {
         bg: 'Върху какъв месечен доход плащаше осигуровки?',
@@ -414,8 +468,8 @@ questions:
       }
     help:
       {
-        bg: 'Това е осигурителният доход, който си избрал.',
-        en: 'This is the insurable income you chose.',
+        bg: 'Това е осигурителният доход, който си избрал. Ако се е променял през годината, въведи средния: сбора от доходите за всички месеци, разделен на броя им.',
+        en: 'This is the insurable income you chose. If it changed during the year, enter the average: the sum for all the months divided by their number.',
       }
 
   - key: F7
@@ -425,6 +479,32 @@ questions:
     min: 1
     max: 12
     text: { bg: 'За колко месеца?', en: 'For how many months?' }
+
+  # L3-08: which months, asked when they are fewer than twelve (each month has its own minimum and maximum). Without the
+  # answer the first months of the year are taken, with WARNING selfinsured_months_assumed
+  - key: F7A
+    block: freelance
+    type: MULTI
+    when: { all: [{ eq: [F3, 'yes'] }, { answered: F7 }, { not: { eq: [F7, 12] } }] }
+    text: { bg: 'Кои бяха тези месеци?', en: 'Which months were they?' }
+    help:
+      {
+        bg: 'Отбележи толкова месеца, колкото посочи в предишния въпрос.',
+        en: 'Tick as many months as you gave in the previous question.',
+      }
+    options:
+      - { value: '1', label: { bg: 'Януари', en: 'January' } }
+      - { value: '2', label: { bg: 'Февруари', en: 'February' } }
+      - { value: '3', label: { bg: 'Март', en: 'March' } }
+      - { value: '4', label: { bg: 'Април', en: 'April' } }
+      - { value: '5', label: { bg: 'Май', en: 'May' } }
+      - { value: '6', label: { bg: 'Юни', en: 'June' } }
+      - { value: '7', label: { bg: 'Юли', en: 'July' } }
+      - { value: '8', label: { bg: 'Август', en: 'August' } }
+      - { value: '9', label: { bg: 'Септември', en: 'September' } }
+      - { value: '10', label: { bg: 'Октомври', en: 'October' } }
+      - { value: '11', label: { bg: 'Ноември', en: 'November' } }
+      - { value: '12', label: { bg: 'Декември', en: 'December' } }
 
   # ---- rent --------------------------------------------------------------------------------
   - key: R1
@@ -543,6 +623,11 @@ questions:
       {
         bg: 'Това единственото жилище ли е, което продаде тази година?',
         en: 'Is it the only home you sold this year?',
+      }
+    help:
+      {
+        bg: 'Ако си продал/а и друго жилище, добави отделен запис за всяка продажба и отбележи кои имоти са жилища. Така се вижда за кои не се дължи данък.',
+        en: 'If you sold another home too, add a separate entry for each sale and mark which properties are homes. That shows which ones are not taxed.',
       }
     options: *yesNo
 
@@ -678,10 +763,11 @@ questions:
     text: { bg: 'Платен ли е вече данък там?', en: 'Was tax already paid there?' }
     options: *yesNoUnsure
 
+  # Replaced by S7, which everyone is asked; kept so that an answer given before still counts until S7 is answered
   - key: A4
     block: abroad
     type: SINGLE
-    when: { includes: [S1, abroad] }
+    when: { all: [{ includes: [S1, abroad] }, { not: { answered: S7 } }] }
     text:
       {
         bg: 'Към 31 декември 2025 г. притежаваше ли акции или имот в чужбина?',
@@ -707,25 +793,26 @@ questions:
       }
     help:
       {
-        bg: 'С такива задължения някои облекчения не могат да се ползват.',
-        en: 'With such debts some reliefs cannot be used.',
+        bg: 'С такива задължения не може да се ползва нито едно данъчно облекчение, нито отстъпката за ранно подаване и плащане.',
+        en: 'With such debts no tax relief can be used, nor the discount for filing and paying early.',
       }
     options: *yesNoUnsure
 
-  # [verify] age limit 18 / 20 in secondary school
+  # чл. 22в, ал. 2, т. 2 and ал. 7: a minor; the years of birth and of turning 18 count in full. чл. 22г, ал. 2, т. 2: not yet 18
+  # on 1 January. No relief goes on to 20 for a pupil (L3-01). The birth dates in "Your details" are checked by BgCrossChecks
   - key: S3
     block: reliefs
     when: { not: { includes: [S1, none] } }
     type: SINGLE
     text:
       {
-        bg: 'Имаш ли деца под 18 години или по-големи, които още учат в средно училище (до 20 г.)?',
-        en: 'Do you have children under 18, or older children still in secondary school (up to 20)?',
+        bg: 'Имаш ли деца, които на 1 януари 2025 г. бяха под 18 години или са родени през 2025 г.?',
+        en: 'Do you have children who were under 18 on 1 January 2025 or were born in 2025?',
       }
     help:
       {
-        bg: 'За деца може да има данъчно облекчение. Имената и ЕГН на децата ще въведеш в „Твоите данни“.',
-        en: 'There may be a tax relief for children. You will enter their names and personal numbers in Your details.',
+        bg: 'За деца може да има данъчно облекчение. Годината, в която детето навършва 18, се брои. За по-големи деца облекчение няма, дори да учат. Имената и ЕГН на децата ще въведеш в „Твоите данни“.',
+        en: 'There may be a tax relief for children. The year in which a child turns 18 counts. There is no relief for older children, even if they are at school. You will enter their names and personal numbers in Your details.',
       }
     options: *yesNo
 
@@ -820,6 +907,12 @@ questions:
       {
         bg: 'Имаш ли ти решение за 50% или повече намалена работоспособност?',
         en: 'Do you have a disability decision of 50% or more yourself?',
+      }
+    # § 10а, ал. 3 ПЗР ЗДДФЛ (L3-23)
+    help:
+      {
+        bg: 'Отговори с „да“ и когато срокът на решението е изтекъл, ако възрастта за пенсия е навършена, докато то е било в сила, или ако увреждането е установено след тази възраст. Тогава облекчението остава.',
+        en: 'Answer yes also when the term of the decision has ended, if you reached pension age while it was valid, or if the disability was established after that age. The relief then stays.',
       }
     options: *yesNo
     dataCategory: health
@@ -1074,8 +1167,9 @@ questions:
 # Outcome screens (QX09): shown when no applicable question is left. A return-needed outcome wins,
 # then file order. No-return outcomes hold only if nothing else says a return may be needed.
 outcomes:
+  # only without other income: a person with income prepares the return and is warned that Appendix 11 is missing
   - key: loans_not_covered
-    when: { includes: [S7, large_loan] }
+    when: { all: [{ includes: [S1, none] }, { includes: [S7, large_loan] }] }
     needsReturn: true
     reason: notCovered
     title: { bg: 'Заемите още не се поддържат', en: 'Loans are not covered yet' }
@@ -1095,8 +1189,20 @@ outcomes:
         bg: 'Пенсия от чужбина се облага според спогодбата със съответната държава. Най-сигурно е да предадеш случая на счетоводител.',
         en: 'A pension from abroad is taxed under the treaty with that country. The safest way is to pass the case to an accountant.',
       }
+  # чл. 50, ал. 1, т. 3 ЗДДФЛ: foreign dividends are declared, so "not sure" (and dividends or interest from abroad) must not
+  # end with "you do not need to file" (L3-15)
+  - key: abroad_unclear
+    when: { all: [{ includes: [S1, none] }, { any: [{ eq: [S6, unsure] }, { all: [{ eq: [S6, 'yes'] }, { includes: [S5, dividends_interest] }] }] }] }
+    needsReturn: true
+    reason: handoff
+    title: { bg: 'Провери откъде идват парите', en: 'Check where the money comes from' }
+    text:
+      {
+        bg: 'Дивидентите от чужбина се декларират, а за пенсиите и лихвите оттам има отделни правила. Провери дали банката, приложението за инвестиции или фондът са чуждестранни, или предай случая на счетоводител.',
+        en: 'Dividends from abroad are declared, and pensions and interest from there have their own rules. Check whether the bank, the investment app or the fund is foreign, or pass the case to an accountant.',
+      }
   - key: no_return_pension
-    when: { all: [{ includes: [S1, none] }, { includes: [S5, pension] }, { not: { eq: [S6, 'yes'] } }, { not: { any: [{ includes: [S5, other] }, { includes: [S7, holdings_abroad] }, { includes: [S7, large_loan] }] } }] }
+    when: { all: [{ includes: [S1, none] }, { includes: [S5, pension] }, { eq: [S6, 'no'] }, { not: { any: [{ includes: [S5, other] }, { includes: [S7, holdings_abroad] }, { includes: [S7, large_loan] }] } }] }
     needsReturn: false
     reason: noReturn
     title: { bg: 'Не е нужна декларация', en: 'You do not need to file a return' }
@@ -1137,12 +1243,12 @@ outcomes:
         en: 'Unemployment benefit is not taxed. If nobody insures you, health insurance is at your own expense. That is not part of the return.',
       }
   - key: no_return_dividends
-    when: { all: [{ includes: [S1, none] }, { includes: [S5, dividends_interest] }, { not: { eq: [S6, 'yes'] } }, { not: { any: [{ includes: [S5, other] }, { includes: [S7, holdings_abroad] }, { includes: [S7, large_loan] }] } }] }
+    when: { all: [{ includes: [S1, none] }, { includes: [S5, dividends_interest] }, { eq: [S6, 'no'] }, { not: { any: [{ includes: [S5, other] }, { includes: [S7, holdings_abroad] }, { includes: [S7, large_loan] }] } }] }
     needsReturn: false
     reason: noReturn
     title: { bg: 'Не е нужна декларация', en: 'You do not need to file a return' }
     text:
       {
-        bg: 'Данъкът вече е удържан от фирмата или банката.',
-        en: 'The tax was already withheld by the company or the bank.',
+        bg: 'Фирмата вече е удържала данъка върху дивидентите. Лихвите от банки в ЕС и ЕИП не се облагат.',
+        en: 'The company already withheld the tax on the dividends. Interest from banks in the EU and EEA is not taxed.',
       }

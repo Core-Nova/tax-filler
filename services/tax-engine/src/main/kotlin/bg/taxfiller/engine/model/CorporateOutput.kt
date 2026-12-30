@@ -169,10 +169,11 @@ data class CorporateWithholdingPeriod(
     val due: List<RuleDueDate>,
 )
 
-/** The withholding tax of the payments. */
+/** The withholding tax of the payments. [yearly]: what the whole year brings besides, the declaration of treaty relief. */
 data class CorporateWithholdingComputed(
     val payments: List<CorporatePaymentTax>,
     val periods: List<CorporateWithholdingPeriod>,
+    val yearly: List<RuleDueDate>,
     @get:JsonSerialize(using = MoneySerializer::class) val amount: BigDecimal,
     @get:JsonSerialize(using = MoneySerializer::class) val tax: BigDecimal,
     @get:JsonSerialize(using = MoneySerializer::class) val net: BigDecimal,

@@ -9,6 +9,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties
 data class CorporateWithholdingComputed(
     val payments: List<CorporatePaymentTax>,
     val periods: List<CorporateWithholdingPeriod>,
+    val yearly: List<RuleDueDate>? = null,
     val amount: String,
     val tax: String,
     val net: String,

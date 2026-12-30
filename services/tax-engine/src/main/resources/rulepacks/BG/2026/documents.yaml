@@ -213,8 +213,8 @@ documents:
     title: { bg: 'Годишен отчет на брокера', en: 'Broker annual statement' }
     help:
       {
-        bg: 'Един запис за всяка сделка по продажба от годишния отчет за реализираните печалби и загуби: вид на актива, дата, приходи, цена на придобиване в евро (по курса на БНБ към датата на сделката) и дали е сключена на регулиран пазар в ЕС или ЕИП.',
-        en: 'One entry for each sale in the yearly report of realised gains and losses: kind of asset, date, proceeds and acquisition cost in euro (at the BNB rate of the trade date), and whether it was made on a regulated EU or EEA market.',
+        bg: 'Един запис за всяка сделка по продажба от годишния отчет за реализираните печалби и загуби: вид на актива, дата, приходи, цена на придобиване в евро (по курса на БНБ към датата на сделката) и дали е сключена на регулиран пазар или на пазар за растеж в ЕС или ЕИП.',
+        en: 'One entry for each sale in the yearly report of realised gains and losses: kind of asset, date, proceeds and acquisition cost in euro (at the BNB rate of the trade date), and whether it was made on a regulated market or a growth market in the EU or EEA.',
       }
     when: { includes: [P1, securities] }
     required: { includes: [P1, securities] }
@@ -611,7 +611,7 @@ fields:
           [
             { value: '307', label: { bg: '307 – граждански договор', en: '307 – civil contract' } },
             { value: '306', label: { bg: '306 – свободна професия', en: '306 – liberal profession' } },
-            { value: '3061', label: { bg: '3061 – адвокат', en: '3061 – lawyer' } },
+            { value: '3061', label: { bg: '3061 – адвокат или нотариус', en: '3061 – lawyer or notary' } },
           ],
       }
     - {
@@ -755,7 +755,7 @@ fields:
             { value: '303', label: { bg: '303 – горско, ловно или рибно стопанство (40%)', en: '303 – forestry, hunting or fishing (40%)' } },
             { value: '304', label: { bg: '304 – авторски и лицензионни възнаграждения (40%)', en: '304 – author and licence fees (40%)' } },
             { value: '305', label: { bg: '305 – занаят (40%)', en: '305 – craft (40%)' } },
-            { value: '3061', label: { bg: '3061 – адвокат (40%)', en: '3061 – lawyer (40%)' } },
+            { value: '3061', label: { bg: '3061 – адвокат или нотариус (40%)', en: '3061 – lawyer or notary (40%)' } },
             { value: '306', label: { bg: '306 – свободна професия (25%)', en: '306 – liberal profession (25%)' } },
             { value: '307', label: { bg: '307 – граждански договор (25%)', en: '307 – civil contract (25%)' } },
             { value: '401', label: { bg: '401 – наем на недвижим имот (10%)', en: '401 – rent of immovable property (10%)' } },
@@ -788,7 +788,7 @@ fields:
             { value: '303', label: { bg: '303 – горско, ловно или рибно стопанство', en: '303 – forestry, hunting or fishing' } },
             { value: '304', label: { bg: '304 – авторски и лицензионни възнаграждения', en: '304 – author and licence fees' } },
             { value: '305', label: { bg: '305 – занаят', en: '305 – craft' } },
-            { value: '3061', label: { bg: '3061 – адвокат', en: '3061 – lawyer' } },
+            { value: '3061', label: { bg: '3061 – адвокат или нотариус', en: '3061 – lawyer or notary' } },
             { value: '306', label: { bg: '306 – свободна професия', en: '306 – liberal profession' } },
             { value: '307', label: { bg: '307 – граждански договор', en: '307 – civil contract' } },
             { value: '401', label: { bg: '401 – наем на недвижим имот', en: '401 – rent of immovable property' } },
@@ -842,7 +842,7 @@ fields:
           [
             { value: '307', label: { bg: '307 – граждански договор (25%)', en: '307 – civil contract (25%)' } },
             { value: '306', label: { bg: '306 – свободна професия (25%)', en: '306 – liberal profession (25%)' } },
-            { value: '3061', label: { bg: '3061 – адвокат (40%)', en: '3061 – lawyer (40%)' } },
+            { value: '3061', label: { bg: '3061 – адвокат или нотариус (40%)', en: '3061 – lawyer or notary (40%)' } },
             { value: '304', label: { bg: '304 – авторски и лицензионни възнаграждения (40%)', en: '304 – author and licence fees (40%)' } },
             { value: '305', label: { bg: '305 – занаят (40%)', en: '305 – craft (40%)' } },
             { value: '301', label: { bg: '301 – регистриран земеделски стопанин, непреработена продукция (60%)', en: '301 – registered farmer, unprocessed produce (60%)' } },
@@ -995,7 +995,7 @@ fields:
     - { key: currency, type: text, label: { bg: 'Валута', en: 'Currency' } }
 
   # One trade (lot). asset_kind decides the Appendix 5 Table 2 code (508, 5082 crypto, 509 currency) and whether the
-  # regulated market exemption can apply (§ 1, т. 11 ДР: shares, fund units, rights, government securities only).
+  # market exemption (regulated or growth market) can apply (§ 1, т. 11 ДР: shares, fund units, rights, government securities only).
   broker_statement:
     - { key: instrument, type: text, label: { bg: 'Инструмент', en: 'Instrument' } }
     - { key: isin, type: text, label: { bg: 'ISIN', en: 'ISIN' } }
@@ -1044,8 +1044,8 @@ fields:
         type: checkbox,
         label:
           {
-            bg: 'Сключена на регулиран пазар в ЕС или ЕИП (или обратно изкупуване от фонд от ЕС/ЕИП)',
-            en: 'Made on a regulated EU or EEA market (or a redemption by an EU/EEA fund)',
+            bg: 'Сключена на регулиран пазар или на пазар за растеж в ЕС или ЕИП (например beam на БФБ), или при обратно изкупуване от фонд от ЕС/ЕИП, или при търгово предлагане',
+            en: 'Made on a regulated market or a growth market in the EU or EEA (for example beam of the Bulgarian Stock Exchange), or a redemption by an EU/EEA fund, or a tender offer',
           },
       }
     - { key: currency, type: text, label: { bg: 'Валута', en: 'Currency' } }

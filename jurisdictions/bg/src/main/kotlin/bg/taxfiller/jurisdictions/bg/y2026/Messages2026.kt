@@ -44,11 +44,7 @@ class Messages2026 private constructor(
     fun issue(
         code: String,
         values: Map<String, String>,
-    ): Text {
-        val t = issue(code)
-        val pairs = values.toList().toTypedArray()
-        return Text(replace(t.bg, pairs), replace(t.en, pairs))
-    }
+    ): Text = filled(issue(code), values)
 
     fun detail(key: String): Text = sections.details[key] ?: fill("detail_missing", "key" to key)
 
@@ -58,6 +54,20 @@ class Messages2026 private constructor(
     ): Text = fill("field_missing", "field" to field, "docType" to docType)
 
     fun step(id: String): Text = sections.steps[id] ?: error("no text for step $id")
+
+    /** The label of a step with its `{name}` placeholders filled in. */
+    fun step(
+        id: String,
+        values: Map<String, String>,
+    ): Text = filled(step(id), values)
+
+    private fun filled(
+        text: Text,
+        values: Map<String, String>,
+    ): Text {
+        val pairs = values.toList().toTypedArray()
+        return Text(replace(text.bg, pairs), replace(text.en, pairs))
+    }
 
     fun stepIncome(category: String): Text = sections.income[category] ?: error("no text for income $category")
 

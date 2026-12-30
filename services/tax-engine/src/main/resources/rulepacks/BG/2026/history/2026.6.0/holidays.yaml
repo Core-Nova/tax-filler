@@ -1,0 +1,41 @@
+# The working-day calendar of the pack (TX02): which days are not working days, so that a term which ends on one can be
+# moved to the next working day (ДОПК чл. 22, ал. 7). Read by tax-engine (`rules/HolidayCalendar`), used by
+# `GET /v1/BG/2026/deadlines` (`effectiveDue`) and by the obligations of a person. The rules give every year, not only 2026:
+# a yearly return of 2026 falls due in 2027.
+#
+# legalRef    the article that names the holidays; shiftRef: the article that moves a term
+# weekend     days of the week that are never working days
+# fixed       holidays on the same date every year, MM-DD. replacedAfterWeekend: a holiday on a Saturday or Sunday makes
+#             the first working day after it a day off (КТ чл. 154, ал. 2); two of them, the first two
+# easter      `church: orthodox`, `days` counted from Easter Sunday: Good Friday to Easter Monday. Never replaced
+#             (КТ чл. 154, ал. 2 leaves Easter out)
+# declared    single days the Council of Ministers declared non-working (КТ чл. 154, ал. 3), ISO dates. Add a day only from
+#             its decision
+#
+# Not here: 1 November is a holiday only for schools and universities (КТ чл. 154, ал. 1), so terms do not move for it.
+#
+# Source: КТ чл. 154, ал. 1 to 3, read on 27 December 2026 in the reprint https://kik-info.com/normativna-baza/kodeksi/kt/ .
+# Check: the working days per month this file gives equal the published calendars of 2026 and 2027 in all 24 months
+# (https://kik-info.com/spravochnik/calendar/2026/ and /2027/, `HolidayCalendarTest`).
+# [verify]: the NRA's own announcement of the moved terms (30 April 2027 becomes 5 May 2027 by this file), and any further
+# day the Council of Ministers declares for 2027.
+legalRef: 'КТ чл. 154'
+shiftRef: 'ДОПК чл. 22, ал. 7'
+verify: true
+weekend: [saturday, sunday]
+fixed:
+  - { date: '01-01', replacedAfterWeekend: true, name: { bg: 'Нова година', en: 'New Year' } }
+  - { date: '03-03', replacedAfterWeekend: true, name: { bg: 'Ден на Освобождението', en: 'Liberation Day' } }
+  - { date: '05-01', replacedAfterWeekend: true, name: { bg: 'Ден на труда', en: 'Labour Day' } }
+  - { date: '05-06', replacedAfterWeekend: true, name: { bg: 'Гергьовден', en: "St George's Day" } }
+  - { date: '05-24', replacedAfterWeekend: true, name: { bg: 'Ден на просветата и културата', en: 'Day of Education and Culture' } }
+  - { date: '09-06', replacedAfterWeekend: true, name: { bg: 'Ден на Съединението', en: 'Unification Day' } }
+  - { date: '09-22', replacedAfterWeekend: true, name: { bg: 'Ден на Независимостта', en: 'Independence Day' } }
+  - { date: '12-24', replacedAfterWeekend: true, name: { bg: 'Бъдни вечер', en: 'Christmas Eve' } }
+  - { date: '12-25', replacedAfterWeekend: true, name: { bg: 'Рождество Христово', en: 'Christmas Day' } }
+  - { date: '12-26', replacedAfterWeekend: true, name: { bg: 'Рождество Христово', en: 'Christmas (second day)' } }
+easter: { church: orthodox, days: [-2, -1, 0, 1], name: { bg: 'Великден', en: 'Easter' } }
+declared:
+  # secondary sources (press and draft decisions), the decision itself not read; the published count of 20 working days in
+  # January 2026 agrees
+  - { date: '2026-01-02', name: { bg: 'Неприсъствен ден заради въвеждането на еврото', en: 'Day off for the introduction of the euro' } }

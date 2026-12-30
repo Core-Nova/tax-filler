@@ -19,4 +19,5 @@ data class CivilContractComputed(
     val payerContributions: String,
     val paidOut: String,
     val payerCost: String,
+    val findings: List<PayrollFinding>? = null,
 )

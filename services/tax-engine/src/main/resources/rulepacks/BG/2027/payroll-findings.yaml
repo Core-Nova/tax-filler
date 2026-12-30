@@ -65,8 +65,12 @@ rules:
     legalRef: 'ЗБДОО, приложение № 2'
   - code: payroll.reduced_capacity
     severity: WARNING
-    text: { bg: 'Облекчението за намалена работоспособност не е приложено: сумата за тази година не е в правилата.', en: 'The relief for reduced working capacity was not applied: its amount for this year is not in the rules.' }
-    legalRef: 'ЗДДФЛ чл. 18'
+    text: { bg: 'Месечното облекчение за намалена работоспособност по закона не е приложено тук и данъкът е по-висок. Приспадни го ръчно или остави лицето да го ползва с годишната декларация.', en: 'The monthly relief for reduced working capacity given by the act is not applied here, so the tax is higher. Deduct it by hand, or let the person use it in the yearly return.' }
+    legalRef: 'ЗДДФЛ чл. 18, ал. 2'
+  - code: civil.reduced_capacity
+    severity: WARNING
+    text: { bg: 'Лицето е с намалена работоспособност: авансов данък може още да не се дължи. Той започва, след като доходът от началото на годината, намален с осигуровките, надхвърли прага в закона. Провери дохода за годината и решението на ТЕЛК или НЕЛК.', en: 'The person has reduced working capacity: advance tax may not be due yet. It starts once the income since the start of the year, less the contributions, passes the threshold in the act. Check the income of the year and the medical board decision.' }
+    legalRef: 'ЗДДФЛ чл. 43, ал. 2 и 9'
   - code: payroll.leave_base
     severity: WARNING
     text: { bg: 'Няма среднодневно възнаграждение за отпуска. Използвано е договореното за месеца.', en: 'No average daily pay was given for the leave. The agreed pay of the month was used.' }

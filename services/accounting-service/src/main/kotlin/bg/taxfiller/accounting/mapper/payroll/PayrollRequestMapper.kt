@@ -88,6 +88,7 @@ internal object PayrollRequestMapper {
             selfInsured = request.selfInsured,
             withholdInFourthQuarter = request.withholdInFourthQuarter,
             earlierInsurable = request.earlierInsurable.toPlainString(),
+            reducedCapacity = request.reducedCapacity,
         )
 
     fun declarations(request: DeclarationsRequest): PayrollDeclarationsInput =

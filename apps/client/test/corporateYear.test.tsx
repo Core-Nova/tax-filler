@@ -445,6 +445,18 @@ describe('the forms of a tax year on screen', () => {
     click('corp-expenses-personalUse-0-method-UNITS');
     expect(dom.getByTestId('corp-expenses-personalUse-0-privateUnits')).toBeTruthy();
   });
+
+  it('offers the flat share only for an asset the act gives one for', async () => {
+    await openYear('expenses');
+    click('corp-expenses-personalUse-add');
+    click('corp-expenses-personalUse-0-kind-vehicle');
+    click('corp-expenses-personalUse-0-method-FLAT');
+    click('corp-expenses-personalUse-0-kind-real_estate');
+    expect(dom.queryByTestId('corp-expenses-personalUse-0-method-FLAT')).toBeNull();
+    expect(dom.queryByTestId('corp-expenses-personalUse-0-privateUnits')).toBeNull();
+    click('corp-expenses-personalUse-0-method-UNITS');
+    expect(dom.getByTestId('corp-expenses-personalUse-0-privateUnits')).toBeTruthy();
+  });
 });
 
 describe('the checks nobody stores on screen', () => {
@@ -477,6 +489,7 @@ describe('the checks nobody stores on screen', () => {
     expect(text('corp-withholding-table')).toContain('950,00');
     expect(text('corp-withholding')).toContain('31.07.2026');
     expect(text('corp-withholding')).toContain('4001');
+    expect(text('corp-withholding-yearly')).toContain('31.03.2027');
     expect(written(sent, 'POST')?.body).toMatchObject({ payments: [{ ref: '1' }] });
   });
 

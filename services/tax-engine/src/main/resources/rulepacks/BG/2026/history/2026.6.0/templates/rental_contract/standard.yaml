@@ -1,0 +1,102 @@
+# Rental contract (договор за наем): parties, address, monthly rent and term. There is no official form. Anchors are
+# the labels such papers usually print; the geometry is the synthetic layout of docscan_bg.samples `[verify]` against
+# a real, consented document.
+doc_type: rental_contract
+layout: standard
+version: 1
+locale: bg-BG
+languages: [bul]
+validYears: any
+
+classify:
+  threshold: 0.7
+  margin: 0.15
+  form_number: null
+  title_phrases:
+    - "ДОГОВОР ЗА НАЕМ"
+    - "Наемодател"
+  negative_phrases:
+    - "ТРУДОВ ДОГОВОР"
+    - "ДОПЪЛНИТЕЛНО СПОРАЗУМЕНИЕ"
+    - "ПРЕКРАТЯВАМ"
+    - "ГРАЖДАНСКИ ДОГОВОР"
+    - "ФАКТУРА"
+  anchors:
+    - { text: "Наемател", zone: top }
+    - { text: "Адрес на имота", zone: middle }
+    - { text: "Месечна наемна цена", zone: middle }
+
+fields:
+  doc_date:
+    anchor: "Днес"
+    region: right_of
+    type: date
+  landlord_name:
+    anchor: "Наемодател"
+    region: right_of
+    type: text
+    required: true
+  landlord_id:
+    anchor: ["ЕГН на наемодателя"]
+    region: right_of
+    type: personal_id
+    ocr: { psm: 7, whitelist: "0123456789" }
+  landlord_eik:
+    anchor: "ЕИК на наемодателя"
+    region: right_of
+    type: eik
+    ocr: { psm: 7, whitelist: "0123456789" }
+  tenant_name:
+    anchor: "Наемател"
+    region: right_of
+    type: text
+    required: true
+  tenant_id:
+    anchor: "ЕГН на наемателя"
+    region: right_of
+    type: personal_id
+    ocr: { psm: 7, whitelist: "0123456789" }
+  tenant_eik:
+    anchor: "ЕИК на наемателя"
+    region: right_of
+    type: eik
+    ocr: { psm: 7, whitelist: "0123456789" }
+  property_address:
+    anchor: ["Адрес на имота"]
+    region: right_of
+    type: text
+    max_gap: 0.2
+    required: true
+  monthly_rent:
+    anchor: ["Месечна наемна цена", "Месечен наем"]
+    region: right_of
+    type: money
+    max_gap: 0.1
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+    required: true
+  currency:
+    anchor: ["Месечна наемна цена", "Месечен наем"]
+    region: right_of
+    pattern: '\b(?:EUR|BGN|USD|GBP|CHF|RON|PLN|CZK|TRY)\b'
+    type: text
+    ocr: { psm: 7, confusions: { "BCM": BGN, "BCN": BGN, "BGM": BGN, "ECR": EUR, "EUP": EUR, "EЦK": EUR, "EЦR": EUR, "EUK": EUR } }
+  period_from:
+    anchor: "Начало на наема"
+    region: right_of
+    type: date
+  period_to:
+    anchor: "Край на наема"
+    region: right_of
+    type: date
+
+checks:
+  - name: period_in_order
+    expr: "period_from <= period_to"
+    tolerance: 0
+    on_fail: flag
+  - name: rent_is_positive
+    expr: "monthly_rent > 0"
+    tolerance: 0
+    on_fail: flag
+
+maps_to: {}

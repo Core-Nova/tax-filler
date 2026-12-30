@@ -47,4 +47,4 @@ expected:
   /incomes/0/taxable: '10830.00'
   /tax/due: '1083.00'
   /tax/result: '1083.00'
-issueCodes: []
+issueCodes: [selfinsured_kind_missing]

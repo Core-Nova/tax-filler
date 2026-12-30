@@ -165,6 +165,29 @@ class VatPeriodTest : AccountingTestBase() {
     }
 
     @Test
+    fun `a carried credit keeps the month it arose in, from the last close or from a person`() {
+        val who = accountant(newFirm())
+        val closed = closedMonth(who)
+        val next = newPeriod(who, "2026-04", closed.body!!["data"]["entityId"].asText())
+        get("vat/periods/${next.id}/view", who).status shouldBe 200
+        engine.asked!!.openCredits.map { "${it.month} ${it.amount}" } shouldContainExactly listOf("2026-03 12.34")
+
+        val own = mapOf("carriedCredit" to "5", "carriedCreditMonth" to "2026-02")
+        val edited = patch("vat/periods/${next.id}", who, next.ifMatch(), own)
+        edited.body!!["data"]["carriedCreditMonth"].asText() shouldBe "2026-02"
+        get("vat/periods/${next.id}/view", who)
+        engine.asked!!.openCredits.map { "${it.month} ${it.amount}" } shouldContainExactly listOf("2026-02 5.00")
+
+        val late = patch("vat/periods/${next.id}", who, edited.ifMatch(), mapOf("carriedCreditMonth" to "2026-04"))
+        late.body!!["errors"][0]["field"].asText() shouldBe "carriedCreditMonth"
+        // an amount without its month goes as before: tax-engine then says that the month is missing
+        patch("vat/periods/${next.id}", who, edited.ifMatch(), mapOf("carriedCreditMonth" to null)).status shouldBe 200
+        get("vat/periods/${next.id}/view", who)
+        engine.asked!!.openCredits.size shouldBe 0
+        engine.asked!!.carriedCredit.toPlainString() shouldBe "5.00"
+    }
+
+    @Test
     fun `the month view adds up the ready entries and says what is missing, also without tax-engine`() {
         val who = accountant(newFirm())
         val period = newPeriod(who)

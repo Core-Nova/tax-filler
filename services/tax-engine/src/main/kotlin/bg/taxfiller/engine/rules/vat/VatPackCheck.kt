@@ -67,7 +67,16 @@ internal object VatPackCheck {
                         pack.returnDef.cells.size,
                     )
                 }.map { "cell ${it.cell} sums itself" }
-        return unknown + roles + viesColumns.map { "vies: unknown column $it" } + loops
+        val single =
+            problem(pack.returnDef.creditPeriods < 1, "creditPeriods must be at least 1") +
+                problem(
+                    pack.returnDef.cells
+                        .filter { it.afterDeduction }
+                        .map { it.role } != listOf(VatCellRole.REFUND),
+                    "exactly one refund cell must be afterDeduction",
+                ) +
+                problem(pack.returnDef.cells.count { it.yearAdjustment } != 1, "exactly one cell must be yearAdjustment")
+        return unknown + roles + single + viesColumns.map { "vies: unknown column $it" } + loops
     }
 
     private fun knownColumn(

@@ -13,9 +13,11 @@ import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
 import org.junit.jupiter.api.Test
+import org.yaml.snakeyaml.Yaml
 
-/** The none path (S5 to S7) and the end-of-interview outcomes of the 2026 interview, split from [InterviewTest]. */
+/** S7, the none path (S5, S6) and the end-of-interview outcomes of the 2026 interview, split from [InterviewTest]. */
 class InterviewOutcomeTest {
     private val pack = RulePack.load(PackPaths.of(2026))
     private val interview = Interview(pack)
@@ -40,7 +42,7 @@ class InterviewOutcomeTest {
             .options
             .first { it.value == "none" }
             .exclusive shouldBe true
-        pack.version shouldBe "2026.5.1"
+        pack.version shouldBe "2026.6.0"
     }
 
     @Test
@@ -48,8 +50,8 @@ class InterviewOutcomeTest {
         val f1 = pack.question("F1")!!
         f1.type shouldBe QuestionType.MULTI
         // the option values of DX07 are kept, so stored answers keep their meaning
-        f1.options.map { it.value } shouldContainExactly listOf("civil", "profession", "lawyer", "royalties", "farming")
-        val stored = mapOf("S1" to listOf("freelance"), "S2" to "yes", "F1" to "farming")
+        f1.options.map { it.value } shouldContainExactly listOf("civil", "profession", "lawyer", "craft", "royalties", "farming")
+        val stored = mapOf("S1" to listOf("freelance"), "S2" to "yes", "S7" to listOf("none"), "F1" to "farming")
         interview.effective(stored)["F1"] shouldBe listOf("farming")
         // F1 is not asked again, and the farming follow-up still applies to the old answer
         interview.next(stored).question!!.key shouldBe "F1A"
@@ -74,7 +76,8 @@ class InterviewOutcomeTest {
         interview.next(mapOf("S1" to listOf("none"), "S2" to "yes")).question?.key shouldBe "S5"
         val employed = walk(mapOf("S1" to listOf("employed"), "S2" to "yes", "S3" to "no", "E1" to "1") + noReliefs)
         employed shouldNotContain "S5"
-        employed shouldNotContain "S7"
+        // what is declared whatever the income is asked of everyone (L3-10)
+        employed shouldContain "S7"
         val none =
             walk(
                 mapOf("S1" to listOf("none"), "S2" to "yes", "S3" to "no", "S5" to listOf("student"), "S7" to listOf("none")) +
@@ -126,7 +129,12 @@ class InterviewOutcomeTest {
     @Test
     fun `the none path ends with an outcome for each situation`() {
         nonePath(listOf("pension"), "no").outcome!!.key shouldBe "no_return_pension"
-        nonePath(listOf("pension"), "unsure").outcome!!.key shouldBe "no_return_pension"
+        // "not sure" is never told that nothing is to be filed (L3-15)
+        nonePath(listOf("pension"), "unsure").outcome!!.key shouldBe "abroad_unclear"
+        nonePath(listOf("dividends_interest"), "unsure").outcome!!.key shouldBe "abroad_unclear"
+        nonePath(listOf("dividends_interest", "student"), "unsure").outcome!!.reason shouldBe "handoff"
+        // foreign dividends are declared (чл. 50, ал. 1, т. 3)
+        nonePath(listOf("dividends_interest"), "yes").outcome!!.key shouldBe "abroad_unclear"
         nonePath(listOf("parental_leave")).outcome!!.key shouldBe "no_return_maternity"
         nonePath(listOf("unemployed")).outcome!!.verify shouldBe true
         nonePath(listOf("dividends_interest"), "no").outcome!!.key shouldBe "no_return_dividends"
@@ -169,6 +177,32 @@ class InterviewOutcomeTest {
     fun `employed users get no outcome`() {
         val answers = mapOf("S1" to listOf("employed"), "S2" to "yes", "S3" to "no", "E1" to "1") + noReliefs
         interview.next(answers).outcome shouldBe null
+        // a large loan does not end the interview of a person with income: the computation warns instead (L3-10)
+        val loan = interview.next(answers + mapOf("S7" to listOf("large_loan")))
+        loan.done shouldBe true
+        loan.outcome shouldBe null
+    }
+
+    /** The loan limits of [year]'s parameters as the text writes them: "10 000", "5 112,92". */
+    private fun loanLimits(year: Int): List<String> {
+        val bytes = requireNotNull(RulePack::class.java.getResourceAsStream("/rulepacks/BG/$year/parameters.yaml")).use { it.readBytes() }
+        val file = Yaml().load<Map<String, Any?>>(bytes.toString(Charsets.UTF_8))
+        val limits = (file["parameters"] as List<*>).map { it as Map<*, *> }.filter { it["key"].toString().startsWith("declare.loans.") }
+        return limits.map { limit ->
+            val (whole, cents) = (limit["value"].toString() + ".").split('.')
+            val grouped = whole.dropLast(3) + " " + whole.takeLast(3)
+            if (cents.isEmpty()) grouped else "$grouped,$cents"
+        }
+    }
+
+    @Test
+    fun `S7 states the loan limits of the year's parameters, in both years`() {
+        loanLimits(2025) shouldContainExactly listOf("10 000", "40 000")
+        loanLimits(2026) shouldContainExactly listOf("5 112,92", "20 451,68")
+        listOf(2025 to "лв", 2026 to "€").forEach { (year, sign) ->
+            val s7 = RulePack.load(PackPaths.of(year)).question("S7")!!
+            loanLimits(year).forEach { s7.help!!.byLanguage.getValue("bg") shouldContain "$it $sign" }
+        }
     }
 
     @Test

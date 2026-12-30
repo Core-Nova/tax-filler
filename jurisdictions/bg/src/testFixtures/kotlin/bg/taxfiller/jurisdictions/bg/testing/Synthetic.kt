@@ -77,6 +77,9 @@ class Synthetic(
         )
     }
 
+    /** A made-up child, born on [birth]: the default is a minor in every served tax year (the details checks refuse adults). */
+    fun child(birth: LocalDate = LocalDate.of(2016, 5, 1)): Person = person().copy(egn = egn(birth))
+
     fun company(): Company = Company(name = "Примерна Фирма ${random.nextInt(1, 1000)} ЕООД", eik = eik())
 
     private fun randomBirthDate(): LocalDate = LocalDate.of(1950, 1, 1).plusDays(random.nextLong(0, 365L * 55))

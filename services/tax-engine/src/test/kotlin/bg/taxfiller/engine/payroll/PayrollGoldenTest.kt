@@ -76,6 +76,16 @@ class PayrollGoldenTest {
     }
 
     @Test
+    fun `tax withheld from a person with reduced working capacity is questioned, not computed otherwise`() {
+        // ЗДДФЛ чл. 43, ал. 2: due only above a yearly income the payment does not show
+        val september = civil(civil.copy(period = "2026-09", reducedCapacity = true))
+        "${september.tax.withheld} ${september.paidOut}" shouldBe "66.02 844.13"
+        september.findings.map { "${it.code} ${it.severity}" } shouldBe listOf("civil.reduced_capacity WARNING")
+        civil(civil.copy(period = "2026-09")).findings shouldBe emptyList()
+        civil(civil.copy(withholdInFourthQuarter = false, reducedCapacity = true)).findings shouldBe emptyList()
+    }
+
+    @Test
     fun `a civil contract below the minimum wage is insured only when the person is insured elsewhere`() {
         val small = civil.copy(amount = BigDecimal("800.00"))
         civil(small).insurance shouldBe CivilInsurance.BELOW_MINIMUM_WAGE

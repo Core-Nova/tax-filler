@@ -79,6 +79,7 @@ internal object PayrollResultMapper {
                 payerCost = BigDecimal(payerCost),
                 verify = answer.verify.map(::note),
                 notChecked = answer.notChecked.map(::note),
+                findings = findings.orEmpty().map(::finding),
             )
         }
 
@@ -136,6 +137,7 @@ internal object PayrollResultMapper {
             capLeft = BigDecimal(value.capLeft),
             amount = BigDecimal(value.amount),
             reason = value.reason.lowercase(),
+            outsideFloor = value.outsideFloor?.let(::BigDecimal) ?: BigDecimal.ZERO,
         )
 
     private fun tax(value: PayrollTax): IncomeTax =

@@ -2520,6 +2520,8 @@ export interface components {
             enteredCells: components["schemas"]["DecimalMap"];
             /** @description Null means the amount the previous month's close carried on */
             carriedCredit?: components["schemas"]["Decimal"] | null;
+            /** @description The month `carriedCredit` arose in: it is deducted in the next two months only */
+            carriedCreditMonth?: components["schemas"]["Month"] | null;
             checked?: components["schemas"]["VatStep"] | null;
             approved?: components["schemas"]["VatStep"] | null;
             closed?: components["schemas"]["VatStep"] | null;
@@ -2538,6 +2540,8 @@ export interface components {
         VatPeriodPatch: {
             enteredCells?: components["schemas"]["DecimalMap"];
             carriedCredit?: components["schemas"]["Decimal"] | null;
+            /** @description An earlier month than the period */
+            carriedCreditMonth?: components["schemas"]["Month"] | null;
         };
         VatPeriod: components["schemas"]["RecordEnvelope"] & {
             data?: components["schemas"]["VatPeriodData"];
@@ -2802,6 +2806,13 @@ export interface components {
             refundRequested: components["schemas"]["Decimal"];
             carriedBefore: components["schemas"]["Decimal"];
             carriedAfter: components["schemas"]["Decimal"];
+            /** @description The credit carried on by the month it arose in */
+            openCredits?: components["schemas"]["VatOpenCredit"][];
+        };
+        /** @description VAT to recover of one month's return that is still open */
+        VatOpenCredit: {
+            month: components["schemas"]["Month"];
+            amount: components["schemas"]["Decimal"];
         };
         /** @description The return as tax-engine computed it; nothing here is computed by this service */
         VatReturn: {
@@ -3442,6 +3453,8 @@ export interface components {
             capLeft: string;
             amount: components["schemas"]["Decimal"];
             reason: string;
+            /** @description The part of `pay` that comes on top of the minimum: social expenses */
+            outsideFloor?: components["schemas"]["Decimal"];
         };
         PayrollIncomeTax: {
             taxable: components["schemas"]["Decimal"];
@@ -3507,6 +3520,8 @@ export interface components {
             payerContributions: components["schemas"]["Decimal"];
             paidOut: components["schemas"]["Decimal"];
             payerCost: components["schemas"]["Decimal"];
+            /** @description What a person has to decide */
+            findings?: components["schemas"]["PayrollFinding"][];
             verify: components["schemas"]["EngineNote"][];
             notChecked: components["schemas"]["EngineNote"][];
         };
@@ -4395,6 +4410,8 @@ export interface components {
         /** @description Interest that counts for thin capitalisation; the equity can be negative */
         CorporateInterest: {
             expense: components["schemas"]["Decimal"];
+            /** @description Every interest expense, that of banks and leases too; not below `expense` */
+            allExpense?: components["schemas"]["Decimal"] | null;
             income?: components["schemas"]["Decimal"];
             averageDebt?: components["schemas"]["Decimal"] | null;
             averageEquity?: components["schemas"]["Decimal"] | null;

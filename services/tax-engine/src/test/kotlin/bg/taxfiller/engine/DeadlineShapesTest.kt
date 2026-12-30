@@ -37,6 +37,35 @@ class DeadlineShapesTest {
     }
 
     @Test
+    fun `tax withheld on request in the fourth quarter is due by 31 January, only when it was asked for`() {
+        // ЗДДФЛ чл. 65, ал. 13 and чл. 56, ал. 1; 31 January 2027 is a Sunday
+        dates("payer_tax_declaration_quarterly").map { it.substringBefore(' ') } shouldContainExactly
+            listOf("2026-Q1", "2026-Q2", "2026-Q3")
+        dates("payer_tax_declaration_q4") shouldContainExactly listOf("2026-Q4 2027-01-31")
+        val rule = pack.deadline("payer_tax_declaration_q4")!!
+        DeadlineCalendar.effective(LocalDate.parse("2027-01-31"), rule.moves, calendar) shouldBe LocalDate.parse("2027-02-01")
+        rule.conditions.single().fact shouldBe "withholding_requested_q4"
+        pack.facts.single { it.key == "withholding_requested_q4" }.perPeriod shouldBe true
+        pack.serviceKeysOf(rule.key) shouldContainExactly listOf("civil_contracts", "withholding_tax")
+    }
+
+    @Test
+    fun `treaty relief applied without a request is declared by 31 March`() {
+        // ДОПК чл. 142, ал. 5
+        dates("treaty_relief_declaration") shouldContainExactly listOf("2026 2027-03-31")
+        pack.serviceKeysOf("treaty_relief_declaration") shouldContainExactly listOf("withholding_tax")
+    }
+
+    @Test
+    fun `the terms name the article that sets them`() {
+        pack.event("audit_act_appeal")!!.legalRef shouldBe "ДОПК чл. 152, ал. 1"
+        pack.event("work_accident_report")!!.run {
+            term.workingDays shouldBe 3
+            legalRef shouldContain "КСО чл. 57, ал. 1"
+        }
+    }
+
+    @Test
     fun `yearly rules may count from the end of the year before, and dates may be fixed`() {
         dates("corporate_advance_declaration") shouldContainExactly listOf("2026 2026-04-15")
         dates("property_tax_first_instalment") shouldContainExactly listOf("2026 2026-06-30")
@@ -66,6 +95,10 @@ class DeadlineShapesTest {
         "manager_resignation,2026-01-31,2026-02-28,2026-03-02",
         "property_declaration,2026-12-31,2027-02-28,2027-03-01",
         "inheritance_declaration,2026-10-30,2027-04-30,2027-05-05",
+        "vehicle_declaration,2026-03-01,2026-05-01,2026-05-04",
+        "vehicle_inherited_declaration,2026-03-01,2026-09-01,2026-09-01",
+        "employment_record_change,2026-01-28,2026-01-31,2026-01-31",
+        "employment_record_before_start,2026-01-05,2026-01-04,2026-01-04",
         "bnb_declaration,2026-12-10,2027-01-06,2027-01-06",
         "intrastat_first_declaration,2026-05-03,2026-06-20,2026-06-22",
         "uninsured_declaration_7,2026-03-02,2026-04-25,2026-04-27",

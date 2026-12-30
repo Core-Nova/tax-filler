@@ -115,6 +115,29 @@ class CorporateOtherTest {
         codes(withholding(payment("related_eu_interest_royalties")).findings) shouldBe listOf("payment_conditions")
     }
 
+    @Test
+    fun `treaty relief without a request is declared by 31 March, and with one it is not`() {
+        // ДОПК чл. 142, ал. 5
+        val treaty = payment("foreign_royalties", "20000").copy(treatyPercent = money("5"), residenceProof = true)
+        withholding(treaty.copy(yearTotal = money("20000"))).yearly.map { "${it.ruleKey} ${it.due}" } shouldBe
+            listOf("treaty_relief_declaration 2027-03-31")
+        withholding(treaty.copy(yearTotal = money("255645.95"))).yearly.shouldBeEmpty()
+        withholding(treaty.copy(residenceProof = false)).yearly.shouldBeEmpty()
+        withholding(payment("foreign_royalties")).yearly.shouldBeEmpty()
+    }
+
+    @Test
+    fun `a hidden distribution is taxed at five percent in its quarter and needs no decision`() {
+        // ЗДДФЛ чл. 38, ал. 3 and чл. 65, ал. 3
+        val computed = withholding(payment("hidden_distribution"))
+        "${computed.tax}" shouldBe "500.00"
+        computed.periods
+            .single()
+            .due
+            .map { "${it.due}" } shouldBe listOf("2026-07-31", "2026-07-31")
+        computed.findings.shouldBeEmpty()
+    }
+
     private fun end(
         year: Int,
         assets: String,
@@ -139,6 +162,18 @@ class CorporateOtherTest {
     }
 
     @Test
+    fun `two years in two other categories take the category of the last one`() {
+        // ЗСч чл. 20, ал. 2
+        val small = end(2024, "450001", "900001", 10)
+        val medium = end(2025, "5000001", "10000001", 50)
+        val current = end(2026, "1", "1", 1)
+        val up = size(CorporateSizeInput("company", listOf(small, medium, current), category = "micro"))
+        "${up.category} ${up.audit.required}" shouldBe "medium true"
+        val down = listOf(medium.copy(year = 2023), small, current.copy(year = 2025), current)
+        size(CorporateSizeInput("company", down, category = "medium")).category shouldBe "micro"
+    }
+
+    @Test
     fun `the audit test of a small, a medium and a public-benefit entity`() {
         val small = end(2026, "2050001", "4100000", 50)
         size(CorporateSizeInput("company", listOf(small), "small")).audit.required shouldBe false
@@ -151,6 +186,9 @@ class CorporateOtherTest {
         codes(size(benefit).findings) shouldBe listOf("size_financing_missing")
         size(benefit.copy(financingReceived = money("510000.01"))).audit.required shouldBe true
         size(benefit.copy(publicBenefit = false)).audit.required shouldBe false
+        // ЗСч чл. 37, ал. 5: always, whatever the figures
+        size(benefit.copy(financingReceived = money("0"), adoptionMediation = true)).audit.required shouldBe true
+        size(benefit.copy(publicBenefit = false, adoptionMediation = true)).audit.required shouldBe false
     }
 
     @Test
@@ -161,5 +199,20 @@ class CorporateOtherTest {
             pack.parts.sizes.sizes
                 .first()
                 .prepares
+    }
+
+    @Test
+    fun `a sole trader without an audit publishes nothing, whatever the sales`() {
+        // ЗСч чл. 38, ал. 9, т. 1
+        val trader = CorporateSizeInput("sole_trader", listOf(end(2026, "1000", "200000", 1)), "micro")
+        size(trader).publishes shouldBe pack.parts.sizes.simplified.publishes
+        size(trader.copy(category = "medium")).publishes shouldBe
+            pack.parts.sizes.sizes
+                .first { it.category == "medium" }
+                .publishes
+        size(trader.copy(entityKind = "company")).publishes shouldBe
+            pack.parts.sizes.sizes
+                .first()
+                .publishes
     }
 }

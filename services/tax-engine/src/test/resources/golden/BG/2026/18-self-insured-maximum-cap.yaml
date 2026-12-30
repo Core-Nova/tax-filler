@@ -33,4 +33,4 @@ expected:
   /equalisation/balance: '634.25'
   /incomes/0/taxable: '22693.75'
   /tax/due: '2269.38'
-issueCodes: []
+issueCodes: [selfinsured_kind_missing]

@@ -1,5 +1,5 @@
 import { BFF, expect, test } from './fixtures';
-import { pick, proceed, startInterview, tick, typeAnswer } from './helpers';
+import { answerNothingAbroad, pick, proceed, startInterview, tick, typeAnswer } from './helpers';
 import { caseOfYear, fillDetails, household, lineValue, reviewOf } from './journey';
 
 // Journey 4 (testing skill): a landlord whose tenant is a private person. Manual entry only, no document is needed, the
@@ -13,6 +13,7 @@ test('landlord with a private tenant: answers only, no document, 10% expenses, t
   await tick(page, 'Давах имот под наем');
   await proceed(page);
   await pick(page, 'Да'); // S2
+  await answerNothingAbroad(page); // S7
   await pick(page, '1'); // R1 one rented property
   await pick(page, 'Частно лице'); // R2 the tenant
   await typeAnswer(page, '6000'); // R3 rent for the year

@@ -155,7 +155,11 @@ const REASONS = ['PAY', 'FLOOR', 'CAP', 'NONE'];
 function InsurableIncome({ pay, money }: Readonly<{ pay: ComputedPay; money: Money }>) {
   const copyOf = useCopy();
   const { insurable } = pay;
-  const reason = REASONS.includes(insurable.reason) ? insurable.reason : 'PAY';
+  // accounting-service answers codes in lower case
+  const given = insurable.reason.toUpperCase();
+  const known = REASONS.includes(given) ? given : 'PAY';
+  const outside = insurable.outsideFloor ?? '0.00';
+  const reason = known === 'FLOOR' && !isZero(outside) ? 'FLOOR_PLUS' : known;
   return (
     <Section id="payroll-slip-insurable" title={copyOf('firm.payroll.slip.insurable')}>
       <AmountLine
@@ -167,6 +171,7 @@ function InsurableIncome({ pay, money }: Readonly<{ pay: ComputedPay; money: Mon
       <Hint testID="payroll-insurable-why">
         {copyOf(`firm.payroll.slip.insurable.${reason}`, {
           pay: money(insurable.pay),
+          outside: money(outside),
           floor: money(insurable.floor),
           cap: money(insurable.capLeft),
         })}
@@ -263,9 +268,9 @@ function CivilSlip({ civil, money }: Readonly<{ civil: ComputedCivil; money: Mon
           amount={money(civil.expenses)}
         />
         <AmountLine label={copyOf('firm.payroll.slip.insurable')} amount={money(civil.insurable)} />
-        {INSURANCE.includes(civil.insurance) ? (
+        {INSURANCE.includes(civil.insurance.toUpperCase()) ? (
           <Hint testID="payroll-civil-why">
-            {copyOf(`firm.payroll.slip.civil.${civil.insurance}`)}
+            {copyOf(`firm.payroll.slip.civil.${civil.insurance.toUpperCase()}`)}
           </Hint>
         ) : null}
       </Section>
@@ -297,6 +302,7 @@ function SlipBody({
   const money = useMoney(currency);
   const { pay, civil } = slip;
   const notes = pay ?? civil;
+  const findings = notes?.findings ?? [];
   return (
     <View {...printPage} style={{ gap: space.md }} testID="payroll-slip">
       <View style={{ gap: space.xs }}>
@@ -325,9 +331,9 @@ function SlipBody({
           />
         </View>
       ) : null}
-      {pay?.findings.length ? (
+      {findings.length ? (
         <View {...printHide} style={{ gap: space.sm }} testID="payroll-slip-findings">
-          {pay.findings.map((f, i) => (
+          {findings.map((f, i) => (
             <FindingRow
               key={`${f.code}-${String(i)}`}
               finding={f}

@@ -174,11 +174,11 @@ data class CorporateSocialDef(
     val legalRef: String,
 )
 
-/** An asset used privately: the flat share, and whether private use may be measured in units. */
+/** An asset used privately: the flat share when the act gives one, and whether private use may be measured in units. */
 data class CorporateUseDef(
     val kind: String,
     val name: LocalText,
-    val flatPercent: BigDecimal,
+    val flatPercent: BigDecimal? = null,
     val units: Boolean = false,
     val explanation: LocalText,
     val legalRef: String,
@@ -216,12 +216,16 @@ data class CorporatePaymentDef(
     val legalRef: String,
 )
 
-/** `corporate-withholding.yaml`. [treatyRequestAbove]: above this yearly sum the treaty needs a request to the tax authority. */
+/**
+ * `corporate-withholding.yaml`. [treatyRequestAbove]: above this yearly sum the treaty needs a request to the tax authority.
+ * [treatyDeadlines]: yearly rules of `deadlines.yaml` for a treaty applied without one.
+ */
 data class CorporateWithholdingDef(
     val schemaVersion: Int,
     val treatyRequestAbove: BigDecimal,
     val treatyExplanation: LocalText,
     val treatyLegalRef: String,
+    val treatyDeadlines: List<String> = emptyList(),
     val payments: List<CorporatePaymentDef>,
 )
 
@@ -244,7 +248,7 @@ data class CorporateLimits(
     val passes: Int,
 )
 
-/** A sole trader with little sales and no audit prepares less. */
+/** A sole trader without an audit publishes less, and with sales up to [netSales] prepares less too. */
 data class CorporateSimplified(
     val entityKind: String,
     val netSales: BigDecimal,

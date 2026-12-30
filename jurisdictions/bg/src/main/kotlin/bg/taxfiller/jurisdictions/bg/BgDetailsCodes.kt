@@ -3,6 +3,7 @@ package bg.taxfiller.jurisdictions.bg
 import bg.taxfiller.jurisdiction.DetailField
 import bg.taxfiller.jurisdiction.DetailFieldType
 import bg.taxfiller.jurisdiction.FieldProblem
+import java.time.LocalDate
 
 /**
  * The error codes of the Bulgarian details API. They predate the details schema (filing-service's own validators until
@@ -46,7 +47,8 @@ internal object BgDetailsCodes {
  * The Bulgarian rules between details fields, after the schema checks: a child in state care cannot be declared
  * (form 2005/2006 т. 6.8), more disabled children than children is refused, and when the children are listed the counts
  * the engine reads must agree with the list (`children_count_mismatch`; the caller derives the counts from the list).
- * A list over its limit is not looked into (it is already refused as a whole).
+ * A list over its limit is not looked into (it is already refused as a whole). A child whose age gives no relief in the
+ * tax year is refused too, so it never enters the counts ([ChildAge], L3-01).
  */
 internal object BgCrossChecks {
     private const val COUNT = "children.count"
@@ -55,11 +57,12 @@ internal object BgCrossChecks {
     fun problems(
         details: Map<*, *>,
         maxChildren: Int?,
+        taxYear: Int,
     ): List<FieldProblem> {
         val children = (details["children"] as? List<*>).orEmpty().map { it as? Map<*, *> ?: emptyMap<Any, Any>() }
         val listed = children.takeIf { maxChildren == null || it.size <= maxChildren }.orEmpty()
         val inputs = details["details"] as? Map<*, *> ?: emptyMap<Any, Any>()
-        return stateCare(listed) + exceeds(inputs) + mismatch(inputs, listed)
+        return stateCare(listed) + ChildAge.problems(listed, taxYear) + exceeds(inputs) + mismatch(inputs, listed)
     }
 
     private fun stateCare(children: List<Map<*, *>>): List<FieldProblem> =
@@ -84,4 +87,38 @@ internal object BgCrossChecks {
             FieldProblem("details.$key", "children_count_mismatch").takeIf { given != null && given != value }
         }
     }
+}
+
+/**
+ * The age conditions of the children reliefs, from the birth date in the ЕГН, else the one given. чл. 22в, ал. 2, т. 2 and ал. 7
+ * ЗДДФЛ: a minor, the years of birth and of turning 18 included, so born from the year 18 years before the tax year
+ * to the tax year itself. чл. 22г, ал. 2, т. 2: a child with a disability has not turned 18 by 1 January. A child
+ * outside them is refused with `child_age_not_eligible`; without a readable date the schema checks speak.
+ */
+internal object ChildAge {
+    private const val CODE = "child_age_not_eligible"
+    private const val ADULT_YEARS = 18L
+
+    fun problems(
+        children: List<Map<*, *>>,
+        taxYear: Int,
+    ): List<FieldProblem> =
+        children.mapIndexedNotNull { i, child ->
+            val born = birthDate(child) ?: return@mapIndexedNotNull null
+            val adultOn = born.plusYears(ADULT_YEARS)
+            when {
+                born.year > taxYear || adultOn.year < taxYear -> FieldProblem("children[$i].${dateField(child)}", CODE)
+                child["disabled"] == true && !adultOn.isAfter(LocalDate.of(taxYear, 1, 1)) -> FieldProblem("children[$i].disabled", CODE)
+                else -> null
+            }
+        }
+
+    private fun egnOf(child: Map<*, *>): String? = child["personalId"]?.toString()?.trim()?.takeIf { Egn.isValid(it) }
+
+    private fun birthDate(child: Map<*, *>): LocalDate? =
+        egnOf(child)?.let { Egn.birthDate(it) }
+            ?: child["birthDate"]?.toString()?.let { runCatching { LocalDate.parse(it.trim()) }.getOrNull() }
+
+    /** The field the date was read from, so the person sees the problem where the date is. */
+    private fun dateField(child: Map<*, *>): String = if (egnOf(child) != null) "personalId" else "birthDate"
 }

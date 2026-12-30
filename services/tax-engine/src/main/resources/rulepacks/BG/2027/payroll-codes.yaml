@@ -49,7 +49,8 @@ insuredKinds:
   - { code: '97', name: { bg: 'Краткотрайна сезонна работа', en: 'Seasonal day labour' }, floor: true, taxed: true }
   - { code: '99', name: { bg: 'Командирован в чужбина с българско осигуряване', en: 'Posted abroad with Bulgarian insurance' }, group: EMPLOYEE, floor: true, taxed: true, net: true }
 # payItems   amounts of the month besides basic pay, seniority, leave and sick pay. insurable and taxable are independent;
-#            paid: false is a benefit in kind (it costs the employer, the person gets no money).
+#            paid: false is a benefit in kind (it costs the employer, the person gets no money). outsideFloor: true is insurable on top
+#            of the minimum insurable income and does not help to reach it (НЕВДПОВ чл. 2, ал. 5).
 payItems:
   - { kind: PERMANENT_SUPPLEMENT, name: { bg: 'Постоянно допълнително възнаграждение', en: 'Permanent supplement' }, insurable: true, taxable: true, paid: true, legalRef: 'НСОРЗ чл. 15' }
   - { kind: OVERTIME, name: { bg: 'Извънреден труд', en: 'Overtime' }, insurable: true, taxable: true, paid: true, legalRef: 'КТ чл. 262' }
@@ -57,8 +58,8 @@ payItems:
   - { kind: HOLIDAY_WORK, name: { bg: 'Труд на официален празник', en: 'Work on a public holiday' }, insurable: true, taxable: true, paid: true, legalRef: 'КТ чл. 264' }
   - { kind: ON_CALL, name: { bg: 'Разположение', en: 'On call' }, insurable: true, taxable: true, paid: true, legalRef: 'НСОРЗ чл. 10' }
   - { kind: BONUS, name: { bg: 'Премия или друго възнаграждение', en: 'Bonus or other pay' }, insurable: true, taxable: true, paid: true }
-  - { kind: SOCIAL_EXPENSE_CASH, name: { bg: 'Социални разходи в пари', en: 'Social expenses in cash' }, insurable: true, taxable: true, paid: true, legalRef: 'КСО чл. 6, ал. 12' }
-  - { kind: SOCIAL_EXPENSE_IN_KIND, name: { bg: 'Социални разходи в натура', en: 'Social expenses in kind' }, insurable: true, taxable: false, paid: false, legalRef: 'КСО чл. 6, ал. 12', verify: true }
+  - { kind: SOCIAL_EXPENSE_CASH, name: { bg: 'Социални разходи в пари', en: 'Social expenses in cash' }, insurable: true, taxable: true, paid: true, outsideFloor: true, legalRef: 'КСО чл. 6, ал. 12' }
+  - { kind: SOCIAL_EXPENSE_IN_KIND, name: { bg: 'Социални разходи в натура', en: 'Social expenses in kind' }, insurable: true, taxable: false, paid: false, outsideFloor: true, legalRef: 'КСО чл. 6, ал. 12', verify: true }
   - { kind: TRAVEL_ALLOWANCE, name: { bg: 'Командировъчни до необлагаемия размер', en: 'Travel allowance within the tax-free amount' }, insurable: false, taxable: false, paid: true, legalRef: 'ЗДДФЛ чл. 24, ал. 2' }
   - { kind: COMPENSATION_NOTICE, name: { bg: 'Обезщетение за неспазено предизвестие', en: 'Compensation for notice not given' }, insurable: false, taxable: true, paid: true, legalRef: 'КТ чл. 220 и 221' }
   - { kind: COMPENSATION_LEAVE, name: { bg: 'Обезщетение за неизползван отпуск', en: 'Compensation for unused leave' }, insurable: false, taxable: true, paid: true, legalRef: 'КТ чл. 224' }

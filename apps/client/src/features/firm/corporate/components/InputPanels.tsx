@@ -299,6 +299,10 @@ export function LossesPanel({ work }: PanelProps) {
 
 const METHODS = ['FLAT', 'UNITS'];
 
+/** The ways to find the private share of an asset; the flat one only for a kind the act gives a percent for. */
+const methodsOf = (kinds: readonly CorporateOption[], draft: Draft): string[] =>
+  METHODS.filter((m) => m !== 'FLAT' || kinds.find((k) => k.code === draft.kind)?.percent !== null);
+
 /** The expenses taxed on their own: representative, social in kind and private use of the company's assets. */
 export function ExpensesPanel({ work }: PanelProps) {
   const copyOf = useCopy();
@@ -309,9 +313,12 @@ export function ExpensesPanel({ work }: PanelProps) {
     personalUse: useKinds,
   };
   const words: FormWords = {
-    choicesOf: (part, field) =>
+    choicesOf: (part, field, draft) =>
       field === 'method'
-        ? METHODS.map((m) => ({ value: m, label: copyOf(`firm.corp.method.${m}`) }))
+        ? methodsOf(useKinds, draft).map((m) => ({
+            value: m,
+            label: copyOf(`firm.corp.method.${m}`),
+          }))
         : choices(kinds[part] ?? []),
     hides: (part, field, draft) =>
       part === 'personalUse' && field.endsWith('Units') && draft.method !== 'UNITS',

@@ -47,6 +47,18 @@ class ObligationDatesTest {
     }
 
     @Test
+    fun `an inherited vehicle has the term of the inheritance, not the two months of a bought one`() {
+        val date = ObligationFixtures.dates("vehicle_inherited_declaration", mapOf("death_on" to "2026-03-01")).single()
+        assertThat(date.due).isEqualTo(LocalDate.of(2026, 9, 1))
+    }
+
+    @Test
+    fun `tax withheld on request in the fourth quarter has its own date`() {
+        assertThat(due(ObligationFixtures.dates("payer_tax_declaration")))
+            .containsExactly("2026-04-30", "2026-07-31", "2026-10-31", "2027-01-31")
+    }
+
+    @Test
     fun `a correction is possible until 30 September 2027 and has no fine of its own`() {
         val date = ObligationFixtures.dates("return_correction").single()
         assertThat(date.due).isEqualTo(LocalDate.of(2027, 9, 30))

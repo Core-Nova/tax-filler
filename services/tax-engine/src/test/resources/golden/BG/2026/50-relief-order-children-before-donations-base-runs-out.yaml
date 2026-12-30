@@ -1,6 +1,7 @@
 # Synthetic case, no real person. Engineering case pending accountant sign-off.
 # Expected values worked by hand from the 2026 parameters (rate 10%, rounding half up at the row), not copied from the engine.
-# Order of the reliefs (чл. 21: чл. 18, 19, 20, 22в, 22г; donations follow them). The base runs out, so the order decides.
+# Order of the reliefs (parameter relief.order, our choice: чл. 21 orders the tax bases, not the reliefs; [verify]). The base
+# runs out, so the order decides.
 # Before FX10 donations came before children and took 900.00 first, leaving 5100.00 for the children.
 #   total base           6000.00
 #   children (2)         min(6135.50, running base 6000.00)      = 6000.00  -> running base 0.00

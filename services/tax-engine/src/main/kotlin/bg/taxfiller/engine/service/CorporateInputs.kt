@@ -40,6 +40,9 @@ internal class CorporateInputs(
             pack.adjustment(code)?.takeIf { it.kind == CorporateDifferenceKind.TEMPORARY }
         }
         input.expenseTax?.let(::expenseTax)
+        if (input.interest?.run { allExpense != null && allExpense < expense } == true) {
+            throw badRequest(VALUE, "All interest is less than a part of it")
+        }
         percent(input.advances?.yearlyInterestPercent)
         val s = input.statements
         positive(
@@ -47,7 +50,7 @@ internal class CorporateInputs(
                 listOfNotNull(s.netSales, input.depreciation?.accounting) +
                 input.donations.map { it.amount } + input.losses.flatMap { listOf(it.amount, it.used) } +
                 input.openDifferences.map { it.amount } +
-                listOfNotNull(input.interest?.expense, input.interest?.income, input.interest?.averageDebt) +
+                listOfNotNull(input.interest?.expense, input.interest?.allExpense, input.interest?.income, input.interest?.averageDebt) +
                 listOfNotNull(input.advances?.declared, input.advances?.paid),
         )
     }
@@ -113,12 +116,16 @@ internal class CorporateInputs(
         input.personalUse.forEach(::units)
     }
 
-    /** Units only for an asset that may be measured, and private use not above all use. */
+    /** The flat share only when the act gives one, units only for an asset that may be measured, and private use not above all use. */
     private fun units(use: CorporatePersonalUse) {
-        if (use.method == CorporateUseMethod.FLAT) return
+        val def = pack.use(use.kind)
+        if (use.method == CorporateUseMethod.FLAT) {
+            if (def?.flatPercent == null) throw badRequest("corporate_use_method", "This asset has no flat share")
+            return
+        }
         val own = use.privateUnits
         val all = use.totalUnits
-        if (pack.use(use.kind)?.units != true) throw badRequest("corporate_use_method", "This asset has a flat share only")
+        if (def?.units != true) throw badRequest("corporate_use_method", "This asset has a flat share only")
         val fits = own != null && all != null && all > 0 && own in 0..all
         if (!fits) throw badRequest(VALUE, "The private and total units do not fit")
     }

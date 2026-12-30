@@ -1,6 +1,7 @@
 package bg.taxfiller.engine.model
 
 import bg.taxfiller.jurisdiction.LocalText
+import com.fasterxml.jackson.annotation.JsonIgnore
 import com.fasterxml.jackson.databind.annotation.JsonSerialize
 import java.math.BigDecimal
 
@@ -52,16 +53,24 @@ data class PayrollContribution(
 /** Which limit decided the insurable income. */
 enum class PayrollInsurableReason { PAY, FLOOR, CAP, NONE }
 
-/** The insurable income: [pay] raised to [floor] and cut to [capLeft]. [floor] is already for the hours and days of the person. */
+/**
+ * The insurable income: [pay] without [outsideFloor] is raised to [floor], [outsideFloor] (social expenses) comes on top, and the sum
+ * is cut to [capLeft]. [floor] is already for the hours and days of the person.
+ */
 data class PayrollInsurable(
     @get:JsonSerialize(using = MoneySerializer::class) val pay: BigDecimal,
+    @get:JsonSerialize(using = MoneySerializer::class) val outsideFloor: BigDecimal,
     @get:JsonSerialize(using = MoneySerializer::class) val floorFullMonth: BigDecimal?,
     @get:JsonSerialize(using = MoneySerializer::class) val floor: BigDecimal,
     @get:JsonSerialize(using = MoneySerializer::class) val cap: BigDecimal,
     @get:JsonSerialize(using = MoneySerializer::class) val capLeft: BigDecimal,
     @get:JsonSerialize(using = MoneySerializer::class) val amount: BigDecimal,
     val reason: PayrollInsurableReason,
-)
+) {
+    /** The least the insurable income may be. */
+    @get:JsonIgnore
+    val least: BigDecimal get() = (floor + outsideFloor).min(capLeft)
+}
 
 /** The tax: [taxable] less [contributions] and [relief] is [base]. [withheld] is 0.00 when the payer does not withhold it. */
 data class PayrollTax(
@@ -113,7 +122,7 @@ data class PayrollComputed(
 /** Why a payment without an employment contract carries contributions or not. */
 enum class CivilInsurance { INSURED, BELOW_MINIMUM_WAGE, SELF_INSURED, CAP_REACHED }
 
-/** A computed payment without an employment contract: [base] is the pay less the statutory [expenses]. */
+/** A computed payment without an employment contract: [base] is the pay less the statutory [expenses]. [findings]: what a person decides. */
 data class CivilContractComputed(
     @get:JsonSerialize(using = MoneySerializer::class) val income: BigDecimal,
     val expensePercent: String,
@@ -127,4 +136,5 @@ data class CivilContractComputed(
     @get:JsonSerialize(using = MoneySerializer::class) val payerContributions: BigDecimal,
     @get:JsonSerialize(using = MoneySerializer::class) val paidOut: BigDecimal,
     @get:JsonSerialize(using = MoneySerializer::class) val payerCost: BigDecimal,
+    val findings: List<PayrollFinding>,
 )

@@ -73,9 +73,8 @@ data class ContributionDef(
     fun inForce(period: String): Boolean = (from == null || period >= from) && (to == null || period <= to)
 }
 
-/** Rates of health insurance without pay. */
+/** The rate of health insurance for unpaid leave; benefit days take the employer's part of the group's own health rate. */
 data class HealthAbsenceDef(
-    val benefitPercent: BigDecimal,
     val unpaidPercent: BigDecimal,
     val legalRef: String,
 )
@@ -146,13 +145,14 @@ data class InsuredKindDef(
     val category: Int? = null,
 )
 
-/** A kind of extra pay. */
+/** A kind of extra pay. [outsideFloor]: insurable on top of the minimum insurable income, so it does not help to reach it. */
 data class PayItemDef(
     val kind: String,
     val name: LocalText,
     val insurable: Boolean,
     val taxable: Boolean,
     val paid: Boolean,
+    val outsideFloor: Boolean = false,
     val legalRef: String? = null,
     val verify: Boolean = false,
 )

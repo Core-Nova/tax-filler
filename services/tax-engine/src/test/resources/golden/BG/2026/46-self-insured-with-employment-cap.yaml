@@ -57,4 +57,4 @@ expected:
   /totalBase: '27253.75'
   /tax/due: '2725.38'
   /tax/result: '725.38'
-issueCodes: []
+issueCodes: [selfinsured_kind_missing, selfinsured_employment_estimate]

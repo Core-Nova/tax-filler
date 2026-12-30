@@ -9,6 +9,7 @@ import bg.taxfiller.accounting.model.vat.Finding
 import bg.taxfiller.accounting.model.vat.Ledger
 import bg.taxfiller.accounting.model.vat.LedgerRow
 import bg.taxfiller.accounting.model.vat.LedgerTotals
+import bg.taxfiller.accounting.model.vat.OpenCredit
 import bg.taxfiller.accounting.model.vat.PostingProposal
 import bg.taxfiller.accounting.model.vat.ProposedRow
 import bg.taxfiller.accounting.model.vat.ReadFiles
@@ -57,6 +58,9 @@ internal object VatResultMapper {
                     BigDecimal(answer.result.refundRequested),
                     BigDecimal(answer.result.carriedBefore),
                     BigDecimal(answer.result.carriedAfter),
+                    answer.result.openCredits
+                        .orEmpty()
+                        .map { OpenCredit(YearMonth.parse(it.period), BigDecimal(it.amount)) },
                 ),
             findings = answer.findings.map(::finding),
             verify = answer.verify.map(::note),

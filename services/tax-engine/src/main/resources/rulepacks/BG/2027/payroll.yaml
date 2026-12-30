@@ -54,13 +54,18 @@ contributions:
   - { kind: SOCIAL, fund: UNEMPLOYMENT, group: STATE, employer: '0.6', employee: '0.4', legalRef: 'КСО чл. 6, ал. 5а, т. 2' }
   - { kind: UNIVERSAL, fund: UNIVERSAL, group: STATE, born: AFTER_1959, employer: '2.8', employee: '2.2', legalRef: 'КСО чл. 157' }
   - { kind: HEALTH, fund: HEALTH, group: STATE, employer: '4.8', employee: '3.2', legalRef: 'ЗЗО чл. 40, ал. 1, т. 1' }
+  # labour category I and II: the occupational fund, from the employer
+  - { kind: PROFESSIONAL, fund: PROFESSIONAL, group: STATE, categories: [1], employer: '12', employee: '0', legalRef: 'КСО чл. 127, ал. 2 и чл. 157, ал. 1, т. 2' }
+  - { kind: PROFESSIONAL, fund: PROFESSIONAL, group: STATE, categories: [2], employer: '7', employee: '0', legalRef: 'КСО чл. 127, ал. 2 и чл. 157, ал. 1, т. 2' }
   # civil contracts: pension risk only
   - { kind: SOCIAL, fund: PENSIONS, group: CIVIL, born: BEFORE_1960, employer: '11.02', employee: '8.78', legalRef: 'КСО чл. 4, ал. 3 и чл. 6, ал. 4' }
   - { kind: SOCIAL, fund: PENSIONS, group: CIVIL, born: AFTER_1959, employer: '8.22', employee: '6.58', legalRef: 'КСО чл. 4, ал. 3 и чл. 6, ал. 4' }
   - { kind: UNIVERSAL, fund: UNIVERSAL, group: CIVIL, born: AFTER_1959, employer: '2.8', employee: '2.2', legalRef: 'КСО чл. 157' }
   - { kind: HEALTH, fund: HEALTH, group: CIVIL, employer: '4.8', employee: '3.2', legalRef: 'ЗЗО чл. 40, ал. 1, т. 3' }
-# healthAbsence  health insurance without pay: on the self-insured minimum for benefit days (employer), on half of it for unpaid
-healthAbsence: { benefitPercent: '4.8', unpaidPercent: '8', legalRef: 'ЗЗО чл. 40, ал. 1, т. 1 и 5' }
+# healthAbsence  health insurance without pay. For benefit days: on the self-insured minimum, at the part of the HEALTH rate above that
+#             the employer or the institution owes for the same group and month (ЗЗО чл. 40, ал. 1, т. 5: "равни на дължимата от него
+#             част"), so there is no number for it here. For unpaid leave: on half of that minimum
+healthAbsence: { unpaidPercent: '8', legalRef: 'ЗЗО чл. 40, ал. 1, т. 1 и 5' }
 # verify      what is not confirmed; `topic` says when it matters (left out: always)
 verify:
   - key: tax_rounding
@@ -79,7 +84,7 @@ verify:
     text: { bg: 'Редът има един минимален доход; за коя група професии е, не личи от текста на вестника.', en: 'The row has one minimum income; the text of the gazette does not show for which profession group.' }
   - key: working_capacity
     topic: REDUCED_CAPACITY
-    text: { bg: 'Месечното облекчение за намалена работоспособност не се прилага тук; данъкът е изчислен без него.', en: 'The monthly relief for reduced working capacity is not applied here; the tax is computed without it.' }
+    text: { bg: 'Законът дава месечно облекчение за намалена работоспособност: 440 евро за 2027 г. То не се прилага тук и данъкът е изчислен без него.', en: 'The act gives a monthly relief for reduced working capacity: 440 euro in 2027. It is not applied here and the tax is computed without it.' }
   - key: correction_total
     topic: CORRECTION
     text: { bg: 'Има коригиращи или заличаващи редове: сумите за декларация № 6 са общите по тези редове, а не разликата за подаване.', en: 'There are correcting or deleting rows: the sums for declaration № 6 are the totals of these rows, not the difference to file.' }
@@ -99,6 +104,6 @@ notChecked:
   # ЗДДФЛ чл. 22г1, new from 1 January 2027 (ДВ бр. 110/2026)
   - key: monthly_child_relief
     text: { bg: 'От 2027 г. служителят може да ползва облекчението за деца всеки месец при работодателя. Тук то не се прилага и данъкът е изчислен без него.', en: 'From 2027 an employee may use the relief for children every month at the employer. It is not applied here and the tax is computed without it.' }
-  # ЗКПО чл. 209а and ЗДДФЛ, from 1 January 2027 (secondary source for the limit)
+  # ЗКПО чл. 205а and 209а; ЗДДФЛ чл. 38, ал. 16, чл. 46, ал. 2, т. 2 and чл. 65, ал. 18, from 1 January 2027 (ДВ бр. 110/2026)
   - key: food_voucher_tax
-    text: { bg: 'Данъкът върху ваучерите за храна над необлагаемата част не се изчислява.', en: 'The tax on food vouchers above the tax-free part is not computed.' }
+    text: { bg: 'Данъкът от 7 на сто върху ваучерите за храна над необлагаемата част не се изчислява. Работодателят го удържа и внася до края на месеца, следващ месеца на получаването, освен ако разходът е обложен по ЗКПО. Как се декларира, провери в НАП.', en: 'The 7 percent tax on food vouchers above the tax-free part is not computed. The employer withholds and pays it by the end of the month after the month they were received, unless the expense was taxed under the company tax act. Check with the tax authority how it is declared.' }

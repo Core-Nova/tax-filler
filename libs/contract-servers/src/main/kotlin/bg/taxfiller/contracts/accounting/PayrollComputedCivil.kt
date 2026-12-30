@@ -20,6 +20,7 @@ data class PayrollComputedCivil(
     val payerContributions: String,
     val paidOut: String,
     val payerCost: String,
+    val findings: List<PayrollFinding>? = null,
     val verify: List<EngineNote>,
     val notChecked: List<EngineNote>,
 )

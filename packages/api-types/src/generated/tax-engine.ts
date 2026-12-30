@@ -1395,7 +1395,7 @@ export interface components {
             type: string;
             title: string;
             status: number;
-            /** @description Stable. Seen here unauthenticated, invalid_token, jurisdiction_not_supported, jurisdiction_not_open (CY07), the registry's pack_not_found, pack_change_not_found, pack_version_exists, pack_version_not_released, pack_checksum_mismatch, pack_bundle_invalid, pack_status_invalid, pack_status_transition_invalid, pack_dates_invalid, pack_change_pending, pack_change_not_pending, second_admin_required, bundle_store_unavailable, audit_unavailable, tax_year_not_supported, year_not_supported (computation and estimate), tax_year_required, invalid_amount, document_type_unknown, malformed_request, validation_failed, obligations_not_defined, internal_error; TX10 vat_not_defined, vat_period_invalid, vat_period_outside_year, vat_input_too_large, vat_return_blocked, vat_file_unknown, vat_file_unreadable; TX11 payroll_not_defined, payroll_period_invalid, payroll_period_outside_year, payroll_code_unknown, payroll_value_invalid, payroll_entry_invalid, payroll_input_too_large; TX13 corporate_not_defined, corporate_code_unknown, corporate_value_invalid, corporate_adjustment_direction, corporate_use_method, corporate_years_invalid, corporate_input_too_large; TX23 advance_tax_not_defined, advance_tax_input_invalid, advance_tax_kind_unknown, not_found. */
+            /** @description Stable. Seen here unauthenticated, invalid_token, jurisdiction_not_supported, jurisdiction_not_open (CY07), the registry's pack_not_found, pack_change_not_found, pack_version_exists, pack_version_not_released, pack_checksum_mismatch, pack_bundle_invalid, pack_status_invalid, pack_status_transition_invalid, pack_dates_invalid, pack_change_pending, pack_change_not_pending, second_admin_required, bundle_store_unavailable, audit_unavailable, tax_year_not_supported, year_not_supported (computation and estimate), tax_year_required, invalid_amount, document_type_unknown, malformed_request, validation_failed, obligations_not_defined, internal_error; TX10 vat_not_defined, vat_period_invalid, vat_period_outside_year, vat_credit_invalid, vat_input_too_large, vat_return_blocked, vat_file_unknown, vat_file_unreadable; TX11 payroll_not_defined, payroll_period_invalid, payroll_period_outside_year, payroll_code_unknown, payroll_value_invalid, payroll_entry_invalid, payroll_input_too_large; TX13 corporate_not_defined, corporate_code_unknown, corporate_value_invalid, corporate_adjustment_direction, corporate_use_method, corporate_years_invalid, corporate_input_too_large; TX23 advance_tax_not_defined, advance_tax_input_invalid, advance_tax_kind_unknown, not_found. */
             code: string;
             detail?: string;
             requestId?: string;
@@ -1499,6 +1499,8 @@ export interface components {
             limit: "NONE" | "MINIMUM" | "MAXIMUM" | "EMPLOYMENT";
             pensionDue: components["schemas"]["Money"];
             healthDue: components["schemas"]["Money"];
+            /** @description Only for who also insures themselves for sickness and maternity (answer F3A `sickness`); part of `contributionsDue` */
+            sicknessDue?: components["schemas"]["Money"];
             /** @description Full amount for the year; reduces the tax base */
             contributionsDue: components["schemas"]["Money"];
             advancePaid: components["schemas"]["Money"];
@@ -1644,7 +1646,7 @@ export interface components {
             totalReliefs: components["schemas"]["Money"];
             taxableBase: components["schemas"]["Money"];
             tax: components["schemas"]["TaxResult"];
-            /** @description Yearly contribution balance of a self-insured person (H16); null when F3 is not yes or it could not be computed */
+            /** @description Yearly contribution balance of a self-insured person (H16); null when F3 is not yes, when it could not be computed, and for a registered farmer of unprocessed produce, who has none (codes 301 and 3011) */
             equalisation?: components["schemas"]["Equalisation"] | null;
             /** @description What the engine knows of the Part I checkboxes. Item 10 (insured under чл. 40, ал. 5 ЗЗО) is not asked by the questionnaire and is not here. */
             partI: {
@@ -2483,15 +2485,32 @@ export interface components {
             /** @description `YYYY-MM` */
             period?: string | null;
         };
+        /** @description VAT to recover of one month's return that is still open */
+        VatOpenCredit: {
+            /**
+             * @description The month of the return it arose in, `YYYY-MM`
+             * @example 2026-01
+             */
+            period: string;
+            /** @description Decimal with at most 2 places, as text */
+            amount: string;
+        };
         VatReturnOptions: {
             /**
-             * @description VAT to recover from earlier months that is still open
+             * @description VAT to recover from earlier months that is still open, when its month is not known; the month before is then assumed, with a finding
              * @default 0.00
              */
             carriedCredit: string;
             /**
-             * @description Cells a person enters (`entered: true` in `vat/layout`: 70, 71, 80, 81, 82). Left out: 70 is the open
-             *     `carriedCredit` up to cell 50, 71 is 50 less 70, and no refund is asked for (80, 81, 82 are 0.00).
+             * @description The same by month, each earlier month once; when it is not empty `carriedCredit` is not read. A credit is deducted
+             *     in the next two returns only (ЗДДС чл. 92, ал. 1): what is left with the second one is proposed in cell 80, and an
+             *     older credit is not deducted.
+             */
+            openCredits?: components["schemas"]["VatOpenCredit"][];
+            /**
+             * @description Cells a person enters (`entered: true` in `vat/layout`: 70, 71, 80, 81, 82). Left out: 70 is the credit that
+             *     may still be deducted up to cell 50, 71 is 50 less 70, 80 is what is left of a credit in its last month, and no
+             *     other refund is asked for (81, 82 are 0.00).
              * @example {
              *       "70": "40.00",
              *       "81": "0.00"
@@ -2620,6 +2639,8 @@ export interface components {
             carriedBefore: components["schemas"]["Money"];
             /** @description Open credit after this month: before − 70 + 60 − refund */
             carriedAfter: components["schemas"]["Money"];
+            /** @description The same by month of origin, for `options.openCredits` of the next month */
+            openCredits?: components["schemas"]["VatOpenCredit"][];
         };
         /** @description Something the pack holds unconfirmed, or a check the engine cannot make from this input */
         VatNote: {
@@ -2972,7 +2993,7 @@ export interface components {
             daysWorked?: number | null;
             /** @description Decimal with at most 2 places, as text */
             earlierInsurable?: string;
-            /** @description 50 percent or more reduced working capacity; gives a warning, the relief of 2026 is not in the pack */
+            /** @description 50 percent or more reduced working capacity; gives a warning, the monthly relief is not applied */
             reducedCapacity?: boolean;
             comparison?: components["schemas"]["PayrollComparison"];
         };
@@ -3003,6 +3024,8 @@ export interface components {
             withholdInFourthQuarter?: boolean;
             /** @description Decimal with at most 2 places, as text */
             earlierInsurable?: string;
+            /** @description 50 percent or more reduced working capacity; gives a warning when tax is withheld, which may not be due yet */
+            reducedCapacity?: boolean;
         };
         /** @description One broken rule. Never carries a name, an identifier or an amount */
         PayrollFinding: {
@@ -3074,9 +3097,11 @@ export interface components {
             explanation: components["schemas"]["LocalText"];
             legalRef: string | null;
         };
-        /** @description The insurable income: the pay raised to the floor and cut to what is left of the cap */
+        /** @description The insurable income: the pay without `outsideFloor` raised to the floor, `outsideFloor` on top, cut to what is left of the cap */
         PayrollInsurable: {
             pay: components["schemas"]["Money"];
+            /** @description The part of `pay` that does not count towards the minimum: social expenses */
+            outsideFloor?: components["schemas"]["Money"];
             /** @description Null when the pack has none for this row and group */
             floorFullMonth: components["schemas"]["Money"] | null;
             /** @description For the hours and days of the person */
@@ -3155,6 +3180,8 @@ export interface components {
             payerContributions: components["schemas"]["Money"];
             paidOut: components["schemas"]["Money"];
             payerCost: components["schemas"]["Money"];
+            /** @description What a person has to decide or check */
+            findings?: components["schemas"]["PayrollFinding"][];
         };
         /** @description A computed payment without an employment contract */
         CivilContractResult: {
@@ -3682,9 +3709,11 @@ export interface components {
             amount: components["schemas"]["Money"];
             ref?: string | null;
         };
-        /** @description Interest that counts for thin capitalisation, with the average debt and equity of the year */
+        /** @description Interest that counts for thin capitalisation (`expense`), with the average debt and equity of the year */
         CorporateInterest: {
             expense: components["schemas"]["Money"];
+            /** @description Every interest expense, that of banks and leases too, not below `expense`: for the result before interest and the net borrowing cost. Left out: `expense`, with a finding when interest is refused */
+            allExpense?: components["schemas"]["Money"] | null;
             income?: components["schemas"]["Money"];
             averageDebt?: components["schemas"]["Money"] | null;
             averageEquity?: components["schemas"]["Money"] | null;
@@ -3701,7 +3730,7 @@ export interface components {
             personMonths?: number;
             ref?: string | null;
         };
-        /** @description The yearly `cost` of an asset used privately as well */
+        /** @description The yearly `cost` of an asset used privately as well. `FLAT` only for a kind whose `percent` in the layout is not null */
         CorporatePersonalUse: {
             kind: string;
             cost: components["schemas"]["Money"];
@@ -3790,6 +3819,9 @@ export interface components {
             category?: string | null;
             publicInterest?: boolean;
             publicBenefit?: boolean;
+            /** @description A public-benefit organisation that mediates in international adoption: always audited */
+            adoptionMediation?: boolean;
+            /** @description Received in the year plus what earlier years left unused on 31 December */
             financingReceived?: components["schemas"]["Money"] | null;
         };
         /** @description One line of the working paper: `source` is the figure it starts from, `percent` what was applied, `amount` the result. `formCode` and `formRow` point into the return. `entered`: a person gave the amount. `verify`: the rule or its row is not confirmed */
@@ -3938,6 +3970,8 @@ export interface components {
         CorporateWithholdingComputed: {
             payments: components["schemas"]["CorporatePaymentTax"][];
             periods: components["schemas"]["CorporateWithholdingPeriod"][];
+            /** @description What the whole year brings besides, the declaration of treaty relief applied without a request */
+            yearly?: components["schemas"]["RuleDueDate"][];
             amount: components["schemas"]["Money"];
             tax: components["schemas"]["Money"];
             net: components["schemas"]["Money"];

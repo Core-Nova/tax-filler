@@ -12,6 +12,7 @@ import bg.taxfiller.accounting.model.vat.Declarant
 import bg.taxfiller.accounting.model.vat.EarlierDocument
 import bg.taxfiller.accounting.model.vat.EntryStatus
 import bg.taxfiller.accounting.model.vat.LedgerRow
+import bg.taxfiller.accounting.model.vat.OpenCredit
 import bg.taxfiller.accounting.model.vat.Registrant
 import bg.taxfiller.accounting.model.vat.ReturnRequest
 import bg.taxfiller.accounting.model.vat.VatEntry
@@ -31,8 +32,14 @@ data class MonthInput(
     val profile: ProfileData,
     val entries: List<Stored<VatEntry>>,
     val earlier: List<EarlierDocument>,
-    val carriedCredit: BigDecimal,
+    val carried: CarriedCredit,
     val stamp: String,
+)
+
+/** The credit a month starts with, and from which months it is when that is known. */
+data class CarriedCredit(
+    val amount: BigDecimal,
+    val byMonth: List<OpenCredit> = emptyList(),
 )
 
 /** The tables a return is put together from. */
@@ -68,19 +75,26 @@ class ReturnAssembler(
             profile,
             sources.entries.ofPeriod(firm, period.id, EntryStatus.READY),
             sources.entries.earlier(firm, period.entityId, period.id, month),
-            period.data.carriedCredit ?: carriedFrom(period),
+            entered(period.data) ?: carriedFrom(period),
             sources.ledgers.stamp(firm, period.id),
         )
     }
 
-    /** What the last close of the month before left open; zero when this service holds none. */
-    private fun carriedFrom(period: Stored<VatPeriod>): BigDecimal {
-        val before = sources.periods.ofMonth(period.firmId, period.entityId, period.data.month.minusMonths(1)) ?: return BigDecimal.ZERO
-        return sources.snapshots
-            .latest(period.firmId, before.id)
-            ?.result
-            ?.outcome
-            ?.carriedAfter ?: BigDecimal.ZERO
+    /** The credit a person entered, or null when nobody did. */
+    private fun entered(data: VatPeriod): CarriedCredit? {
+        val amount = data.carriedCredit ?: return null
+        return CarriedCredit(amount, listOfNotNull(data.carriedCreditMonth?.let { OpenCredit(it, amount) }))
+    }
+
+    /** What the last close of the month before left open; nothing when this service holds none. */
+    private fun carriedFrom(period: Stored<VatPeriod>): CarriedCredit {
+        val before = sources.periods.ofMonth(period.firmId, period.entityId, period.data.month.minusMonths(1))
+        val outcome =
+            before
+                ?.let { sources.snapshots.latest(period.firmId, it.id) }
+                ?.result
+                ?.outcome ?: return CarriedCredit(BigDecimal.ZERO)
+        return CarriedCredit(outcome.carriedAfter, outcome.openCredits)
     }
 
     /**
@@ -102,7 +116,8 @@ class ReturnAssembler(
                     val number = numbers.merge(entry.data.fields.ledger.key, 1, Int::plus)!!
                     LedgerRow(number, entry.id.toString(), entry.data.fields)
                 },
-            carriedCredit = input.carriedCredit,
+            carriedCredit = input.carried.amount,
+            openCredits = input.carried.byMonth,
             enteredCells = input.period.data.enteredCells,
             alreadyFiled = input.period.data.filedBefore,
             earlierDocuments = input.earlier,

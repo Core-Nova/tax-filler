@@ -52,6 +52,9 @@ object CorporatePackCheck {
                     .toSet()
         ).map { "no text for line $it" } +
             (CorporateComputedAdjustments.ALL - codes).map { "adjustment $it is missing" } +
+            pack.parts.expenseTax.useKinds
+                .filter { it.flatPercent == null && !it.units }
+                .map { "use ${it.kind} needs a flat share or units" } +
             pack.main.entityKinds
                 .filter { it.deadlines.isEmpty() }
                 .map { "entity kind ${it.kind} has no deadline" }
@@ -63,7 +66,7 @@ object CorporatePackCheck {
             pack.main.entityKinds.map { it.kind to it.taxPercent } +
                 pack.main.donations.kinds
                     .mapNotNull { d -> d.capPercent?.let { d.kind to it } } +
-                parts.expenseTax.useKinds.map { it.kind to it.flatPercent } +
+                parts.expenseTax.useKinds.mapNotNull { u -> u.flatPercent?.let { u.kind to it } } +
                 parts.withholding.payments.map { it.kind to it.percent } +
                 parts.assets.categories.mapNotNull { c -> c.percent?.let { c.category to it } } +
                 parts.assets.categories

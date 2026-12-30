@@ -123,8 +123,22 @@ class VatService(
         ) {
             throw badRequest("vat_period_invalid", "A period is not YYYY-MM")
         }
+        requireCredits(input, period)
         if (VatLedgerName.entries.sumOf { input.rows(it).size } + input.earlierDocuments.size > MAX_ROWS) throw tooLarge()
         return VatCalculator(pack, identifiers(key)).compute(input)
+    }
+
+    /** An open credit is of an earlier month, each month once, and not negative. */
+    private fun requireCredits(
+        input: VatReturnInput,
+        period: YearMonth,
+    ) {
+        val credits = input.options.openCredits
+        val months = credits.map { runCatching { YearMonth.parse(it.period) }.getOrNull() }
+        val wrongMonth = months.any { it == null || it >= period } || months.distinct().size != months.size
+        if (wrongMonth || credits.any { it.amount.signum() < 0 }) {
+            throw badRequest("vat_credit_invalid", "An open credit is not of an earlier month, is there twice or is negative")
+        }
     }
 
     private fun contentOf(

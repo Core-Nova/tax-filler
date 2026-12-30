@@ -1,5 +1,13 @@
 import { expect, test } from './fixtures';
-import { answerEmployerQuestions, interview, pick, proceed, startInterview, tick } from './helpers';
+import {
+  answerEmployerQuestions,
+  answerNothingAbroad,
+  interview,
+  pick,
+  proceed,
+  startInterview,
+  tick,
+} from './helpers';
 
 test('employee journey from start to the done screen', { tag: '@smoke' }, async ({ page }) => {
   await startInterview(page);
@@ -7,6 +15,7 @@ test('employee journey from start to the done screen', { tag: '@smoke' }, async 
   await tick(page, 'На трудов договор');
   await proceed(page);
   await pick(page, 'Да'); // S2
+  await answerNothingAbroad(page); // S7
   await pick(page, '1'); // E1
   await answerEmployerQuestions(page); // E4 yes, E5 no
   await pick(page, 'Не'); // S4
@@ -28,6 +37,7 @@ test('employee journey from start to the done screen', { tag: '@smoke' }, async 
   expect(iv.answers).toMatchObject({
     S1: ['employed'],
     S2: 'yes',
+    S7: ['none'],
     E1: '1',
     E4: 'yes',
     E5: 'no',

@@ -1,0 +1,41 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off (Q11).
+# Expected values worked by hand from the BG/2025 parameters (leva, BGN; rate 10%, rounding half up at the
+# row), not copied from the engine.
+# КСО чл. 6, ал. 10 and ЗЗО чл. 40, ал. 1, т. 2: no final insurable income for unprocessed produce (L3-04), so no form 2004.
+#   taxable income        100000.00 - 60% = 40000.00
+#   advance contributions 3 x 933.00 + 9 x 1077.00 = 12492.00: 2473.416 = 2473.42, 999.36; together 3472.78
+#   base                  40000.00 - 3472.78 = 36527.22; tax due 3652.722 = 3652.72
+name: '2025: Registered farmer, no yearly equalisation'
+status: engineering
+input:
+  answers:
+    S1: [freelance]
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    S7: [none]
+    F1: [farming]
+    F2: [individuals]
+    F1A: registered
+    F3: 'yes'
+    F3A: pension_health
+    F6A: minimum
+    F7: 12
+    F4: none
+    F5: '100000.00'
+  items: []
+  details: {}
+expected:
+  /equalisation: 'null'
+  /incomes/0/contributions: '3472.78'
+  /incomes/0/taxable: '36527.22'
+  /tax/due: '3652.72'
+issueCodes: []

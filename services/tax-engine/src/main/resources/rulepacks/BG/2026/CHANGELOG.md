@@ -4,6 +4,61 @@ One entry per released version and per change of a golden result (`src/test/reso
 `pnpm rulepacks:golden` fails when a golden case was changed or deleted and this file was not changed in the same
 change (rule and details: services/tax-engine/README.md, "Released versions"). Newest first.
 
+## 2026.6.0
+
+- **Legal review of December 2026 (docs: skills/tax-law/bg; findings L3-01 to L3-23).** Results of existing cases can change; the pack asks
+  for adapter `bg` ^1.1. Answers given before stay valid: no key was removed or changed its type.
+- L3-01, children: S3 asks for children who were under 18 on 1 January or were born in the year (чл. 22в, ал. 2 and 7; чл. 22г, ал. 2). It asked
+  about pupils up to 20, for whom no relief exists. The details checks refuse a child whose birth date is outside this
+  (`child_age_not_eligible`).
+- L3-02, two homes sold: the places of чл. 13, ал. 1, т. 1 are shared out over all the sales, so a home held over 5 years leaves the place for a
+  home to one held over 3. P3A "no" takes that place away only when the other home is not entered (WARNING
+  `sale_other_home_missing`). Equal rights: the order of the entries, with WARNING `sale_exemption_choice`.
+- L3-03, growth market: the texts of `documents.yaml`, `messages.yaml` and `parameters.yaml` name it beside the regulated market
+  (§ 1, т. 11, б. "а" ДР, ДВ 113/2025, from 1 January 2026). The field `regulated_market` keeps its name.
+- L3-04, registered farmers (codes 301 and 3011, new parameter `selfinsured.codes.no_final`): no equalisation and no form 2004 (КСО чл. 6, ал. 10);
+  the advance contributions reduce the base. Next to another activity: WARNING `selfinsured_farming_mixed`.
+- L3-05, equalisation: each month is held between its own minimum and maximum (КСО чл. 6, ал. 9), then summed; it was the year against the sums.
+- L3-06: WARNING `selfinsured_employment_estimate` when there is employment in the same year; the estimate itself is as before.
+- L3-07: question F3A (pension and health, also sickness and maternity, or health only) and `selfinsured.rate.sickness` (3.5%, КСО чл. 6, ал. 1,
+  т. 5). A case without the answer keeps its result, with WARNING `selfinsured_kind_missing`.
+- L3-08: questions F6A ("the minimum every month") and F7A (which months); F6 is not asked with the minimum.
+- L3-10: S7 (shares or property abroad, large loans; limits `declare.loans.*`) is asked of everyone and replaces A4. "Yes" gives WARNING
+  `holdings_abroad_not_prepared` or `loans_not_prepared`. The outcome `loans_not_covered` is left for a person with no income.
+- L3-15: "not sure" at S6, and dividends from abroad, end in the new outcome `abroad_unclear`, not in "you do not need to file".
+- L3-17: F1 has `craft` (code 305, 40%, чл. 29, ал. 1, т. 2, б. "в").
+- L3-14: чл. 21 orders the tax bases, not the reliefs: comments only, `relief.order` stays as it was and provisional.
+- L3-21, L3-23: the helps of S4 (a debt blocks every relief and the discount) and L3 (§ 10а, ал. 3 ПЗР, after the term of the decision).
+- L3-09: the option `lawyer` of F1 and the code 3061 in `documents.yaml` read "lawyer or notary": 40% from 1 January 2026 (чл. 29, ал. 1, т. 2, б. "г",
+  ДВ 30/2026). `[verify]` the notary's code on the 2026 Appendix 3.
+- L3-11: `advance-tax.yaml` says that the 2026 reliefs for children can reduce the advance tax too and that they are not computed.
+- L3-13: the step text of the discount states its condition. No row or amount changed.
+- L3-18: the amounts of чл. 18, 22а, 22в, 22г, 22д, 22е, the discount and the insurable income are confirmed (`provisional: false`): NRA handbook on
+  ЗДДФЛ 2026, ЗБДОО 2026 чл. 9. The children amounts name § 3 ПЗР ЗДБРБ 2026.
+- Golden cases changed, no figure changed: 16, 17, 18, 45, 68, 96, 97 expect `selfinsured_kind_missing`; 46 also `selfinsured_employment_estimate`; 26
+  expects `sale_exemption_choice` (three properties for two places); 108 expects `holdings_abroad_not_prepared` (A4 "yes"); 50 a comment.
+- New golden cases 120 to 131.
+- **Legal review of December 2026, payroll, deadlines, VAT and company tax** (findings L4 and L5; articles in the skills). No answer or golden case of
+  form 2001 is touched. Results that change:
+  - `payroll-codes.yaml` (`outsideFloor`): social expenses are insurable on top of the minimum insurable income (НЕВДПОВ чл. 2, ал. 5). Minimum 936.00,
+    pay 800.00, social expense 150.00: 1 086.00, was 950.00.
+  - `payroll.yaml`: health insurance for benefit days follows the employer's part of the group's own rate (ЗЗО чл. 40, ал. 1, т. 5): civil servants 8%
+    until July and 6.4% from August, was 4.8%. Occupational fund for civil servants in labour category I and II, 12% or 7% (КСО чл. 127, ал. 2);
+    the 3 points more for them in 2026 are not confirmed and not included (`state_category_points`).
+  - `vat-return.yaml` (`creditPeriods`, `afterDeduction`): VAT to recover is deducted in the next two returns only, the rest is proposed in cell 80
+    (ЗДДС чл. 92, ал. 1). `vat-postings.yaml`: an invoice from before the supply no longer sets the month (чл. 51, ал. 5; чл. 63, ал. 5).
+  - `corporate-expense-tax.yaml`: food vouchers are exempt only without enforceable public debts (ЗКПО чл. 209а); new use `real_estate`, by area or hours
+    (чл. 215а, ал. 3); another asset may have a documented share (ал. 4).
+  - Company size: two years in two other categories take the last one (ЗСч чл. 20, ал. 2); a sole trader without an audit publishes nothing.
+  - `corporate-withholding.yaml`: payment `hidden_distribution`, 5%; `treatyDeadlines`.
+- New deadlines: `payer_tax_declaration_q4` (31 January), `treaty_relief_declaration` (31 March), events `employment_record_before_start` and
+  `vehicle_inherited_declaration` (6 months, was the 2 months of a bought one). `employment_record_change` does not move off a day off. The articles of the
+  work accident and of the appeal of an audit act are corrected.
+- `obligations.yaml`: question `inherited_vehicle` and obligation `vehicle_inherited_declaration`; `vehicle_case` no longer asks about inheritance.
+- New findings: `civil.reduced_capacity`, `return.annual_adjustment`, `refund.credit_month`, `refund.credit_expired`, `refund.last_month`,
+  `refund.added_credit`, `corporate.interest_total_missing`, `corporate.expense_pooled`. Golden month `02-mixed-rates` names the month of its credit;
+  two golden returns of company tax expect the two new company findings. No figure of them changed.
+
 ## 2026.5.1
 
 - Bulgarian texts only: every sentence for a person or an accountant says "ти", as the app does (apps/client/SKILL.md, "Copy"), and avoids

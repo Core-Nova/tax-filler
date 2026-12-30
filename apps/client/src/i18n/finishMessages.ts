@@ -76,6 +76,8 @@ export const finishMessages = {
     'error.children_count_mismatch': 'Броят на децата не съвпада с отговорите ти. Провери ги.',
     'error.child_in_state_care':
       'Облекчението не се полага за дете, настанено за сметка на държавата.',
+    'error.child_age_not_eligible':
+      'По дата на раждане детето не отговаря на условието: облекчението е за годините от раждането до навършването на 18, а при увреждане детето не бива да е на 18 към 1 януари. Махни го от списъка или провери номера и датата.',
     'error.invalid_residence': 'Избери къде живее.',
     'error.invalid_role': 'Избери какъв си на детето.',
     'error.invalid_date': 'Въведи истинска дата, например 2019-05-17.',
@@ -219,6 +221,8 @@ export const finishMessages = {
       'The number of children does not match your answers. Check them.',
     'error.child_in_state_care':
       'The relief does not apply to a child placed at the expense of the state.',
+    'error.child_age_not_eligible':
+      'By the birth date this child does not qualify: the relief is for the years from birth to turning 18, and with a disability the child must not be 18 on 1 January. Remove the child from the list, or check the number and the date.',
     'error.invalid_residence': 'Choose where the child lives.',
     'error.invalid_role': 'Choose what you are to the child.',
     'error.invalid_date': 'Enter a real date, for example 2019-05-17.',

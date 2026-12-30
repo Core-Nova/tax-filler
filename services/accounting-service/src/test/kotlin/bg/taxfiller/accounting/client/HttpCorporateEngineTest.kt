@@ -9,6 +9,7 @@ import bg.taxfiller.accounting.model.Severity
 import bg.taxfiller.accounting.model.corporate.Adjustment
 import bg.taxfiller.accounting.model.corporate.Asset
 import bg.taxfiller.accounting.model.corporate.CorporateInputs
+import bg.taxfiller.accounting.model.corporate.DebtInterest
 import bg.taxfiller.accounting.model.corporate.ExpenseTax
 import bg.taxfiller.accounting.model.corporate.PersonalUse
 import bg.taxfiller.accounting.model.corporate.Statements
@@ -52,6 +53,7 @@ class HttpCorporateEngineTest {
                 ),
             otherDepreciation = BigDecimal("3000.00"),
             losses = listOf(TaxLoss(2023, BigDecimal("20000.00"), BigDecimal("5000.00"))),
+            interest = DebtInterest(BigDecimal("60000.00"), allExpense = BigDecimal("100000.00")),
             expenseTax = ExpenseTax(personalUse = listOf(PersonalUse("vehicle", BigDecimal("5000.00")))),
         )
 
@@ -79,6 +81,8 @@ class HttpCorporateEngineTest {
         sent["depreciation"]["assets"][0]["acquiredOn"].asText() shouldBe "2025-02-01"
         sent["statements"]["income"].isTextual shouldBe true
         sent["expenseTax"]["personalUse"][0]["method"].asText() shouldBe "FLAT"
+        sent["interest"]["expense"].asText() shouldBe "60000.00"
+        sent["interest"]["allExpense"].asText() shouldBe "100000.00"
         result.basis.packVersion shouldBe "2026.5.0"
         result.fileAvailable shouldBe false
         result.result.summary.accountingResult shouldBe BigDecimal("120000.00")

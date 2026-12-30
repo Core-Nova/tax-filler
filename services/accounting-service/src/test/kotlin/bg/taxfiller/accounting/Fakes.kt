@@ -12,6 +12,7 @@ import bg.taxfiller.accounting.model.vat.ComputedReturn
 import bg.taxfiller.accounting.model.vat.Finding
 import bg.taxfiller.accounting.model.vat.Ledger
 import bg.taxfiller.accounting.model.vat.LedgerTotals
+import bg.taxfiller.accounting.model.vat.OpenCredit
 import bg.taxfiller.accounting.model.vat.PostingProposal
 import bg.taxfiller.accounting.model.vat.PostingRequest
 import bg.taxfiller.accounting.model.vat.ReadFiles
@@ -101,7 +102,7 @@ class FakeVatEngine : VatEngine {
             purchases = purchases,
             viesRequired = false,
             vies = emptyList(),
-            outcome = ReturnOutcome("carried_over", ZERO, ZERO, request.carriedCredit, CARRIED),
+            outcome = ReturnOutcome("carried_over", ZERO, ZERO, request.carriedCredit, CARRIED, listOf(OpenCredit(request.month, CARRIED))),
             findings = findings,
             verify = emptyList(),
             notChecked = emptyList(),

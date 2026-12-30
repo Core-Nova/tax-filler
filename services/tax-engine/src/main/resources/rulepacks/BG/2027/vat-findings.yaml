@@ -150,6 +150,12 @@ rules:
     text:
       bg: 'Коефициентът трябва да е между 0 и 1 и е задължителен при частичен данъчен кредит.'
       en: 'The coefficient must be between 0 and 1 and is obligatory with partial credit.'
+  - code: return.annual_adjustment
+    severity: WARNING
+    legalRef: 'ЗДДС чл. 73, ал. 6 до 8'
+    text:
+      bg: 'Това е последният месец на годината или на регистрацията, а има коефициент за частичен данъчен кредит. Преизчисли кредита с коефициента за цялата година и впиши разликата в колона 14.'
+      en: 'This is the last month of the year or of the registration and there is a partial credit coefficient. Recalculate the credit with the coefficient of the whole year and enter the difference in column 14.'
   - code: vies.required
     severity: BLOCKS_FILING
     legalRef: 'ЗДДС чл. 125, ал. 2'
@@ -230,3 +236,27 @@ rules:
     text:
       bg: 'Има ДДС за възстановяване или клетка, която вече не се използва. Избери дали да се приспадне, или да се поиска обратно.'
       en: 'There is VAT to recover, or a cell that is no longer used. Choose whether to deduct it or ask for it back.'
+  - code: refund.credit_month
+    severity: WARNING
+    legalRef: 'ЗДДС чл. 92, ал. 1, т. 2'
+    text:
+      bg: 'Не е посочено от кой месец е ДДС за възстановяване. Приема се, че е от предходния месец. Посочи месеца: приспадането е само в следващите два месеца.'
+      en: 'It is not said from which month the VAT to recover is. The month before is assumed. Give the month: it is deducted in the next two months only.'
+  - code: refund.credit_expired
+    severity: WARNING
+    legalRef: 'ЗДДС чл. 92, ал. 1, т. 4'
+    text:
+      bg: 'Има ДДС за възстановяване, чиито два месеца за приспадане са минали. То не се приспада тук. Мястото му е в клетка 80 на справката за втория месец: провери я с НАП.'
+      en: 'There is VAT to recover whose two months for deduction have passed. It is not deducted here. Its place is cell 80 of the return for the second month: check that return with the tax authority.'
+  - code: refund.last_month
+    severity: WARNING
+    legalRef: 'ЗДДС чл. 92, ал. 1, т. 4'
+    text:
+      bg: 'Това е вторият и последен месец за приспадане. Остатъкът се иска обратно с клетка 80 и не се пренася за следващия месец.'
+      en: 'This is the second and last month for the deduction. What is left is asked back with cell 80 and is not carried to the next month.'
+  - code: refund.added_credit
+    severity: WARNING
+    legalRef: 'ЗДДС чл. 92, ал. 1, т. 5'
+    text:
+      bg: 'Към остатъка е добавен и новият ДДС за възстановяване от същите два месеца. Нека счетоводител потвърди как се посочва в справката.'
+      en: 'The new VAT to recover of the same two months is added to what is left. Have an accountant confirm how it is shown in the return.'

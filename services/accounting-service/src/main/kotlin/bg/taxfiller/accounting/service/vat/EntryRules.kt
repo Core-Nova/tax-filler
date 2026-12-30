@@ -1,9 +1,11 @@
 package bg.taxfiller.accounting.service.vat
 
 import bg.taxfiller.accounting.model.vat.EntryFields
+import bg.taxfiller.accounting.model.vat.PeriodFigures
 import bg.taxfiller.accounting.service.FieldErrors
 import java.math.BigDecimal
 import java.math.RoundingMode
+import java.time.YearMonth
 
 /**
  * The shape of what is typed into a ledger: lengths, codes and decimals with two places. Whether a document type, a
@@ -66,6 +68,18 @@ object EntryRules {
         errors.require(amount == null || (amount.signum() >= 0 && fits(amount)), "carriedCredit", "invalid")
         errors.throwIfAny()
         return amount?.let(::twoPlaces)
+    }
+
+    /** The month a carried credit arose in: earlier than [period], and nothing without a credit. */
+    fun creditMonth(
+        figures: PeriodFigures,
+        period: YearMonth,
+    ): YearMonth? {
+        val month = figures.carriedCreditMonth.takeIf { figures.carriedCredit != null }
+        val errors = FieldErrors()
+        errors.require(month == null || month < period, "carriedCreditMonth", "invalid")
+        errors.throwIfAny()
+        return month
     }
 
     /** Never rounds: an amount with more than two places was refused before. */

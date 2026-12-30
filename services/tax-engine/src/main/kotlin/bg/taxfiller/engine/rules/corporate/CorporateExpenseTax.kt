@@ -35,10 +35,18 @@ class CorporateExpenseTax(
         publicDebts: Boolean?,
     ): CorporateLine {
         val def = requireNotNull(pack.social(expense.kind))
-        val allowed = def.freePerPersonMonth != null && (!def.needsNoDebts || publicDebts == false)
-        val free = if (allowed) requireNotNull(def.freePerPersonMonth).multiply(BigDecimal(expense.personMonths)) else Amounts.NONE
+        val limit = def.freePerPersonMonth?.takeIf { exempt(expense, publicDebts) }
+        val free = limit?.multiply(BigDecimal(expense.personMonths)) ?: Amounts.NONE
         val base = (expense.amount - free).max(Amounts.NONE)
         return line(def.kind, rules.social, expense.amount, base, Text(def.name, def.explanation, def.legalRef, expense.ref))
+    }
+
+    private fun exempt(
+        expense: CorporateSocialExpense,
+        publicDebts: Boolean?,
+    ): Boolean {
+        val def = requireNotNull(pack.social(expense.kind))
+        return def.freePerPersonMonth != null && (!def.needsNoDebts || publicDebts == false)
     }
 
     /** Private use is taxed here only when the company chose so; without the choice it is income of the person. */
@@ -55,7 +63,7 @@ class CorporateExpenseTax(
                     ).divide(BigDecimal(requireNotNull(use.totalUnits)), MathContext.DECIMAL64)
                 Amounts.round(use.cost.multiply(share))
             } else {
-                Amounts.round(Amounts.percentOf(use.cost, def.flatPercent))
+                Amounts.round(Amounts.percentOf(use.cost, requireNotNull(def.flatPercent)))
             }
         return line(def.kind, rules.personalUse, use.cost, base, Text(def.name, def.explanation, def.legalRef, use.ref))
     }
@@ -95,10 +103,12 @@ class CorporateExpenseTax(
 
     private fun findings(input: CorporateExpenseTaxInput): List<RuleFinding> {
         val needsDebts = input.social.any { it.amount.signum() > 0 && pack.social(it.kind)?.needsNoDebts == true }
+        val pooled = input.social.any { it.personMonths > 1 && it.amount.signum() > 0 && exempt(it, input.publicDebts) }
         val used = input.personalUse.any { it.cost.signum() > 0 }
         val codes =
             listOf(
                 CorporateRules.EXPENSE_DEBTS_UNKNOWN to (needsDebts && input.publicDebts == null),
+                CorporateRules.EXPENSE_POOLED to pooled,
                 CorporateRules.EXPENSE_CHOICE_MISSING to (used && input.taxedByCompany == null),
                 CorporateRules.EXPENSE_TAXED_AS_INCOME to (used && input.taxedByCompany == false),
             )

@@ -40,7 +40,8 @@ class PropertySalesTest {
         // c: 20000 - 10% = 18000
         c.totalBase.toPlainString() shouldBe "18000.00"
         c.steps.single { it.id == "transfer.tr-1" }.article shouldBe "ЗДДФЛ чл. 13, ал. 1, т. 26"
-        c.issues.shouldBeEmpty()
+        // three properties for two places: the person is told which ones were taken (L3-02)
+        c.codes() shouldBe listOf("sale_exemption_choice")
     }
 
     @Test

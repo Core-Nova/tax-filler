@@ -8,8 +8,6 @@ import bg.taxfiller.jurisdictions.bg.model.IncomeCategory
 import bg.taxfiller.jurisdictions.bg.model.InsurableLimit
 import bg.taxfiller.jurisdictions.bg.model.Step
 import java.math.BigDecimal
-import java.time.LocalDate
-import java.time.Month
 
 /** The incomes after the contributions of the year were taken off them, the equalisation table, and its steps. */
 data class EqualisationResult(
@@ -18,126 +16,153 @@ data class EqualisationResult(
     val steps: List<Step>,
 )
 
+/** What the person insures themselves for (F3A) and the rates that go with it; [sickness] adds its own line to the balance. */
+private enum class InsuranceKind(
+    val answer: String,
+    val pension: Boolean,
+    val sickness: Boolean,
+) {
+    PENSION_HEALTH("pension_health", true, false),
+    SICKNESS("sickness", true, true),
+    HEALTH_ONLY("health_only", false, false),
+}
+
+/** The contributions on one insurable income, per fund. */
+private class Contributions(
+    val pension: BigDecimal,
+    val health: BigDecimal,
+    val sickness: BigDecimal?,
+) {
+    val total: BigDecimal get() = pension + health + (sickness ?: BigDecimal.ZERO)
+}
+
 /**
  * The yearly contribution balance of a self-insured person (H16), in the order of the skill
- * bg-social-security-self-insured: the final insurable income is the year's taxable income from the activity (after
- * statutory expenses), held between the sum of the monthly minima and maxima (each month with its own, the 2026
- * values change in August), and reduced by income insured elsewhere. Contributions due on it, less the advance
- * contributions paid on the chosen monthly income (answers F6 and F7), are the balance. All contributions due
- * for the year reduce the base of the freelance income.
+ * bg-social-security-self-insured: the year's taxable income from the activity (after statutory expenses) is spread
+ * evenly over the months of insurance, each month is held between its own minimum and maximum (КСО чл. 6, ал. 9; L3-05), and
+ * the months are added up. Contributions due on that, at the rates of the chosen kind of insurance (F3A; L3-07), less
+ * the advance contributions paid ([SelfInsuredMonths2026]), are the balance. All contributions due for the year
+ * reduce the base of the freelance income.
+ *
+ * With employment in the year the limits need the employment's insurable income of each month, which we do not have: the
+ * maxima of the year less the employment income stand in for them, as an estimate a WARNING sends to an accountant
+ * (L3-06). A registered farmer's unprocessed produce has no final insurable income (КСО чл. 6, ал. 10; L3-04): no balance,
+ * and only the advance contributions reduce the base; next to other activities a WARNING asks for an accountant.
  */
 class Equalisation2026(
     private val run: Run2026,
 ) {
+    private val months = SelfInsuredMonths2026(run)
+
     fun apply(incomes: List<Income>): EqualisationResult {
         if (run.eq("F3", "unsure")) run.warning("selfinsured_unsure", "answer:F3")
         val none = EqualisationResult(incomes, null, emptyList())
         if (!run.eq("F3", "yes")) return none
-        val advance = run.amountAnswer("F6")
-        val count = monthCount()
-        if (advance == null) run.error("answer_missing", "answer:F6")
-        if (advance == null || count == null) return none
-        val table = months(count, advance)
-        val equalisation = compute(table, advance, incomes)
+        val table = months.read() ?: return none
+        val kind = kind()
+        val activities = incomes.filter { it.category == IncomeCategory.FREELANCE }
+        val farming = activities.filter { it.code in run.params.list("selfinsured.codes.no_final") }
+        if (farming.isNotEmpty()) return advanceOnly(incomes, table, kind, farming.size < activities.size)
+        val equalisation = compute(table, kind, incomes)
         return EqualisationResult(deduct(incomes, equalisation.contributionsDue), equalisation, steps(equalisation))
     }
 
-    /** The number of months the person paid contributions (F7), or null with an issue when it is missing or not a month count. */
-    private fun monthCount(): Int? {
-        val raw = run.answer("F7")
-        if (raw == null) {
-            run.error("answer_missing", "answer:F7")
-            return null
-        }
-        val value =
-            raw
-                .toString()
-                .toBigDecimalOrNull()
-                ?.takeIf { it.stripTrailingZeros().scale() <= 0 }
-                ?.toInt()
-        if (value == null || value !in 1..Month.entries.size) {
-            run.error("invalid_amount", "answer:F7")
-            return null
-        }
-        return value
+    /** The answer F3A; a case from before the question is computed for pension and health, with a warning. */
+    private fun kind(): InsuranceKind {
+        val answer = run.answer("F3A")?.toString()
+        val kind = InsuranceKind.entries.firstOrNull { it.answer == answer }
+        if (kind == null) run.warning("selfinsured_kind_missing", "answer:F3")
+        return kind ?: InsuranceKind.PENSION_HEALTH
     }
 
-    /** Which months: the detail `selfinsured.months` ("1,2,8"), else the first months of the year with a warning. */
-    private fun months(
-        count: Int,
-        advance: BigDecimal,
-    ): List<EqualisationMonth> {
-        val listed = run.input.details[MONTHS_DETAIL]?.let { parseMonths(it, count) }
-        val numbers = listed ?: Month.entries.take(count).map { it.value }
-        if (listed == null && count < Month.entries.size) run.warning("selfinsured_months_assumed", "answer:F7")
-        return numbers.map { month ->
-            val date = LocalDate.of(run.taxYear, month, 1)
-            EqualisationMonth(
-                month,
-                run.params.number("selfinsured.income.min", date),
-                run.params.number("selfinsured.income.max", date),
-                advance,
-            )
-        }
+    /** No yearly balance and no form 2004: the advance contributions are the ones owed. */
+    private fun advanceOnly(
+        incomes: List<Income>,
+        table: List<EqualisationMonth>,
+        kind: InsuranceKind,
+        mixed: Boolean,
+    ): EqualisationResult {
+        val refs = refsOf(incomes.filter { it.category == IncomeCategory.FREELANCE })
+        if (mixed) run.warning("selfinsured_farming_mixed", refs)
+        val paid = contributions(table.sumOf { it.advanceIncome }, kind).total
+        val article = run.params.article("selfinsured.codes.no_final")
+        val step = Step("selfinsured.advance", run.messages.step("selfinsured.advance"), paid, article, emptyList(), refs)
+        return EqualisationResult(deduct(incomes, paid), null, listOf(step))
     }
 
-    private fun parseMonths(
-        text: String,
-        count: Int,
-    ): List<Int>? {
-        val numbers = text.split(',').map { it.trim().toIntOrNull() }
-        val valid = numbers.all { it != null && it in 1..Month.entries.size } && numbers.toSet().size == count && numbers.size == count
-        if (!valid) run.error("selfinsured_months_invalid", "detail:$MONTHS_DETAIL")
-        return if (valid) numbers.filterNotNull().sorted() else null
-    }
+    private fun refsOf(incomes: List<Income>): List<String> = listOf("answer:F3") + months.refs() + incomes.map { "income:${it.id}" }
 
     private fun compute(
         table: List<EqualisationMonth>,
-        advance: BigDecimal,
+        kind: InsuranceKind,
         incomes: List<Income>,
     ): Equalisation {
         val activity = incomes.filter { it.category == IncomeCategory.FREELANCE }.sumOf { it.gross - it.statutoryExpenses }
         val employment = incomes.filter { it.category == IncomeCategory.EMPLOYMENT }.sumOf { it.gross }
-        val employed = employment.signum() > 0
-        if (employed) run.params.text("selfinsured.employment_cap")
-        val minimum = table.sumOf { it.minimum }
         val maximum = table.sumOf { it.maximum }
-        val lower = if (employed) BigDecimal.ZERO else minimum
-        val upper = (maximum - employment).max(BigDecimal.ZERO)
-        val (insurable, limit) = limited(activity, lower, upper, employed)
-        val pension = contribution(insurable, "selfinsured.rate.pension")
-        val health = contribution(insurable, "selfinsured.rate.health")
-        val advanceBase = advance * BigDecimal(table.size)
-        val paid = contribution(advanceBase, "selfinsured.rate.pension") + contribution(advanceBase, "selfinsured.rate.health")
-        val refs = listOf("answer:F3", "answer:F6", "answer:F7") + incomes.filter { it.category in COUNTED }.map { "income:${it.id}" }
+        val (insurable, limit) = if (employment.signum() > 0) estimated(activity, maximum, employment) else monthly(activity, table)
+        val due = contributions(insurable, kind)
+        val paid = contributions(table.sumOf { it.advanceIncome }, kind).total
         return Equalisation(
             months = table,
             activityIncome = Money.round(activity),
             employmentIncome = Money.round(employment),
-            minimumTotal = Money.round(minimum),
+            minimumTotal = Money.round(table.sumOf { it.minimum }),
             maximumTotal = Money.round(maximum),
             insurableIncome = Money.round(insurable),
             limit = limit,
-            pensionDue = pension,
-            healthDue = health,
-            contributionsDue = pension + health,
+            pensionDue = due.pension,
+            healthDue = due.health,
+            sicknessDue = due.sickness,
+            contributionsDue = due.total,
             advancePaid = paid,
-            balance = Money.round(pension + health - paid),
-            refs = refs,
+            balance = Money.round(due.total - paid),
+            refs = refsOf(incomes.filter { it.category in COUNTED }),
         )
     }
 
-    private fun limited(
+    /**
+     * The activity income in equal parts over the months, each part held between the minimum and the maximum of its month.
+     * The months no limit touches are added as one share of the year, so no cent is lost by rounding a month.
+     */
+    private fun monthly(
         activity: BigDecimal,
-        lower: BigDecimal,
-        upper: BigDecimal,
-        employed: Boolean,
-    ): Pair<BigDecimal, InsurableLimit> =
-        when {
-            activity > upper -> upper to if (employed) InsurableLimit.EMPLOYMENT else InsurableLimit.MAXIMUM
-            activity < lower -> lower to InsurableLimit.MINIMUM
-            else -> activity to InsurableLimit.NONE
-        }
+        table: List<EqualisationMonth>,
+    ): Pair<BigDecimal, InsurableLimit> {
+        val size = BigDecimal(table.size)
+        val above = table.filter { activity > it.maximum * size }
+        val below = table.filter { activity < it.minimum * size }
+        val free = BigDecimal(table.size - above.size - below.size)
+        val insurable = above.sumOf { it.maximum } + below.sumOf { it.minimum } + Money.ratio(activity, free, size)
+        val limit =
+            when {
+                above.isNotEmpty() -> InsurableLimit.MAXIMUM
+                below.isNotEmpty() -> InsurableLimit.MINIMUM
+                else -> InsurableLimit.NONE
+            }
+        return Money.round(insurable) to limit
+    }
+
+    /** With employment: the maxima of the self-insured months less the employment income of the year, and no minimum. */
+    private fun estimated(
+        activity: BigDecimal,
+        maximum: BigDecimal,
+        employment: BigDecimal,
+    ): Pair<BigDecimal, InsurableLimit> {
+        run.params.text("selfinsured.employment_cap")
+        run.warning("selfinsured_employment_estimate", "answer:F3")
+        val upper = (maximum - employment).max(BigDecimal.ZERO)
+        return if (activity > upper) upper to InsurableLimit.EMPLOYMENT else activity to InsurableLimit.NONE
+    }
+
+    private fun contributions(
+        base: BigDecimal,
+        kind: InsuranceKind,
+    ) = Contributions(
+        pension = if (kind.pension) contribution(base, "selfinsured.rate.pension") else Money.zero(),
+        health = contribution(base, "selfinsured.rate.health"),
+        sickness = if (kind.sickness) contribution(base, "selfinsured.rate.sickness") else null,
+    )
 
     private fun contribution(
         base: BigDecimal,
@@ -183,7 +208,6 @@ class Equalisation2026(
     }
 
     companion object {
-        private const val MONTHS_DETAIL = "selfinsured.months"
         private val COUNTED = setOf(IncomeCategory.FREELANCE, IncomeCategory.EMPLOYMENT)
     }
 }

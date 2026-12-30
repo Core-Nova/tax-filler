@@ -12,5 +12,6 @@ data class CorporateSizeInput(
     val category: String? = null,
     val publicInterest: Boolean? = null,
     val publicBenefit: Boolean? = null,
+    val adoptionMediation: Boolean? = null,
     val financingReceived: String? = null,
 )

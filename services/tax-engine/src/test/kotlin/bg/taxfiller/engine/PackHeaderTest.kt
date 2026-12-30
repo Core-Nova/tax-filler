@@ -41,7 +41,7 @@ class PackHeaderTest {
         header.currency.currencyCode shouldBe "EUR"
         header.languages shouldContainExactly listOf("bg", "en")
         header.filingDeadline shouldBe LocalDate.of(2027, 4, 30)
-        header.adapter.toString() shouldBe "bg@^1.0.0"
+        header.adapter.toString() shouldBe "bg@^1.1.0"
         PackHeaders.requireMatches(header, key, RulePack.load(key))
     }
 

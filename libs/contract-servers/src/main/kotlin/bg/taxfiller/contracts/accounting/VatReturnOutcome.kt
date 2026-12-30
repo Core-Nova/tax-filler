@@ -12,4 +12,5 @@ data class VatReturnOutcome(
     val refundRequested: String,
     val carriedBefore: String,
     val carriedAfter: String,
+    val openCredits: List<VatOpenCredit>? = null,
 )

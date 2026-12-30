@@ -32,6 +32,13 @@ class PayrollPay(
         return work + leave + paid(AbsencePay.EMPLOYER_SICK) { it.entry.dailyPay ?: sickDay }
     }
 
+    /** Social expenses: insurable, but not counted when the minimum insurable income is reached. */
+    fun outsideFloor(): BigDecimal =
+        input.items
+            .filter { pack.payItem(it.kind)?.run { insurable && outsideFloor } == true }
+            .sumOf { it.amount }
+            .setScale(Amounts.SCALE)
+
     /** The least a sick day may be paid: the percentage of the agreed day. */
     fun leastSickDay(): BigDecimal = Amounts.percentOf(agreedDay, rules.sickPayPercent)
 

@@ -314,6 +314,10 @@
   answers: { inherited: 'yes', death_on: '2026-08-20', deceased_had: [income, self_insured, vat] }
   duties: [inheritance_declaration, deceased_return, deceased_declaration_1, deceased_vat_return]
   status: not_found
+- profile: Heir of a car
+  answers: { inherited: 'yes', death_on: '2026-03-01', inherited_vehicle: 'yes' }
+  duties: [inheritance_declaration, vehicle_inherited_declaration]
+  status: not_found
 - profile: Parent whose employer did not apply the whole relief
   answers: { work: [employed], employer_settled: all, children: 'yes', child_relief_applied: 'no' }
   duties: [annual_return]

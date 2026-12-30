@@ -2,7 +2,7 @@
 # Expected values worked by hand from the BG/2025 parameters (leva; rate 10%, rounding half up at the row), not copied
 # from the engine. Sources of every amount: docs/legal/bg-2025-pack-sources.md.
 # Reduced working capacity (чл. 18: 7920 лв, handbook 2025 fiche II.II.1), one child (6000 лв) who has a disability
-# (чл. 22г: 12000 лв per child in 2025, fiche II.II.8), in the order of чл. 21.
+# (чл. 22г: 12000 лв per child in 2025, fiche II.II.8), in the order of relief.order.
 #   working capacity     7920.00
 #   children (1)         6000.00
 #   children disabled    1 x 12000.00                             = 12000.00

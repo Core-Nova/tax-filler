@@ -350,8 +350,11 @@ each other at start (unknown column or cell, a cell that sums itself, a record w
 - Classes: `VatPack` (data), `VatMonth` (rows with their totals), `VatReturnCalculator` (cells), `VatViesBuilder`, the `VatCheck`
   list of `VatCalculator`, `VatRecords` + `VatFields` (what goes where) for `VatFileWriter` and `VatFileReader`, `VatPostingProposer`.
 - **A new rule** needs a code in `VatRules`, a text in `vat-findings.yaml` and a check; the start fails when one of them is missing.
+- **A credit has a month** (ЗДДС чл. 92, ал. 1; `VatCredits`): `options.openCredits` by month of origin, deducted in the next `creditPeriods` (2) returns. In
+  the last one the rest is proposed in the `afterDeduction` cell (80), an older one is not deducted (`refund.credit_expired`), and `result.openCredits`
+  is what the next month sends. A bare `carriedCredit` counts as of the month before, with `refund.credit_month`.
 - A finding says where (ledger, row, column, cell, file), never what: no name, number or amount. It may be stored.
-- 400 `vat_period_invalid`, `vat_period_outside_year`, `vat_file_unknown`, `vat_file_unreadable`; 404 `vat_not_defined`; 413
+- 400 `vat_period_invalid`, `vat_period_outside_year`, `vat_credit_invalid`, `vat_file_unknown`, `vat_file_unreadable`; 404 `vat_not_defined`; 413
   `vat_input_too_large` (100 000 rows, 8 MiB of files). Amounts are decimal strings with at most 2 places, else 400.
 - Tests: `engine/vat/*`; golden months in `src/test/resources/golden-vat/BG/2026` (hand-computed, each also written and read back).
 
@@ -372,6 +375,8 @@ them, and `PayrollPackCheck` compares the files at start. **2026 has two halves*
   `fileNote` says so. Do not write an exporter from guesses.
 - **Rounding is law**: per person, per kind, per payer, half up to the cent, then added. Declaration 6 is added up from the numbers
   in the rows of declaration 1, as the NRA does it.
+- **Social expenses** (`outsideFloor` in `payroll-codes.yaml`) come on top of the minimum insurable income and never help to reach it. Benefit days take
+  the employer's part of the group's own health rate of the month.
 - **A value the pack lacks** is a blocking finding (`payroll.floor_missing`, `payroll.accident_missing`,
   `payroll.kind_not_supported`), never a guess. Kinds of insured without a `group` in `payroll-codes.yaml` are not computed.
 - `POST declarations` takes facts and builds the row, or checks a `row` or `declaration6` of another program against the same facts.
@@ -403,6 +408,8 @@ and `CorporatePackCheck` compares the files at start.
   (`treatyPercent`, only with `residenceProof`), net sales of two years ago, enforceable debts, the choice of part IX.
 - The files are for one tax year (`taxYear` in `corporate.yaml` and `advance-tax.yaml`, checked at start): a pack that extends this one
   brings its own. From 2027 the loss limit, the rate for personal use, the voucher limit and the asset threshold differ.
+- **Two interest figures**: `interest.expense` is the one thin capitalisation regulates, `interest.allExpense` every one of the year, for the result before
+  interest. A use without `flatPercent` (real estate) takes units only.
 - 400 `corporate_code_unknown`, `corporate_value_invalid`, `corporate_adjustment_direction`, `corporate_use_method`,
   `corporate_years_invalid`; 404 `corporate_not_defined`; 413 `corporate_input_too_large` (5 000 entries in one list).
 - Tests: `engine/corporate/*`; returns computed by hand in `src/test/resources/golden-corporate/BG/2026/returns.yaml`.

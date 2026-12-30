@@ -1,5 +1,14 @@
 import { expect, test } from './fixtures';
-import { interview, option, pick, proceed, startInterview, tick, typeAnswer } from './helpers';
+import {
+  answerNothingAbroad,
+  interview,
+  option,
+  pick,
+  proceed,
+  startInterview,
+  tick,
+  typeAnswer,
+} from './helpers';
 
 test('freelancer with rent: quick taps, money formats, rent block', async ({ page }) => {
   await startInterview(page);
@@ -14,14 +23,17 @@ test('freelancer with rent: quick taps, money formats, rent block', async ({ pag
   await proceed(page);
 
   await pick(page, 'Да'); // S2
+  await answerNothingAbroad(page); // S7
   await tick(page, 'Граждански договори'); // F1 (multi-choice)
   await proceed(page);
   await tick(page, 'Български фирми'); // F2
   await tick(page, 'Частни лица');
   await proceed(page);
   await pick(page, 'Да'); // F3
+  await pick(page, 'Пенсия и здраве'); // F3A
   await pick(page, 'Да, плащах го сам'); // F4
   await typeAnswer(page, '12 345,50'); // F5
+  await pick(page, 'Не, върху друга сума'); // F6A
   await typeAnswer(page, '620,20'); // F6
   await typeAnswer(page, '12'); // F7
 
@@ -37,6 +49,8 @@ test('freelancer with rent: quick taps, money formats, rent block', async ({ pag
     F1: ['civil'],
     F2: expect.arrayContaining(['companies', 'individuals']),
     F3: 'yes',
+    F3A: 'pension_health',
+    F6A: 'amount',
     F4: 'self',
     F5: '12345.50',
     F6: '620.20',

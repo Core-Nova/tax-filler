@@ -25,8 +25,21 @@ issues:
     bg: 'Полученото през годината е повече от продажната цена на твоя дял. Взета е цялата цена; провери сумите.'
     en: 'The amount received in the year is more than the sale price of your share. The whole price was used; check the amounts.'
   regulated_market_not_exempt:
-    bg: 'Освобождаването за регулиран пазар важи само за акции, дялове във фондове, права и държавни ценни книжа. Тази сделка се облага.'
-    en: 'The regulated market exemption covers only shares, fund units, rights and government securities. This trade is taxed.'
+    bg: 'Освобождаването за регулиран пазар и за пазар за растеж важи само за акции, дялове във фондове, права и държавни ценни книжа. Тази сделка се облага.'
+    en: 'The exemption for regulated and growth markets covers only shares, fund units, rights and government securities. This trade is taxed.'
+  # {exempt} and {taxed}: the entries by their order among the sales, with the sale price when given
+  sale_exemption_choice:
+    bg: 'Няколко продажби отговарят на условията за освобождаване, но законът освобождава по-малко. Взети са по реда на записите: без данък са {exempt}, облагат се {taxed}. Законът не казва кои имоти да се изберат, а от избора зависи данъкът. Попитай счетоводител, преди да подадеш.'
+    en: 'Several sales meet the conditions of the exemption, but the law exempts fewer. They were taken in the order of the entries: not taxed are {exempt}, taxed are {taxed}. The law does not say which properties to choose, and the choice changes the tax. Ask an accountant before you file.'
+  sale_other_home_missing:
+    bg: 'Отговори, че си продал/а и друго жилище тази година, но в записите е отбелязано най-много едно. Затова освобождаването за жилище не е приложено. Добави запис за другата продажба и отбележи кои имоти са жилища.'
+    en: 'You answered that you sold another home this year, but at most one entry is marked as a home. So the exemption for a home was not applied. Add an entry for the other sale and mark which properties are homes.'
+  holdings_abroad_not_prepared:
+    bg: 'Отбеляза, че имаш акции, дялове или имот в чужбина. Те се декларират в Приложение 8, а то НЕ се подготвя тук. Без него декларацията ти не е пълна: добави го в портала на НАП или със счетоводител, преди да подадеш.'
+    en: 'You marked that you hold shares, company stakes or property abroad. They are declared in Appendix 8, which is NOT prepared here. Without it your return is not complete: add it on the NRA portal or with an accountant before you file.'
+  loans_not_prepared:
+    bg: 'Отбеляза, че имаш големи дадени или получени заеми. Те се декларират в Приложение 11, а то НЕ се подготвя тук. Без него декларацията ти не е пълна и за недекларираните суми има глоба: добави го в портала на НАП или със счетоводител, преди да подадеш.'
+    en: 'You marked that you gave or received large loans. They are declared in Appendix 11, which is NOT prepared here. Without it your return is not complete and there is a fine on the undeclared amounts: add it on the NRA portal or with an accountant before you file.'
   sale_code_mismatch:
     bg: 'Посоченият код на дохода не отговаря на вида на актива. В декларацията кодът е по вида на актива.'
     en: 'The income code given does not match the kind of asset. The return uses the code of the asset kind.'
@@ -69,6 +82,15 @@ issues:
   selfinsured_unsure:
     bg: 'Не е ясно дали сам плащаш осигуровките си. Годишното изравняване не е изчислено.'
     en: 'It is not clear whether you pay your own social security. The yearly balance was not computed.'
+  selfinsured_kind_missing:
+    bg: 'Не е посочено за какво се осигуряваш. Изчислено е за пенсия и здраве. Ако се осигуряваш и за общо заболяване и майчинство, или само здравно като пенсионер, сумите са други: отговори на въпроса.'
+    en: 'It is not given what you insure yourself for. This was computed for pension and health. If you also insure yourself for sickness and maternity, or only for health as a pensioner, the amounts are different: answer the question.'
+  selfinsured_employment_estimate:
+    bg: 'През годината се осигуряваш сам и имаш доход от трудов договор. Максимумът и минимумът се прилагат месец по месец, а ние нямаме осигурителния доход от работодателя за всеки месец. Затова изравняването и вноските са само приблизителни: счетоводител трябва да провери справката по образец 2004, преди да подадеш.'
+    en: 'In the year you insured yourself and also had employment income. The maximum and the minimum apply month by month, and we do not have the insurable income from the employer for each month. So the balance and the contributions are only an estimate: an accountant must check the statement on form 2004 before you file.'
+  selfinsured_farming_mixed:
+    bg: 'Имаш доход като регистриран земеделски стопанин с непреработена продукция и доход от друга дейност. За първата дейност не се прави годишно изравняване, а за другата се прави. Не можем да разделим авансовите вноски между тях, затова изравняването не е изчислено и са приспаднати само авансовите вноски. Справката по образец 2004 трябва да се подготви от счетоводител.'
+    en: 'You have income as a registered farmer with unprocessed produce and income from another activity. The first has no yearly equalisation, the other does. We cannot split the advance contributions between them, so the balance is not computed and only the advance contributions were deducted. An accountant must prepare the statement on form 2004.'
   selfinsured_months_assumed:
     bg: 'Не са посочени месеците на осигуряване: приети са първите месеци от годината.'
     en: 'The months of insurance are not given: the first months of the year were assumed.'
@@ -238,6 +260,13 @@ steps:
   discount:
     bg: 'Отстъпка при ранно подаване'
     en: 'Early-filing discount'
+  # Tax of 2025 is declared in leva and paid only in euro; {amount} is form row 11 or 12
+  payment.euro.to_pay:
+    bg: 'Декларацията за 2025 г. е в лева, а данъкът се плаща само в евро: {amount} лв. са {euro} €'
+    en: 'The 2025 return is in leva, but the tax is paid only in euro: {amount} leva are EUR {euro}'
+  payment.euro.to_refund:
+    bg: 'Декларацията за 2025 г. е в лева, а НАП връща надвнесеното в евро: {amount} лв. са {euro} €'
+    en: 'The 2025 return is in leva, but the NRA pays back in euro: {amount} leva are EUR {euro}'
   transfer.realestate:
     bg: 'Продажба на имот: облагаема печалба след 10% разходи (при плащане на части: за полученото през годината)'
     en: 'Sale of a property: taxable gain after 10% expenses (paid in instalments: for the part received in the year)'
@@ -250,6 +279,9 @@ steps:
   selfinsured.due:
     bg: 'Осигурителни вноски, дължими за годината'
     en: 'Contributions due for the year'
+  selfinsured.advance:
+    bg: 'Авансови осигурителни вноски за годината (без годишно изравняване)'
+    en: 'Advance contributions for the year (without a yearly balance)'
   selfinsured.balance:
     bg: 'Изравняване на осигуровките: за довнасяне (положително) или надплатено (отрицателно)'
     en: 'Contribution balance: to pay (positive) or overpaid (negative)'

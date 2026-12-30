@@ -166,6 +166,7 @@ class GroundRequests(
             selfInsured = payment.data.selfInsured,
             withholdInFourthQuarter = payment.data.withholdInFourthQuarter,
             earlierInsurable = context.earlierInsurable,
+            reducedCapacity = context.person.reducedCapacity,
         )
 
     companion object {

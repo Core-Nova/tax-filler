@@ -40,10 +40,7 @@ class DeclarationBuilder(
 
     private fun payrollFindings(sources: List<DeclarationEntry>): List<PayrollFinding> =
         sources.filter { it.entry.correction != D1.DELETION }.flatMap { source ->
-            source.payroll
-                ?.findings
-                .orEmpty()
-                .map { it.copy(ref = source.entry.ref) }
+            (source.payroll?.findings ?: source.civil?.findings.orEmpty()).map { it.copy(ref = source.entry.ref) }
         }
 
     /** D1-18: every active contract has a row, and no row stands without a contract. */

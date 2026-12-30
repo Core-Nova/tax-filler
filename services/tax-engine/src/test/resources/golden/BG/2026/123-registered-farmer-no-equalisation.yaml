@@ -1,0 +1,42 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off (Q11).
+# Expected values worked by hand from the BG/2026 parameters (euro, EUR; rate 10%, rounding half up at the
+# row), not copied from the engine.
+# КСО чл. 6, ал. 10 and ЗЗО чл. 40, ал. 1, т. 2: no final insurable income for unprocessed produce (L3-04), so no form 2004.
+#   taxable income        60000.00 - 60% = 24000.00
+#   advance contributions 7 x 550.66 + 5 x 620.20 = 6955.62: 1377.21 + 556.45 = 1933.66
+#   base                  24000.00 - 1933.66 = 22066.34; tax due 2206.634 = 2206.63
+# Before L3-04: contributions 6672.00 and a balance that is not owed.
+name: 'Registered farmer, no yearly equalisation'
+status: engineering
+input:
+  answers:
+    S1: [freelance]
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    S7: [none]
+    F1: [farming]
+    F2: [individuals]
+    F1A: registered
+    F3: 'yes'
+    F3A: pension_health
+    F6A: minimum
+    F7: 12
+    F4: none
+    F5: '60000.00'
+  items: []
+  details: {}
+expected:
+  /equalisation: 'null'
+  /incomes/0/contributions: '1933.66'
+  /incomes/0/taxable: '22066.34'
+  /tax/due: '2206.63'
+issueCodes: []

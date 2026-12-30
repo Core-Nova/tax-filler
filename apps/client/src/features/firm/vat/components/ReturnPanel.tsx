@@ -10,6 +10,7 @@ import { useAccountingApi } from '../hooks/useAccountingApi';
 import { fire } from '../../accounting/hooks/useCalls';
 import { useVatCalls } from '../hooks/useVatCalls';
 import { filledAmounts, parseAmount, plainAmount } from '../../accounting/model/amounts';
+import { monthLabel, parseMonth } from '../../accounting/model/months';
 import { outcomeLine } from '../model/months';
 import { groupedCells } from '../model/returnCells';
 import type {
@@ -134,9 +135,10 @@ function EnteredCells({
   const { lang } = useI18n();
   const calls = useVatCalls();
   const { run } = calls;
-  const { enteredCells, carriedCredit } = period.data;
+  const { enteredCells, carriedCredit, carriedCreditMonth } = period.data;
   const [typed, setTyped] = useState<Amounts>(() => ({ ...enteredCells }));
   const [credit, setCredit] = useState(carriedCredit ?? '');
+  const [from, setFrom] = useState(carriedCreditMonth ? monthLabel(carriedCreditMonth) : '');
   const [wrong, setWrong] = useState('');
   const save = useCallback(async () => {
     const cells = amountsOf(typed);
@@ -145,14 +147,20 @@ function EnteredCells({
       setWrong(typeof cells === 'string' ? cells : 'credit');
       return;
     }
+    const month = from.trim() === '' ? null : parseMonth(from);
+    if (from.trim() !== '' && (month === null || month >= period.data.period)) {
+      setWrong('creditMonth');
+      return;
+    }
     setWrong('');
     const patch = {
       enteredCells: patchOfCells(enteredCells, cells),
       carriedCredit: carried === '' ? null : carried,
+      carriedCreditMonth: carried === '' ? null : month,
     };
     const done = await run(() => api.editPeriod(period.id, patch, period.version));
     if (done) onChanged();
-  }, [typed, credit, enteredCells, run, api, period.id, period.version, onChanged]);
+  }, [typed, credit, from, enteredCells, run, api, period, onChanged]);
   const problem = { error: copyOf('firm.vat.wrong.amount') };
   return (
     <Section
@@ -184,6 +192,15 @@ function EnteredCells({
         editable={editable}
         onChangeText={setCredit}
         {...(wrong === 'credit' ? problem : {})}
+      />
+      <Field
+        testID="vat-entered-credit-month"
+        label={copyOf('firm.vat.entered.creditMonth')}
+        hint={copyOf('firm.vat.entered.creditMonth.hint')}
+        value={from}
+        editable={editable}
+        onChangeText={setFrom}
+        {...(wrong === 'creditMonth' ? { error: copyOf('firm.vat.wrong.creditMonth') } : {})}
       />
       {editable ? (
         <SecondaryButton

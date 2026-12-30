@@ -50,4 +50,4 @@ expected:
   /totalBase: '20000.00'
   /tax/due: '2000.00'
   /tax/result: '0.00'
-issueCodes: [abroad_needs_accountant, foreign_tax_not_computed]
+issueCodes: [abroad_needs_accountant, foreign_tax_not_computed, holdings_abroad_not_prepared]

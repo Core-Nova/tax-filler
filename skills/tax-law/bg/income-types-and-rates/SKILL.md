@@ -64,7 +64,8 @@ in the annual return. The engine must not flag a missing Q4 advance payment.
 - Sale of one residential property per year if held more than 3 years (чл. 13, ал. 1, т. 1, б. "а"); up to two
   other properties and any number of agricultural or forest plots if held more
   than 5 years (б. "б"). "More than" counts from the date of acquisition to the date of sale. The limits are per tax
-  year, counted per sale.
+  year, counted per sale, and б. "а" and б. "б" add up: homes held six and four years sold in one year are both exempt.
+  When more sales meet a condition than it exempts, the act does not say which: the engine takes the entries in order and warns.
 - Sale of property acquired by inheritance or bequest, or restituted (чл. 13, ал. 1, т. 26): exempt whatever the holding
   period, and it uses none of the slots above. A gift is not in т. 26: its sale is taxed like a purchase, with
   acquisition price 0 (чл. 33, ал. 6, т. 3), unless т. 1 exempts it.
@@ -72,7 +73,8 @@ in the annual return. The engine must not flag a missing Q4 advance payment.
   antiques, and financial assets and currency (т. 2, б. "в").
 - Disposal of financial instruments (т. 3, § 1, т. 11 ДР): trades with shares and units of collective investment schemes
   and national investment funds, shares, rights and government securities **on a regulated market** (чл. 152, ал. 1 и 2
-  ЗПФИ: EU/EEA), redemptions by EU/EEA collective investment schemes, and tender offers. Not company bonds, derivatives,
+  ЗПФИ: EU/EEA) **or a growth market** (such as beam of the Bulgarian Stock Exchange; for 2025 by § 80 of the act amending ЗДДС,
+  ДВ 104/2020, from 2026 in т. 11 itself, ДВ 113/2025), redemptions by EU/EEA collective investment schemes, and tender offers. Not company bonds, derivatives,
   currency or crypto. A UK or US venue is not a regulated market in this sense `[verify for each venue]`.
 - Interest and gains on government and most EU-listed bonds; statutory pensions;
   benefits; scholarships; insurance payouts.

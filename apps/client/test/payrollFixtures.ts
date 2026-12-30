@@ -196,7 +196,7 @@ export const secondInput = (over: Partial<ContractInput> = {}): ContractInput =>
 
 const pack = { currency: 'EUR', packVersion: '2026.5.0', packChecksum: 'abc' };
 
-const pay = (over: Partial<ComputedPay> = {}): ComputedPay => ({
+export const pay = (over: Partial<ComputedPay> = {}): ComputedPay => ({
   pack,
   blocked: false,
   days: { working: 20, contract: 20, worked: 18, insured: 20 },

@@ -8,6 +8,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties
 @JsonIgnoreProperties(ignoreUnknown = true)
 data class VatReturnOptions(
     val carriedCredit: String? = null,
+    val openCredits: List<VatOpenCredit>? = null,
     val enteredCells: Map<String, String>? = null,
     val alreadyFiled: Boolean? = null,
 )

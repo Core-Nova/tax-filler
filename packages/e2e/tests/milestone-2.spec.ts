@@ -7,7 +7,7 @@ import { PINNED_FLAGS, expect, pinFlags } from './fixtures';
 import { axeViolations } from './a11y';
 import { findProblems, goInApp, languageSwitch, visibleTexts } from './i18n';
 import type { Lang } from './i18n';
-import { heading, pick, proceed, startInterview, tick } from './helpers';
+import { answerNothingAbroad, heading, pick, proceed, startInterview, tick } from './helpers';
 import {
   EMPLOYEE_INCOME,
   caseOfYear,
@@ -226,6 +226,7 @@ test('milestone 2: employee with two children, phone and desktop, Bulgarian and 
   await proceed(page);
   const steps: [string, () => Promise<void>][] = [
     ['S2', () => pick(page, 'Да')],
+    ['S7', () => answerNothingAbroad(page)],
     ['E1', () => pick(page, '1')],
     ['E4', () => pick(page, 'Да')],
     ['E5', () => pick(page, 'Не')],

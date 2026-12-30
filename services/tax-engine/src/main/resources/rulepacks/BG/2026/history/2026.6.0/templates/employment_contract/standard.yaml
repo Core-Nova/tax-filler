@@ -1,0 +1,117 @@
+# Employment contract (трудов договор, КТ чл. 66 and 67): the values stand in numbered clauses. There is no official
+# form. Anchors are the labels such papers usually print; the geometry is the synthetic layout of docscan_bg.samples
+# `[verify]` against a real, consented document.
+doc_type: employment_contract
+layout: standard
+version: 1
+locale: bg-BG
+languages: [bul]
+validYears: any
+
+classify:
+  threshold: 0.7
+  margin: 0.15
+  form_number: null
+  title_phrases:
+    - "ТРУДОВ ДОГОВОР"
+    - "чл. 67"
+  negative_phrases:
+    - "ДОПЪЛНИТЕЛНО СПОРАЗУМЕНИЕ"
+    - "ПРЕКРАТЯВАМ"
+    - "ГРАЖДАНСКИ ДОГОВОР"
+    - "ДОГОВОР ЗА НАЕМ"
+  anchors:
+    - { text: "Работодател", zone: top }
+    - { text: "Длъжност", zone: top }
+    - { text: "Основно месечно трудово възнаграждение", zone: top }
+
+fields:
+  doc_number:
+    anchor: "ТРУДОВ ДОГОВОР"
+    region: right_of
+    pattern: '\d{1,6}'
+    type: text
+    ocr: { psm: 7, whitelist: "0123456789" }
+  doc_date:
+    anchor: "ТРУДОВ ДОГОВОР"
+    region: right_of
+    type: date
+  employer_name:
+    anchor: "Работодател"
+    region: right_of
+    type: text
+    required: true
+  employer_eik:
+    anchor: "ЕИК на работодателя"
+    region: right_of
+    type: eik
+    ocr: { psm: 7, whitelist: "0123456789" }
+    required: true
+  person_name:
+    anchor: ["Работник или служител", "Служител"]
+    region: right_of
+    type: text
+    required: true
+  person_id:
+    anchor: ["ЕГН", "ЕГН/ЛНЧ"]
+    region: right_of
+    type: personal_id
+    ocr: { psm: 7, whitelist: "0123456789" }
+    required: true
+  position:
+    anchor: "Длъжност"
+    region: right_of
+    type: text
+    required: true
+  job_code:
+    anchor: ["Код по НКПД", "НКПД"]
+    region: right_of
+    pattern: '\d{4,8}'
+    type: text
+    ocr: { psm: 7, whitelist: "0123456789" }
+  base_salary:
+    anchor: ["Основно месечно трудово възнаграждение", "Основно трудово възнаграждение"]
+    region: right_of
+    type: money
+    max_gap: 0.1
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+    required: true
+  currency:
+    anchor: ["Основно месечно трудово възнаграждение"]
+    region: right_of
+    pattern: '\b(?:EUR|BGN|USD|GBP|CHF|RON|PLN|CZK|TRY)\b'
+    type: text
+    ocr: { psm: 7, confusions: { "BCM": BGN, "BCN": BGN, "BGM": BGN, "ECR": EUR, "EUP": EUR, "EЦK": EUR, "EЦR": EUR, "EUK": EUR } }
+  hours:
+    anchor: "Продължителност на работния ден"
+    region: right_of
+    pattern: '\d{1,2}'
+    type: text
+    ocr: { psm: 7, whitelist: "0123456789" }
+  leave_days:
+    anchor: "Платен годишен отпуск"
+    region: right_of
+    pattern: '\d{1,3}'
+    type: text
+    ocr: { psm: 7, whitelist: "0123456789" }
+  start_date:
+    anchor: "Дата на постъпване на работа"
+    region: right_of
+    type: date
+    required: true
+  probation_to:
+    anchor: "Срок за изпитване до"
+    region: right_of
+    type: date
+
+checks:
+  - name: starts_after_signing
+    expr: "start_date >= doc_date"
+    tolerance: 0
+    on_fail: flag
+  - name: hours_within_a_day
+    expr: "hours <= 12"
+    tolerance: 0
+    on_fail: flag
+
+maps_to: {}

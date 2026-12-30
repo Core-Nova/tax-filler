@@ -1,0 +1,57 @@
+# Columns of the two VAT ledgers (TX10): ППЗДДС, приложения № 10, 11 and 12. `column` is the number printed in the ledger and the
+# key of an amount in the API; `field` the code of приложение № 12. `cell`: the return cell the column goes into;
+# `inTotalOf`: the total column of the same row it is part of. `rateChecks` (ours, a warning): the tax column lies between
+# the two rates of the base columns.
+SALES:
+  columns:
+    - { column: '2', field: '02-02', name: { bg: 'Клон', en: 'Branch' } }
+    - { column: '1', field: '02-03', name: { bg: 'Пореден номер', en: 'Serial number' } }
+    - { column: '3', field: '02-04', name: { bg: 'Вид на документа', en: 'Document type' } }
+    - { column: '4', field: '02-05', name: { bg: 'Номер на документа', en: 'Document number' } }
+    - { column: '5', field: '02-06', name: { bg: 'Дата на издаване', en: 'Date of issue' } }
+    - { column: '6', field: '02-07', name: { bg: 'Идентификационен номер на получателя', en: 'Identification number of the recipient' } }
+    - { column: '7', field: '02-08', name: { bg: 'Име на получателя', en: 'Name of the recipient' } }
+    - { column: '8', field: '02-09', name: { bg: 'Вид на стоката или услугата', en: 'Kind of goods or service' } }
+    - { column: '8а', field: '02-27', name: { bg: 'Доставка по чл. 163а или внос по чл. 167а', en: 'Supply under Art. 163a or import under Art. 167a' } }
+    - { column: '9', field: '02-10', amount: true, name: { bg: 'Общ размер на данъчните основи за облагане с ДДС', en: 'Total taxable base' } }
+    - { column: '10', field: '02-20', amount: true, name: { bg: 'Всичко начислен ДДС', en: 'Total VAT charged' } }
+    - { column: '11', field: '02-11', amount: true, cell: '11', inTotalOf: '9', name: { bg: 'Данъчна основа на доставките със ставка 20 %', en: 'Base of supplies at 20%' } }
+    - { column: '12', field: '02-21', amount: true, cell: '21', inTotalOf: '10', name: { bg: 'Начислен ДДС 20 %', en: 'VAT charged at 20%' } }
+    - { column: '13', field: '02-12', amount: true, cell: '12', inTotalOf: '9', name: { bg: 'Данъчна основа на вътреобщностните придобивания', en: 'Base of intra-Community acquisitions' } }
+    - { column: '14', field: '02-26', amount: true, cell: '12', inTotalOf: '9', name: { bg: 'Данъчна основа на получени доставки по чл. 82, ал. 2 до 6', en: 'Base of supplies received under Art. 82(2) to (6)' } }
+    - { column: '15', field: '02-22', amount: true, cell: '22', inTotalOf: '10', name: { bg: 'Начислен ДДС за колони 13 и 14', en: 'VAT charged on columns 13 and 14' } }
+    - { column: '16', field: '02-23', amount: true, cell: '23', inTotalOf: '10', name: { bg: 'Начислен данък за доставки за лични нужди', en: 'VAT charged on supplies for private use' } }
+    - { column: '17', field: '02-13', amount: true, cell: '13', inTotalOf: '9', name: { bg: 'Данъчна основа на доставките със ставка 9 %', en: 'Base of supplies at 9%' } }
+    - { column: '18', field: '02-24', amount: true, cell: '24', inTotalOf: '10', name: { bg: 'Начислен ДДС 9 %', en: 'VAT charged at 9%' } }
+    - { column: '19', field: '02-14', amount: true, cell: '14', inTotalOf: '9', name: { bg: 'Данъчна основа на доставките със ставка 0 % по глава трета', en: 'Base of zero-rated supplies under Chapter 3' } }
+    - { column: '20', field: '02-15', amount: true, cell: '15', inTotalOf: '9', name: { bg: 'Данъчна основа на вътреобщностните доставки', en: 'Base of intra-Community supplies' } }
+    - { column: '21', field: '02-16', amount: true, cell: '16', inTotalOf: '9', name: { bg: 'Данъчна основа на доставките по чл. 140, чл. 146 и чл. 173', en: 'Base of supplies under Art. 140, 146 and 173' } }
+    - { column: '22', field: '02-17', amount: true, cell: '17', name: { bg: 'Данъчна основа на услуги по чл. 21, ал. 2 с място в друга държава членка', en: 'Base of services under Art. 21(2) placed in another member state' } }
+    - { column: '23', field: '02-18', amount: true, cell: '18', name: { bg: 'Данъчна основа на доставки по чл. 69, ал. 2 и дистанционни продажби с място в друга държава членка', en: 'Base of supplies under Art. 69(2) and distance sales placed in another member state' } }
+    - { column: '24', field: '02-19', amount: true, cell: '19', name: { bg: 'Данъчна основа на освободени доставки и придобивания', en: 'Base of exempt supplies and acquisitions' } }
+    - { column: '25', field: '02-25', amount: true, cell: '18', name: { bg: 'Данъчна основа на доставки като посредник в тристранна операция', en: 'Base of supplies as the middle party of a triangular operation' } }
+  rateChecks:
+    - { tax: '12', bases: ['11'], from: '20', to: '20' }
+    - { tax: '18', bases: ['17'], from: '9', to: '9' }
+    - { tax: '15', bases: ['13', '14'], from: '0', to: '20' }
+PURCHASES:
+  columns:
+    - { column: '2', field: '03-03', name: { bg: 'Клон', en: 'Branch' } }
+    - { column: '1', field: '03-04', name: { bg: 'Пореден номер', en: 'Serial number' } }
+    - { column: '3', field: '03-05', name: { bg: 'Вид на документа', en: 'Document type' } }
+    - { column: '4', field: '03-06', name: { bg: 'Номер на документа', en: 'Document number' } }
+    - { column: '5', field: '03-07', name: { bg: 'Дата на издаване', en: 'Date of issue' } }
+    - { column: '6', field: '03-08', name: { bg: 'Идентификационен номер на доставчика', en: 'Identification number of the supplier' } }
+    - { column: '7', field: '03-09', name: { bg: 'Име на доставчика', en: 'Name of the supplier' } }
+    - { column: '8', field: '03-10', name: { bg: 'Вид на стоката или услугата', en: 'Kind of goods or service' } }
+    - { column: '8а', field: '03-45', name: { bg: 'Доставка по чл. 163а или внос по чл. 167а', en: 'Supply under Art. 163a or import under Art. 167a' } }
+    - { column: '9', field: '03-30', amount: true, cell: '30', name: { bg: 'Данъчна основа и данък без право на данъчен кредит или без данък', en: 'Base and tax without credit, or purchases without tax' } }
+    - { column: '10', field: '03-31', amount: true, cell: '31', name: { bg: 'Данъчна основа с право на пълен данъчен кредит', en: 'Base with full credit' } }
+    - { column: '11', field: '03-41', amount: true, cell: '41', name: { bg: 'ДДС с право на пълен данъчен кредит', en: 'VAT with full credit' } }
+    - { column: '12', field: '03-32', amount: true, cell: '32', name: { bg: 'Данъчна основа с право на частичен данъчен кредит', en: 'Base with partial credit' } }
+    - { column: '13', field: '03-42', amount: true, cell: '42', name: { bg: 'ДДС с право на частичен данъчен кредит', en: 'VAT with partial credit' } }
+    - { column: '14', field: '03-43', amount: true, cell: '43', name: { bg: 'Годишна корекция по чл. 73, ал. 8', en: 'Annual adjustment under Art. 73(8)' } }
+    - { column: '15', field: '03-44', amount: true, cell: '30', name: { bg: 'Данъчна основа на стоки, придобити от посредник в тристранна операция', en: 'Base of goods bought as the middle party of a triangular operation' } }
+  rateChecks:
+    - { tax: '11', bases: ['10'], from: '0', to: '20' }
+    - { tax: '13', bases: ['12'], from: '0', to: '20' }

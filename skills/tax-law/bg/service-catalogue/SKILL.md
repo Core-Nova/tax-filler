@@ -553,7 +553,7 @@ lists of 29 firms and three more service pages without prices (Sources). The law
 - **Buyer:** dormant companies. **Recurrence:** once, for the first inactive year (corporate skill); a yearly check that the firm stayed inactive.
 - **Includes:** test that there was no activity, the declaration in the register, what else stays due.
 - **Request:** `bank_statement`, `company_status_certificate`, `trial_balance`, `power_of_attorney`.
-- **Deadlines:** **`no_activity_declaration`**. The corporate skill reads the duty as not covering sole traders; the pack still lists them.
+- **Deadlines:** **`no_activity_declaration`**. The duty does not cover sole traders (corporate skill), and the pack does not list them.
 - **Price:** €77.72 `[P26]`; €115 with NSI `[P1]`; €120 `[P10]`; €25.56 (leva list) `[P30]`.
 - **Who:** assistant; second. **Records:** entity, job, deadline, poa.
 - **Steps:** 1) check bank, VAT and pay for any movement; 2) check whether an earlier declaration exists; 3) if there was activity, switch to `annual_accounts`; 4) prepare the declaration; 5) client signs; 6) file; 7) store the proof; 8) set next year's check.

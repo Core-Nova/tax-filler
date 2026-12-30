@@ -1,6 +1,7 @@
 import { expect, test } from './fixtures';
 import {
   answerEmployerQuestions,
+  answerNothingAbroad,
   heading,
   interview,
   option,
@@ -16,10 +17,11 @@ test('back after a reload, then change an early answer', async ({ page }) => {
   await tick(page, 'На трудов договор');
   await proceed(page);
   await pick(page, 'Да'); // S2
+  await answerNothingAbroad(page); // S7
   await pick(page, '1'); // E1
   await answerEmployerQuestions(page); // E4 yes, E5 no
   const employedTotal = await page.getByRole('progressbar').getAttribute('aria-label');
-  expect(employedTotal).toMatch(/^Отговорени въпроси: 5 от \d+$/);
+  expect(employedTotal).toMatch(/^Отговорени въпроси: 6 от \d+$/);
 
   // Back is server-driven, so it survives a reload: the interview resumes at S4 (reliefs)
   await page.reload();
@@ -39,6 +41,8 @@ test('back after a reload, then change an early answer', async ({ page }) => {
 
   // all the way back to S1, which has no Back link
   // each question has its own address now, so wait for each screen before tapping again
+  await back.click();
+  await expect(heading(page)).toContainText('големи заеми'); // S7
   await back.click();
   await expect(heading(page)).toContainText('Живя ли в България');
   await back.click();

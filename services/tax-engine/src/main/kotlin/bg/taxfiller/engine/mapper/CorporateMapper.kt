@@ -61,7 +61,7 @@ object CorporateMapper {
                     .map { CorporateOption(it.kind, it.name, null, it.explanation, it.legalRef) },
             useKinds =
                 pack.parts.expenseTax.useKinds.map {
-                    CorporateOption(it.kind, it.name, Amounts.percentText(it.flatPercent), it.explanation, it.legalRef)
+                    CorporateOption(it.kind, it.name, it.flatPercent?.let(Amounts::percentText), it.explanation, it.legalRef)
                 },
             paymentKinds =
                 pack.parts.withholding.payments.map {

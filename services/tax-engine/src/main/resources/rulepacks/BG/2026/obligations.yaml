@@ -281,6 +281,11 @@ questions:
     type: date
     askWhen: &heir [{ question: inherited, any: ['yes'] }]
     text: { bg: 'Кога почина човекът?', en: 'When did the person die?' }
+  - key: inherited_vehicle
+    row: '14'
+    type: yes_no
+    askWhen: *heir
+    text: { bg: 'Наследи ли кола или друго превозно средство?', en: 'Did you inherit a car or another vehicle?' }
   - key: deceased_had
     row: '14'
     type: multi_choice
@@ -312,7 +317,7 @@ questions:
     row: '15'
     type: yes_no
     askWhen: [{ question: owns, any: [vehicle] }]
-    text: { bg: 'Колата съсобствена ли е, наследена, или искаш облекчение за нея?', en: 'Is the car owned together with someone, inherited, or do you want a relief for it?' }
+    text: { bg: 'Колата съсобствена ли е, или искаш облекчение за нея?', en: 'Is the car owned together with someone, or do you want a relief for it?' }
   - key: vehicle_case_on
     row: '15'
     type: date
@@ -822,9 +827,9 @@ obligations:
     because:
       - when: [{ question: paid_people, any: [fees, rent] }]
         text: { bg: 'Плащаше хонорари или наем на хора и удържаш данъка.', en: 'You paid fees or rent to people and withhold the tax.' }
-    deadlines: [payer_tax_declaration_quarterly]
-    legalRef: 'ЗДДФЛ чл. 43, ал. 4; чл. 44, ал. 4; чл. 55 и 56; чл. 65, ал. 12'
-    note: { bg: 'Само за тримесечията с такива плащания.', en: 'Only for the quarters with such payments.' }
+    deadlines: [payer_tax_declaration_quarterly, payer_tax_declaration_q4]
+    legalRef: 'ЗДДФЛ чл. 43, ал. 4; чл. 44, ал. 4; чл. 55 и 56; чл. 65, ал. 12 и 13'
+    note: { bg: 'Само за тримесечията с такива плащания. За октомври, ноември и декември данък се удържа само ако получателят е поискал това писмено. Срокът в края на януари важи само за този случай.', en: 'Only for the quarters with such payments. For October, November and December tax is withheld only when the recipient asked for it in writing. The date at the end of January is only for that case.' }
     documents: [tax_declaration_4001, smetka_izplateni_sumi]
     verify: false
 
@@ -1088,10 +1093,23 @@ obligations:
     recurrence: once
     because:
       - when: [{ question: vehicle_case, any: ['yes'] }]
-        text: { bg: 'Колата е съсобствена или наследена, или искаш облекчение.', en: 'The car is owned together with someone or inherited, or you want a relief.' }
+        text: { bg: 'Колата е съсобствена или искаш облекчение.', en: 'The car is owned together with someone, or you want a relief.' }
     event: { rule: vehicle_declaration, date: vehicle_case_on }
     legalRef: 'ЗМДТ чл. 54, ал. 1, 3 и 4'
-    note: { bg: 'За наследена кола срокът е като за декларацията за наследство.', en: 'For an inherited car the term is the one of the inheritance declaration.' }
+    documents: [local_tax_vehicle_declaration, vehicle_registration_certificate]
+    verify: false
+  - key: vehicle_inherited_declaration
+    code: L2
+    title: { bg: 'Декларация за наследено превозно средство', en: 'Declaration of an inherited vehicle' }
+    actions: [file]
+    authority: municipality
+    recurrence: once
+    because:
+      - when: [{ question: inherited_vehicle, any: ['yes'] }]
+        text: { bg: 'Наследи кола или друго превозно средство.', en: 'You inherited a car or another vehicle.' }
+    event: { rule: vehicle_inherited_declaration, date: death_on }
+    legalRef: 'ЗМДТ чл. 54, ал. 4 и чл. 32'
+    note: { bg: 'Срокът е като за декларацията за наследство: 6 месеца.', en: 'The term is the one of the inheritance declaration: 6 months.' }
     documents: [local_tax_vehicle_declaration, vehicle_registration_certificate]
     verify: false
   - key: gift_declaration
@@ -1119,7 +1137,7 @@ obligations:
         text: { bg: 'Имаше наследство.', en: 'You inherited from someone.' }
     event: { rule: inheritance_declaration, date: death_on }
     legalRef: 'ЗМДТ чл. 31, 32 и 36'
-    note: { bg: 'Съпругът или съпругата, децата и родителите не плащат данък. В същия срок се декларират наследените имоти и коли.', en: 'The spouse, children and parents pay no tax. Inherited property and cars are declared by the same date.' }
+    note: { bg: 'Съпругът или съпругата, децата и родителите не плащат данък. В същия срок се декларират наследените имоти и коли. Ако си наследник извън най-близките роднини, 6-те месеца текат от деня, в който разбереш за наследството.', en: 'The spouse, children and parents pay no tax. Inherited property and cars are declared by the same date. If you are an heir outside the closest relatives, the 6 months run from the day you learn of the inheritance.' }
     documents: [property_valuation_certificate, bank_statement]
     verify: false
 

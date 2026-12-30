@@ -99,7 +99,7 @@ notChecked:
   - key: reduced_capacity
     text: { bg: 'За хора с намалена работоспособност 50 и над 50 на сто авансът започва от по-висок годишен доход. Не питаме за здравни данни и не го изчисляваме.', en: 'For people with 50 percent or more reduced working capacity the advance tax starts above a yearly income. We do not ask for health data and do not compute it.' }
   - key: child_relief
-    text: { bg: 'Данъчните облекчения за деца не са приложени към авансовия данък; ползват се с годишната декларация.', en: 'The reliefs for children are not applied to the advance tax; they are used with the yearly return.' }
+    text: { bg: 'За 2026 г. облекченията за деца могат да намалят и авансовия данък (§ 3 от преходните разпоредби на Закона за държавния бюджет за 2026 г.). Този калкулатор не ги прилага, затова дължимият данък може да е по-малък от показания.', en: 'For 2026 the reliefs for children can also reduce the advance tax (§ 3 of the transitional provisions of the State Budget Act 2026). This calculator does not apply them, so the tax owed may be lower than shown.' }
   - key: contributions_amount
     text: { bg: 'Размерът на вноските е въведен и не се проверява спрямо минималния и максималния осигурителен доход.', en: 'The contributions are taken as entered and not compared with the minimum and maximum insurable income.' }
   - key: late_interest

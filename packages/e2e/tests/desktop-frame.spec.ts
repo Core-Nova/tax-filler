@@ -4,7 +4,16 @@ import type { Page } from '@playwright/test';
 import { expectAccessible } from './a11y';
 import { expectNoSideScroll, focusedId, tabTo } from './desktop';
 import { expect, test } from './fixtures';
-import { heading, option, pick, proceed, startInterview, tick, typeAnswer } from './helpers';
+import {
+  answerNothingAbroad,
+  heading,
+  option,
+  pick,
+  proceed,
+  startInterview,
+  tick,
+  typeAnswer,
+} from './helpers';
 
 /**
  * Z01: the questionnaire frame. With 1168 pixels beside the app's sidebar (232, DM08: a window of 1400) three columns
@@ -214,12 +223,15 @@ test('resizing keeps the question and what was typed', async ({ page }) => {
   await tick(page, 'Свободна практика или граждански договор');
   await proceed(page);
   await pick(page, 'Да'); // S2
+  await answerNothingAbroad(page); // S7
   await tick(page, 'Граждански договори'); // F1
   await proceed(page);
   await tick(page, 'Български фирми'); // F2
   await proceed(page);
   await pick(page, 'Да'); // F3
+  await pick(page, 'Пенсия и здраве'); // F3A
   await pick(page, 'Да, плащах го сам'); // F4
+  await pick(page, 'Не, върху друга сума'); // F6A
   const question = await heading(page).innerText();
 
   const field = page.getByRole('textbox').first();

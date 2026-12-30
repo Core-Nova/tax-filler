@@ -11,18 +11,13 @@ import java.time.LocalDate
  * Sales of real estate, Appendix 5 Table 1 (чл. 33, ал. 1 and 7; exemptions чл. 13, ал. 1, т. 1 and т. 26). One deed is
  * one sale: the person's share of the price and of the acquisition cost, the acquisition basis (an inherited or restituted
  * property is exempt; a gift has an acquisition price of 0), and a price paid in instalments over several years (code
- * 502: the year taxes the part of the gain that matches the part of the price received in it).
+ * 502: the year taxes the part of the gain that matches the part of the price received in it). Which sales are exempt is
+ * decided over all of them together ([PropertyExemptions2026]).
  */
 class PropertySales2026(
     private val run: Run2026,
     private val ledger: SaleLedger2026,
 ) {
-    /** The slots of exemption left in the year: one home, and a number of other properties. */
-    private class Slots(
-        var home: Int,
-        var other: Int,
-    )
-
     /** The person's part of one sale: price and cost after the share, the code, and the part of the price received. */
     private class Deal(
         val price: BigDecimal,
@@ -38,36 +33,88 @@ class PropertySales2026(
     )
 
     fun build(items: List<CaseDocumentItem>) {
-        val single = items.size <= 1
-        val slots = Slots(homeSlots(), run.params.number("sale.realestate.exempt.other_max").toInt())
-        if (items.isEmpty()) {
-            // nothing to report: a taxed property without its deed cannot be computed, an exempt one costs nothing
-            val holding = run.answer("P2")?.toString()
-            if (holding == null) {
-                run.error("answer_missing", "answer:P2")
-            } else if (exemptReason(holding, answerHome(), false, slots) == null) {
-                run.error("sale_item_missing", "answer:P1")
-            }
-            return
-        }
-        items.forEach { property(ItemFields(run, it), single, slots) }
+        if (items.isEmpty()) return withoutDeed()
+        val fields = items.map { ItemFields(run, it) }.filter { ledger.currencyFits(it) }
+        val exemptions = exemptionsOf(fields, items.size <= 1)
+        fields.forEach { property(it, exemptions) }
     }
 
-    /** Another home sold this year (P3A "no") has already used the home exemption. */
-    private fun homeSlots(): Int {
-        val max = run.params.number("sale.realestate.exempt.home_max").toInt()
-        return if (run.eq("P3A", "no")) (max - 1).coerceAtLeast(0) else max
+    /** Nothing to report: a taxed property without its deed cannot be computed, an exempt one costs nothing. */
+    private fun withoutDeed() {
+        val holding = run.answer("P2")?.toString()
+        if (holding == null) {
+            run.error("answer_missing", "answer:P2")
+            return
+        }
+        val sale = HeldProperty("answer:P1", 1, null, holding, answerHome(), false)
+        if (places(listOf(sale)).allocate(listOf(sale)).isEmpty()) run.error("sale_item_missing", "answer:P1")
     }
+
+    /**
+     * The exemption code of every sale by its ref: inherited or restituted property first, then the places of т. 1 over all
+     * the sales together; [TAXED] for the others. A sale whose holding period is missing is not in the map (an error says so).
+     */
+    private fun exemptionsOf(
+        fields: List<ItemFields>,
+        single: Boolean,
+    ): Map<String, String> {
+        val (inherited, others) = fields.withIndex().partition { it.value.text("acquired_by") in INHERITED }
+        val held = others.mapNotNull { (index, f) -> heldOf(f, index + 1, single) }
+        val places = places(held)
+        val exempt = places.allocate(held)
+        warnChoice(places, held, exempt)
+        return inherited.associate { it.value.ref to INHERITED_REASON } + held.associate { it.ref to (exempt[it.ref] ?: TAXED) }
+    }
+
+    private fun heldOf(
+        f: ItemFields,
+        position: Int,
+        single: Boolean,
+    ): HeldProperty? {
+        val holding = holdingOf(f, single) ?: return null
+        val home = f.optionalFlag("home") ?: (single && answerHome())
+        return HeldProperty(f.ref, position, f.amount("sale_price"), holding, home, f.flag("land"))
+    }
+
+    /**
+     * The places of the year. P3A "no" says another home was sold: when at most one home is entered, the other sale is not
+     * here and may have used the place for a home, so it is not given (with a warning); with every home entered the
+     * answer takes nothing away.
+     */
+    private fun places(sales: List<HeldProperty>): PropertyExemptions2026 {
+        val homes = run.params.number("sale.realestate.exempt.home_max").toInt()
+        val others = run.params.number("sale.realestate.exempt.other_max").toInt()
+        val notEntered = run.eq("P3A", "no") && sales.count { it.home } <= 1
+        if (notEntered) run.warning("sale_other_home_missing", "answer:P3A")
+        return PropertyExemptions2026(if (notEntered) (homes - 1).coerceAtLeast(0) else homes, others)
+    }
+
+    /** The act names no order among sales that meet the same condition: the person is told which ones were taken. */
+    private fun warnChoice(
+        places: PropertyExemptions2026,
+        sales: List<HeldProperty>,
+        exempt: Map<String, String>,
+    ) {
+        val (taking, taxed) = places.contested(sales, exempt)
+        if (taxed.isEmpty()) return
+        val values = mapOf("exempt" to named(taking), "taxed" to named(taxed))
+        run.warning("sale_exemption_choice", values, (taking + taxed).sortedBy { it.position }.map { it.ref })
+    }
+
+    /** "№ 1 (150000.00 EUR), № 3": the entries by their place, with the sale price when it is given. */
+    private fun named(sales: List<HeldProperty>): String =
+        sales.joinToString(", ") { sale ->
+            val price = sale.price?.let { " (${it.toPlainString()} ${run.params.currency})" }.orEmpty()
+            "№ ${sale.position}$price"
+        }
 
     private fun answerHome(): Boolean = run.eq("P3", "yes")
 
     private fun property(
         f: ItemFields,
-        single: Boolean,
-        slots: Slots,
+        exemptions: Map<String, String>,
     ) {
-        if (!ledger.currencyFits(f)) return
-        val reason = reasonOf(f, single, slots) ?: return
+        val reason = exemptions[f.ref] ?: return
         val exempt = reason != TAXED
         if (!exempt && !requiredAmounts(f)) return
         val deal = dealOf(f) ?: return
@@ -106,18 +153,6 @@ class PropertySales2026(
 
     private fun articleOfTaxed(deal: Deal): String =
         if (deal.received == null) "sale.realestate.statutory_deduction" else "sale.realestate.instalments"
-
-    /** The exemption (using up its slot), [TAXED] when the sale is taxed, or null when the holding period is missing. */
-    private fun reasonOf(
-        f: ItemFields,
-        single: Boolean,
-        slots: Slots,
-    ): String? {
-        if (f.text("acquired_by") in INHERITED) return INHERITED_REASON
-        val holding = holdingOf(f, single) ?: return null
-        val home = f.optionalFlag("home") ?: (single && answerHome())
-        return exemptReason(holding, home, f.flag("land"), slots) ?: TAXED
-    }
 
     /** A taxed sale needs the price, the cost (not for a gift: it is 0) and, in instalments, the part received in the year. */
     private fun requiredAmounts(f: ItemFields): Boolean {
@@ -196,8 +231,8 @@ class PropertySales2026(
         val bought = dateOf(f.text("acquisition_date")) ?: return null
         val sold = dateOf(f.text("sale_date")) ?: return null
         return when {
-            sold.isAfter(bought.plusYears(years("other_years"))) -> OVER_FIVE
-            sold.isAfter(bought.plusYears(years("home_years"))) -> "3to5"
+            sold.isAfter(bought.plusYears(years("other_years"))) -> HeldProperty.OVER_FIVE
+            sold.isAfter(bought.plusYears(years("home_years"))) -> HeldProperty.OVER_THREE
             else -> "lt3"
         }
     }
@@ -205,20 +240,6 @@ class PropertySales2026(
     private fun years(name: String): Long = run.params.number("sale.realestate.exempt.$name").toLong()
 
     private fun dateOf(text: String?): LocalDate? = text?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-
-    /** The code of the exemption that applies (and uses up its slot), or null when the sale is taxed. */
-    private fun exemptReason(
-        holding: String,
-        home: Boolean,
-        land: Boolean,
-        slots: Slots,
-    ): String? =
-        when {
-            holding == OVER_FIVE && land -> "land_over_5y"
-            home && holding in OVER_THREE && slots.home > 0 -> "home_over_3y".also { slots.home-- }
-            holding == OVER_FIVE && slots.other > 0 -> "property_over_5y".also { slots.other-- }
-            else -> null
-        }
 
     private fun articleKey(reason: String): String =
         if (reason == INHERITED_REASON) "sale.realestate.exempt.inherited" else "sale.realestate.exempt.other_max"
@@ -252,8 +273,6 @@ class PropertySales2026(
         private const val INHERITED_REASON = "inherited"
         private const val GIFT = "gift"
         private val INHERITED = setOf("inheritance", "restitution")
-        private const val OVER_FIVE = "gt5"
-        private val OVER_THREE = setOf("3to5", "gt5")
     }
 }
 

@@ -1,6 +1,6 @@
 import { bffCall } from './bffcall';
 import { expect, signIn, test } from './fixtures';
-import { interview, pick, startInterview, tick, proceed } from './helpers';
+import { answerNothingAbroad, interview, pick, proceed, startInterview, tick } from './helpers';
 
 // Journey 12 (testing skill): two editors on one case. The second writer holding an old version is refused with
 // `case_changed`, and nothing the first one saved is lost; after reading again the second one can write.
@@ -13,6 +13,7 @@ test('two sessions of one person: the stale writer gets the conflict, no answer 
   await tick(page, 'На трудов договор');
   await proceed(page);
   await pick(page, 'Да'); // S2
+  await answerNothingAbroad(page); // S7
   const first = await interview(page);
   const caseId = first.case.id;
 

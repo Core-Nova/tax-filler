@@ -1,6 +1,14 @@
 import { expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { answerEmployerQuestions, heading, pick, proceed, startInterview, tick } from './helpers';
+import {
+  answerEmployerQuestions,
+  answerNothingAbroad,
+  heading,
+  pick,
+  proceed,
+  startInterview,
+  tick,
+} from './helpers';
 
 /** Fails when the page scrolls sideways (the document is wider than the window). */
 export async function expectNoSideScroll(page: Page, screen: string): Promise<void> {
@@ -18,6 +26,7 @@ export async function answerAsEmployee(page: Page): Promise<void> {
   await tick(page, 'На трудов договор');
   await proceed(page);
   await pick(page, 'Да'); // S2
+  await answerNothingAbroad(page); // S7
   await pick(page, '1'); // E1
   await answerEmployerQuestions(page);
   await pick(page, 'Не'); // S4

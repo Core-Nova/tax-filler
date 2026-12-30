@@ -52,12 +52,13 @@ data class Donation(
     val ref: String? = null,
 )
 
-/** Interest that counts for thin capitalisation, with the average debt and equity of the year. */
+/** Interest that counts for thin capitalisation, with the average debt and equity of the year. [allExpense]: every interest expense. */
 data class DebtInterest(
     val expense: BigDecimal,
     val income: BigDecimal = BigDecimal.ZERO,
     val averageDebt: BigDecimal? = null,
     val averageEquity: BigDecimal? = null,
+    val allExpense: BigDecimal? = null,
 )
 
 /** A tax loss of [year], and how much of it the years since have [used]. */

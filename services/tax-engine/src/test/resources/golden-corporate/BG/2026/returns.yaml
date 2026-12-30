@@ -81,7 +81,8 @@
       EXPENSE_TAX: '276.14',
       TOTAL_DUE: '3951.14',
     }
-  findings: [corporate.donation_not_recognised, corporate.loss_expired]
+  # one line each for several people, and only the interest under чл. 43 is known: both are said since pack 2026.6.0
+  findings: [corporate.donation_not_recognised, corporate.loss_expired, corporate.expense_pooled]
 - name: tax on expenses is owed with a loss too
   input:
     entityKind: company
@@ -218,4 +219,4 @@
       INTEREST: '866.67',
       TOTAL_DUE: '866.67',
     }
-  findings: [corporate.thin_cap_unproven]
+  findings: [corporate.thin_cap_unproven, corporate.interest_total_missing]

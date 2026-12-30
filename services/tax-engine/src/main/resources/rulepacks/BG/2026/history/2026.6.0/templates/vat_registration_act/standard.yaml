@@ -1,0 +1,76 @@
+# Act of the revenue agency that registers a person for VAT. Anchors are the labels such papers usually print; the
+# geometry is the synthetic layout of docscan_bg.samples `[verify]` against a real, consented document.
+doc_type: vat_registration_act
+layout: standard
+version: 1
+locale: bg-BG
+languages: [bul]
+validYears: any
+
+classify:
+  threshold: 0.7
+  margin: 0.15
+  form_number: null
+  title_phrases:
+    - "АКТ ЗА РЕГИСТРАЦИЯ"
+    - "ИН по ЗДДС"
+  negative_phrases:
+    - "АКТ ЗА ДЕРЕГИСТРАЦИЯ"
+    - "ФИСКАЛЕН БОН"
+    - "ФАКТУРА"
+  anchors:
+    - { text: "НАЦИОНАЛНА АГЕНЦИЯ ЗА ПРИХОДИТЕ", zone: top }
+    - { text: "Дата на регистрация", zone: middle }
+    - { text: "Основание за регистрация", zone: middle }
+  max_edit_distance: 1
+
+fields:
+  doc_number:
+    anchor: ["Номер на акта"]
+    region: right_of
+    pattern: '\d{4,16}'
+    type: text
+    max_gap: 0.6
+    ocr: { psm: 7, whitelist: "0123456789" }
+    required: true
+  doc_date:
+    anchor: "Дата на издаване"
+    region: right_of
+    type: date
+    required: true
+  recipient_name:
+    anchor: "Наименование на лицето"
+    region: right_of
+    type: text
+    required: true
+  recipient_eik:
+    anchor: "ЕИК на лицето"
+    region: right_of
+    type: eik
+    ocr: { psm: 7, whitelist: "0123456789" }
+    required: true
+  vat_number:
+    anchor: "ИН по ЗДДС"
+    region: right_of
+    pattern: '\bBG ?\d{9,10}\b'
+    type: text
+    ocr: { psm: 7, confusions: { "BC": BG, "B6": BG } }
+    required: true
+  registered_from:
+    anchor: "Дата на регистрация"
+    region: right_of
+    type: date
+    required: true
+  basis:
+    anchor: "Основание за регистрация"
+    region: right_of
+    pattern: '(?i)(?:чл|un|4n)\.? ?\d+.*'
+    type: text
+
+checks:
+  - name: registered_after_the_act
+    expr: "registered_from >= doc_date"
+    tolerance: 0
+    on_fail: flag
+
+maps_to: {}

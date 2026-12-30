@@ -27,6 +27,7 @@ object VatRules {
     const val RETURN_COUNTS = "return.counts"
     const val RETURN_TOTALS = "return.totals"
     const val RETURN_COEFFICIENT = "return.coefficient"
+    const val RETURN_ANNUAL_ADJUSTMENT = "return.annual_adjustment"
     const val VIES_REQUIRED = "vies.required"
     const val VIES_PARTNER_PREFIX = "vies.partner_prefix"
     const val VIES_TOTALS = "vies.totals"
@@ -41,6 +42,10 @@ object VatRules {
     const val REVERSE_MISSING = "reverse.missing"
     const val DOC_ISSUE_TIME = "doc.issue_time"
     const val REFUND_CELLS = "refund.cells"
+    const val REFUND_CREDIT_MONTH = "refund.credit_month"
+    const val REFUND_CREDIT_EXPIRED = "refund.credit_expired"
+    const val REFUND_LAST_MONTH = "refund.last_month"
+    const val REFUND_ADDED_CREDIT = "refund.added_credit"
 
     /** Every code this package can raise. */
     val all: Set<String> =
@@ -70,6 +75,7 @@ object VatRules {
             RETURN_COUNTS,
             RETURN_TOTALS,
             RETURN_COEFFICIENT,
+            RETURN_ANNUAL_ADJUSTMENT,
             VIES_REQUIRED,
             VIES_PARTNER_PREFIX,
             VIES_TOTALS,
@@ -84,5 +90,9 @@ object VatRules {
             REVERSE_MISSING,
             DOC_ISSUE_TIME,
             REFUND_CELLS,
+            REFUND_CREDIT_MONTH,
+            REFUND_CREDIT_EXPIRED,
+            REFUND_LAST_MONTH,
+            REFUND_ADDED_CREDIT,
         )
 }

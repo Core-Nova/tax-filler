@@ -15,6 +15,7 @@ import {
 import { goInApp } from './i18n';
 import {
   answerEmployerQuestions,
+  answerNothingAbroad,
   bff,
   pick,
   proceed,
@@ -149,6 +150,7 @@ export async function answerEmployeeWithChildren(page: Page): Promise<void> {
   await tick(page, 'На трудов договор');
   await proceed(page);
   await pick(page, 'Да'); // S2
+  await answerNothingAbroad(page); // S7
   await pick(page, '1'); // E1
   await answerEmployerQuestions(page); // E4 yes, E5 no
   await pick(page, 'Не'); // S4
@@ -163,13 +165,16 @@ export async function answerCivilFreelancer(page: Page, income: string): Promise
   await tick(page, 'Свободна практика или граждански договор');
   await proceed(page);
   await pick(page, 'Да'); // S2
+  await answerNothingAbroad(page); // S7
   await tick(page, 'Граждански договори'); // F1
   await proceed(page);
   await tick(page, 'Частни лица'); // F2
   await proceed(page);
   await pick(page, 'Да'); // F3 pays own social security
+  await pick(page, 'Пенсия и здраве'); // F3A
   await pick(page, 'Не'); // F4 no advance tax
   await typeAnswer(page, income); // F5
+  await pick(page, 'Не, върху друга сума'); // F6A
   await typeAnswer(page, '1000'); // F6 monthly insurable income
   await typeAnswer(page, '12'); // F7 months
   await pick(page, 'Не'); // S4
@@ -470,7 +475,8 @@ export async function answerAsEmployeeWithDonations(page: Page): Promise<void> {
   for (let i = 0; i < 30; i += 1) {
     const heading = await page.getByRole('heading', { level: 1 }).innerText();
     if (heading === 'Готово с този раздел') return;
-    if (/колко работодатели/i.test(heading)) await pick(page, '2');
+    if (/големи заеми/i.test(heading)) await answerNothingAbroad(page);
+    else if (/колко работодатели/i.test(heading)) await pick(page, '2');
     else if (/дарения/i.test(heading)) await pick(page, 'Да');
     else await pick(page, i === 0 ? 'Да' : 'Не');
   }

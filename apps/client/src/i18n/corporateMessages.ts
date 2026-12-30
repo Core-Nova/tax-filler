@@ -201,9 +201,12 @@ export const corporateMessages = {
     'firm.corp.field.donations.amount': 'Сума',
     'firm.corp.field.donations.ref': 'Бележка',
     'firm.corp.hint.donations.ref': 'Например номер на договора. Без имена на хора.',
-    'firm.corp.field.interest.expense': 'Разходи за лихви',
+    'firm.corp.field.interest.expense': 'Лихви, за които важи ограничението',
     'firm.corp.hint.interest.expense':
       'Без лихвите по банков заем и лизинг, освен ако има свързано лице.',
+    'firm.corp.field.interest.allExpense': 'Всички разходи за лихви',
+    'firm.corp.hint.interest.allExpense':
+      'И банковите, и лизинговите. С тях се намира резултатът преди лихви.',
     'firm.corp.field.interest.income': 'Приходи от лихви',
     'firm.corp.field.interest.averageDebt': 'Среден привлечен капитал',
     'firm.corp.hint.interest.averageDebt': 'Средно от началото и края на годината.',
@@ -247,7 +250,7 @@ export const corporateMessages = {
     'firm.corp.field.expenseTax.publicDebts':
       'Има ли фирмата публични задължения, подлежащи на принудително изпълнение?',
     'firm.corp.hint.expenseTax.publicDebts':
-      'При такива задължения застраховките и осигуровките не са освободени.',
+      'При такива задължения осигуровките, застраховките и ваучерите за храна не са освободени.',
     'firm.corp.field.expenseTax.taxedByCompany':
       'Избрала ли е фирмата да плаща данък върху разходите за личното ползване?',
     'firm.corp.hint.expenseTax.taxedByCompany': 'Иначе ползването е доход на човека.',
@@ -255,15 +258,16 @@ export const corporateMessages = {
     'firm.corp.field.social.amount': 'Разход за годината',
     'firm.corp.field.social.personMonths': 'Човекомесеци',
     'firm.corp.hint.social.personMonths':
-      'Брой хора по месеци, например 5 души за 12 месеца са 60. От тях зависи освободената сума.',
+      'Брой хора по месеци, например 5 души за 12 месеца са 60. На един ред въвеждай само хора с еднаква сума всеки месец: неизползваният лимит на един не важи за друг.',
     'firm.corp.field.social.ref': 'Бележка',
     'firm.corp.field.personalUse.kind': 'Вид',
     'firm.corp.field.personalUse.cost': 'Разходи за актива за годината',
     'firm.corp.hint.personalUse.cost': 'Гориво, ремонт, застраховка, амортизация и други.',
     'firm.corp.field.personalUse.method': 'Как се определя личният дял',
-    'firm.corp.field.personalUse.privateUnits': 'Лични километри или часове',
-    'firm.corp.hint.personalUse.privateUnits': 'От пътната книжка или отчета за ползване.',
-    'firm.corp.field.personalUse.totalUnits': 'Общо километри или часове',
+    'firm.corp.field.personalUse.privateUnits': 'Лични километри, часове или квадратни метри',
+    'firm.corp.hint.personalUse.privateUnits':
+      'От пътната книжка, отчета за ползване или площта. За имот, ползван изцяло лично, двете числа са равни.',
+    'firm.corp.field.personalUse.totalUnits': 'Общо километри, часове или квадратни метри',
     'firm.corp.field.personalUse.ref': 'Бележка',
     'firm.corp.field.advances.kind': 'Вид на вноските',
     'firm.corp.field.advances.declared': 'Декларирани вноски',
@@ -307,8 +311,10 @@ export const corporateMessages = {
     'firm.corp.hint.sizeFacts.category': 'Ако е известна, не са нужни по-стари години.',
     'firm.corp.field.sizeFacts.publicInterest': 'Предприятие от обществен интерес',
     'firm.corp.field.sizeFacts.publicBenefit': 'ЮЛНЦ в обществена полза',
-    'firm.corp.field.sizeFacts.financingReceived': 'Получено финансиране през годината',
-    'firm.corp.hint.sizeFacts.financingReceived': 'Само за ЮЛНЦ в обществена полза.',
+    'firm.corp.field.sizeFacts.adoptionMediation': 'Посредничи при международно осиновяване',
+    'firm.corp.field.sizeFacts.financingReceived': 'Финансиране, получено или неусвоено',
+    'firm.corp.hint.sizeFacts.financingReceived':
+      'Само за ЮЛНЦ в обществена полза: полученото през годината плюс неусвоеното към 31 декември от предишни години.',
 
     'firm.corp.picker': 'Добави преобразуване',
     'firm.corp.picker.computed': 'Изчислява се от другите данни и не се въвежда тук.',
@@ -325,7 +331,7 @@ export const corporateMessages = {
     'firm.corp.direction.DECREASE': 'Намалява',
     'firm.corp.direction.': 'Преобразуване',
     'firm.corp.method.FLAT': 'Твърд процент от разходите',
-    'firm.corp.method.UNITS': 'По километри или часове',
+    'firm.corp.method.UNITS': 'По километри, часове или площ',
 
     'firm.corp.depreciation': 'Счетоводна и данъчна амортизация',
     'firm.corp.depreciation.asset': 'Актив',
@@ -365,6 +371,7 @@ export const corporateMessages = {
     'firm.corp.withholding.tax': 'Данък',
     'firm.corp.withholding.net': 'Нетно',
     'firm.corp.withholding.quarter': '{period}: данък {tax}',
+    'firm.corp.withholding.yearly': 'За цялата година',
     'firm.corp.withholding.byHand':
       'Образец 4001 се попълва и подава от човек в портала на НАП. Файл не се създава.',
     'firm.corp.size': 'Категория на предприятието',
@@ -677,9 +684,12 @@ export const corporateMessages = {
     'firm.corp.field.donations.amount': 'Amount',
     'firm.corp.field.donations.ref': 'Note',
     'firm.corp.hint.donations.ref': 'For example a contract number. No names of people.',
-    'firm.corp.field.interest.expense': 'Interest expense',
+    'firm.corp.field.interest.expense': 'Interest under the limit',
     'firm.corp.hint.interest.expense':
       'Without interest on bank loans and leases, unless a related party is involved.',
+    'firm.corp.field.interest.allExpense': 'All interest expense',
+    'firm.corp.hint.interest.allExpense':
+      'Bank and lease interest too. It gives the result before interest.',
     'firm.corp.field.interest.income': 'Interest income',
     'firm.corp.field.interest.averageDebt': 'Average debt',
     'firm.corp.hint.interest.averageDebt': 'The average of the start and the end of the year.',
@@ -723,7 +733,8 @@ export const corporateMessages = {
     'firm.corp.hint.expenseTax.representative': 'For example guests and business lunches.',
     'firm.corp.field.expenseTax.publicDebts':
       'Does the company have public debts that can be enforced?',
-    'firm.corp.hint.expenseTax.publicDebts': 'With such debts, insurance is not exempt.',
+    'firm.corp.hint.expenseTax.publicDebts':
+      'With such debts, insurance and food vouchers are not exempt.',
     'firm.corp.field.expenseTax.taxedByCompany':
       'Did the company choose to pay the tax on expenses for the private use?',
     'firm.corp.hint.expenseTax.taxedByCompany': 'Otherwise the use is income of the person.',
@@ -731,15 +742,16 @@ export const corporateMessages = {
     'firm.corp.field.social.amount': 'Expense of the year',
     'firm.corp.field.social.personMonths': 'Person-months',
     'firm.corp.hint.social.personMonths':
-      'People times months: 5 people for 12 months are 60. The exempt amount depends on them.',
+      'People times months, for example 5 people for 12 months are 60. One line may hold only people with the same amount every month: the unused limit of one does not count for another.',
     'firm.corp.field.social.ref': 'Note',
     'firm.corp.field.personalUse.kind': 'Kind',
     'firm.corp.field.personalUse.cost': 'Cost of the asset in the year',
     'firm.corp.hint.personalUse.cost': 'Fuel, repairs, insurance, depreciation and so on.',
     'firm.corp.field.personalUse.method': 'How the private share is found',
-    'firm.corp.field.personalUse.privateUnits': 'Private kilometres or hours',
-    'firm.corp.hint.personalUse.privateUnits': 'From the log of the car or of the use.',
-    'firm.corp.field.personalUse.totalUnits': 'All kilometres or hours',
+    'firm.corp.field.personalUse.privateUnits': 'Private kilometres, hours or square metres',
+    'firm.corp.hint.personalUse.privateUnits':
+      'From the log of the car or of the use, or the area. For a property used only privately the two numbers are equal.',
+    'firm.corp.field.personalUse.totalUnits': 'All kilometres, hours or square metres',
     'firm.corp.field.personalUse.ref': 'Note',
     'firm.corp.field.advances.kind': 'Kind of instalments',
     'firm.corp.field.advances.declared': 'Instalments declared',
@@ -785,8 +797,10 @@ export const corporateMessages = {
     'firm.corp.hint.sizeFacts.category': 'When it is known, older years are not needed.',
     'firm.corp.field.sizeFacts.publicInterest': 'Public-interest entity',
     'firm.corp.field.sizeFacts.publicBenefit': 'Non-profit for the public benefit',
-    'firm.corp.field.sizeFacts.financingReceived': 'Financing received in the year',
-    'firm.corp.hint.sizeFacts.financingReceived': 'Only for a non-profit for the public benefit.',
+    'firm.corp.field.sizeFacts.adoptionMediation': 'Mediates in international adoption',
+    'firm.corp.field.sizeFacts.financingReceived': 'Financing received or not yet used',
+    'firm.corp.hint.sizeFacts.financingReceived':
+      'Only for a non-profit for the public benefit: received in the year plus what earlier years left unused on 31 December.',
 
     'firm.corp.picker': 'Add an adjustment',
     'firm.corp.picker.computed': 'Computed from the other figures and not entered here.',
@@ -804,7 +818,7 @@ export const corporateMessages = {
     'firm.corp.direction.DECREASE': 'Decreases',
     'firm.corp.direction.': 'Adjustment',
     'firm.corp.method.FLAT': 'A fixed percentage of the cost',
-    'firm.corp.method.UNITS': 'By kilometres or hours',
+    'firm.corp.method.UNITS': 'By kilometres, hours or area',
 
     'firm.corp.depreciation': 'Accounting and tax depreciation',
     'firm.corp.depreciation.asset': 'Asset',
@@ -844,6 +858,7 @@ export const corporateMessages = {
     'firm.corp.withholding.tax': 'Tax',
     'firm.corp.withholding.net': 'Net',
     'firm.corp.withholding.quarter': '{period}: tax {tax}',
+    'firm.corp.withholding.yearly': 'For the whole year',
     'firm.corp.withholding.byHand':
       'A person fills in and files form 4001 in the portal of the tax authority. No file is made.',
     'firm.corp.size': 'Category of the enterprise',

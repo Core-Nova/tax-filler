@@ -48,25 +48,32 @@ class ParameterSetTest {
     }
 
     @Test
-    fun `amounts converted from BGN, the discount and the relief order are provisional`() {
-        val provisional =
-            listOf(
-                "relief.working_capacity.amount",
-                "relief.children.one",
-                "relief.children.two",
-                "relief.children.three_plus",
-                "relief.children_disabled.amount",
-                "relief.home_repair.cap",
-                "relief.mortgage.principal_cap",
-                "credit.cashless.rate",
-                "credit.cashless.cap",
-                "discount.rate",
-                "discount.cap",
-                "relief.order",
-                "relief.blocked_by_public_debts",
-            )
-        provisional.forEach { set.get(it).provisional shouldBe true }
+    fun `the amounts of 2026 are confirmed, and what is our reading of the act stays provisional`() {
+        // read in the NRA handbook on ЗДДФЛ 2026 and in ЗБДОО 2026 (L3-18)
+        listOf(
+            "relief.working_capacity.amount",
+            "relief.children.one",
+            "relief.children.two",
+            "relief.children.three_plus",
+            "relief.children_disabled.amount",
+            "relief.home_repair.cap",
+            "relief.mortgage.principal_cap",
+            "credit.cashless.rate",
+            "credit.cashless.cap",
+            "discount.rate",
+            "discount.cap",
+            "selfinsured.income.min",
+            "selfinsured.income.max",
+        ).forEach { key ->
+            set.parameters
+                .filter { it.key == key }
+                .map { it.provisional }
+                .toSet() shouldBe setOf(false)
+        }
+        val provisional = listOf("relief.order", "relief.blocked_by_public_debts", "selfinsured.employment_cap")
         set.parameters.filter { it.provisional }.map { it.key } shouldContainAll provisional
+        // the children amounts of 2026 rest on the State Budget Act, not on чл. 22в alone
+        set.get("relief.children.one").article shouldBe "ЗДДФЛ чл. 22в; § 3 ПЗР ЗДБРБ 2026"
         set.get("relief.children.one").value shouldBe BigDecimal("3067.75")
         // the expense rates per income code are the code table of Appendix 3 (2025 edition), not provisional
         listOf("301", "3011", "302", "303", "304", "305", "3061", "306", "307", "401", "402", "403").forEach {
@@ -108,10 +115,11 @@ class ParameterSetTest {
     fun `a reader remembers only the provisional parameters it was asked for`() {
         val reader = ParameterReader(set)
         reader.number("rate.annual")
-        reader.article("discount.rate")
+        reader.article("relief.order")
         reader.provisionalUsed() shouldBe emptyList()
-        reader.number("discount.rate")
+        reader.number("employment.seafarer_base_percent")
         reader.numberOrNull("relief.children_disabled.amount") shouldBe BigDecimal("6135.50")
-        reader.provisionalUsed() shouldBe listOf("discount.rate", "relief.children_disabled.amount")
+        reader.list("relief.order")
+        reader.provisionalUsed() shouldBe listOf("employment.seafarer_base_percent", "relief.order")
     }
 }

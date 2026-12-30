@@ -250,7 +250,7 @@ municipality's notice, not compute them.
 
 ### Vehicle tax
 
-- No declaration for vehicles in the Bulgarian police register. Declare within 2 months when inherited, co-owned, with an owner without address
+- No declaration for vehicles in the Bulgarian police register. Declare within 2 months (inherited: 6 months from the death, чл. 54, ал. 4 with чл. 32) when inherited, co-owned, with an owner without address
   here, or when claiming an exemption (чл. 54, ал. 3, 4).
 - New vehicles: pay within 2 months, 1/12 for each month left. Electric cars are exempt (чл. 58, ал. 2).
 - Unpaid tax blocks the yearly technical inspection (чл. 60, ал. 6).

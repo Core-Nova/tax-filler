@@ -25,6 +25,7 @@ private fun selfInsured(
             "F1" to "civil",
             "F2" to listOf("individuals"),
             "F3" to "yes",
+            "F3A" to "pension_health",
             "F4" to "none",
             "F5" to gross,
             "F6" to advance,

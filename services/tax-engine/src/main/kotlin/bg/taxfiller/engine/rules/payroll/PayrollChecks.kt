@@ -64,10 +64,9 @@ class PayrollChecks(
 
     private fun resultChecks(): Map<String, Boolean> {
         val insurable = computed.insurable
-        val least = insurable.floor.min(insurable.capLeft)
         val sheetNet = input.comparison.sheetNet
         return mapOf(
-            "P04" to (insurable.amount < least || insurable.amount > insurable.capLeft),
+            "P04" to (insurable.amount < insurable.least || insurable.amount > insurable.capLeft),
             "P07" to (sheetNet != null && sheetNet.compareTo(computed.totals.net) != 0),
             "P08" to (computed.totals.net.signum() < 0 || input.deductions.any { pack.deduction(it.kind)?.consent == true && !it.consent }),
         )

@@ -57,7 +57,7 @@ class EngineApiTest {
                 jsonPath("$.question.text.en") { exists() }
                 jsonPath("$.question.options[6].exclusive") { value(true) }
                 jsonPath("$.done") { value(false) }
-                jsonPath("$.packVersion") { value("2026.5.1") }
+                jsonPath("$.packVersion") { value("2026.6.0") }
             }
     }
 
@@ -88,10 +88,10 @@ class EngineApiTest {
             .post("/v1/BG/2026/interview/next") {
                 header("Authorization", bearer())
                 contentType = MediaType.APPLICATION_JSON
-                content = """{"answers":{"S1":["employed"],"S2":"yes","S3":"no"}}"""
+                content = """{"answers":{"S1":["employed"],"S2":"yes","S7":["none"],"S3":"no"}}"""
             }.andExpect {
                 jsonPath("$.question.key") { value("E1") }
-                jsonPath("$.progress.answered") { value(3) }
+                jsonPath("$.progress.answered") { value(4) }
             }
     }
 

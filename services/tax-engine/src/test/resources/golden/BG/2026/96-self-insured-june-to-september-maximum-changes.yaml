@@ -44,4 +44,4 @@ expected:
   /tax/due: '1254.71'
   /tax/discount/amount: '62.74'
   /tax/discount/toPayAfter: '1191.97'
-issueCodes: []
+issueCodes: [selfinsured_kind_missing]

@@ -63,6 +63,7 @@ data class CivilRequest(
     val selfInsured: Boolean,
     val withholdInFourthQuarter: Boolean,
     val earlierInsurable: BigDecimal,
+    val reducedCapacity: Boolean = false,
 )
 
 /** The insured person as declaration 1 names them (personal data: never logged, never in an event). */
@@ -172,6 +173,8 @@ data class InsurableIncome(
     val capLeft: BigDecimal,
     val amount: BigDecimal,
     val reason: String,
+    /** The part of [pay] that comes on top of the minimum: social expenses. */
+    val outsideFloor: BigDecimal = BigDecimal.ZERO,
 )
 
 data class IncomeTax(
@@ -240,6 +243,7 @@ data class ComputedCivil(
     val payerCost: BigDecimal,
     val verify: List<EngineNote>,
     val notChecked: List<EngineNote>,
+    val findings: List<PayrollFinding> = emptyList(),
 )
 
 /** The fields of one declaration 1 by number. */

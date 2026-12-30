@@ -37,6 +37,7 @@ class VatDtoMapper(
                 period = data.month.toString(),
                 enteredCells = data.enteredCells,
                 carriedCredit = data.carriedCredit,
+                carriedCreditMonth = data.carriedCreditMonth,
                 checked = data.checked,
                 approved = data.approved,
                 closed = data.closed,

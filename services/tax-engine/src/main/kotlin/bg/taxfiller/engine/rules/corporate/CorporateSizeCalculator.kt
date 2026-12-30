@@ -22,14 +22,14 @@ class CorporateSizeCalculator(
         val category = categories(own, input.category?.let(::indexOf) ?: own.first())
         val current = sizes[category[own.lastIndex]]
         val audit = audit(input, ends.last(), current)
-        val simplified =
-            input.entityKind == rules.simplified.entityKind && !audit.required && ends.last().netSales <= rules.simplified.netSales
+        val unaudited = input.entityKind == rules.simplified.entityKind && !audit.required
+        val simplified = unaudited && ends.last().netSales <= rules.simplified.netSales
         return CorporateSizeComputed(
             category = current.category,
             name = current.name,
             nextYearCategory = sizes[category.last()].category,
             prepares = if (simplified) rules.simplified.prepares else current.prepares,
-            publishes = if (simplified) rules.simplified.publishes else current.publishes,
+            publishes = if (unaudited) rules.simplified.publishes else current.publishes,
             years = ends.mapIndexed { i, end -> CorporateSizeYear(end.year, sizes[own[i]].category, sizes[category[i]].category) },
             audit = audit,
             legalRef = rules.legalRef,
@@ -47,7 +47,10 @@ class CorporateSizeCalculator(
                 passed(it.limits, end).size < it.limits.passes
         }
 
-    /** The category of each year and, last, of the year after them: two years in a row above or below move it, from the third on. */
+    /**
+     * The category of each year and, last, of the year after them: two years in a row above or below move it, from the third on. When
+     * the two are in different categories the last one decides (ЗСч чл. 20, ал. 2).
+     */
     private fun categories(
         own: List<Int>,
         first: Int,
@@ -58,8 +61,7 @@ class CorporateSizeCalculator(
             soFar +
                 when {
                     two.size < 2 -> before
-                    two.all { it > before } -> two.min()
-                    two.all { it < before } -> two.max()
+                    two.all { it > before } || two.all { it < before } -> two.last()
                     else -> before
                 }
         }
@@ -84,8 +86,8 @@ class CorporateSizeCalculator(
         val rule = rules.audit
         val asSmall = if (size.category == rule.category) passed(rule.small, end) else emptyList()
         val asBenefit = if (benefits(input)) passed(rule.publicBenefit, end, input.financingReceived) else emptyList()
-        val required =
-            size.auditAlways || input.publicInterest || asSmall.size >= rule.small.passes || asBenefit.size >= rule.publicBenefit.passes
+        val always = size.auditAlways || input.publicInterest || (benefits(input) && input.adoptionMediation)
+        val required = always || asSmall.size >= rule.small.passes || asBenefit.size >= rule.publicBenefit.passes
         return CorporateAudit(
             required = required,
             passed = (asSmall + asBenefit).distinct(),
@@ -103,7 +105,7 @@ class CorporateSizeCalculator(
                     input.category == null
             },
             pack.book.finding(CorporateRules.SIZE_FINANCING_MISSING, field = "financingReceived").takeIf {
-                benefits(input) && input.financingReceived == null
+                benefits(input) && !input.adoptionMediation && input.financingReceived == null
             },
         )
 

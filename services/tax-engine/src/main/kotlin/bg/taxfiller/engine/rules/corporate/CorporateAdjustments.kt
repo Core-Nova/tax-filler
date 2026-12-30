@@ -51,14 +51,18 @@ class CorporateAdjustments(
         return CorporatePart(listOf(line), listOf(pack.book.finding(CorporateRules.DONATION_NOT_RECOGNISED, field = "donations")))
     }
 
-    /** Interest that is not recognised because the company lives on loans; not when the debt is small beside the equity. */
+    /**
+     * Interest that is not recognised because the company lives on loans; not when the debt is small beside the equity. The interest is the
+     * regulated one, the result it is measured against is the one before all interest (ЗКПО чл. 43, ал. 1 and 4).
+     */
     fun thinCapitalisation(
         interest: CorporateInterest,
         accountingResult: BigDecimal,
     ): CorporatePart {
         val rules = pack.main.interest
         val net = interest.expense - interest.income
-        val beforeInterest = (accountingResult + net).max(Amounts.NONE)
+        val borrowing = (interest.allExpense ?: interest.expense) - interest.income
+        val beforeInterest = (accountingResult + borrowing).max(Amounts.NONE)
         val refused = (net - share(beforeInterest, rules.resultPercent)).max(Amounts.NONE)
         val debt = interest.averageDebt
         val equity = interest.averageEquity
@@ -68,7 +72,10 @@ class CorporateAdjustments(
         val findings =
             listOfNotNull(
                 pack.book.finding(CorporateRules.THIN_CAP_UNPROVEN, field = "interest").takeIf { !ratioKnown && amount.signum() > 0 },
-                pack.book.finding(CorporateRules.INTEREST_LIMIT, field = "interest").takeIf { net > rules.limitNetCost },
+                pack.book.finding(CorporateRules.INTEREST_LIMIT, field = "interest").takeIf { borrowing > rules.limitNetCost },
+                pack.book
+                    .finding(CorporateRules.INTEREST_TOTAL_MISSING, field = "interest")
+                    .takeIf { interest.allExpense == null && amount.signum() > 0 },
             )
         val def = requireNotNull(pack.adjustment(CorporateComputedAdjustments.THIN_CAPITALISATION))
         val lines =

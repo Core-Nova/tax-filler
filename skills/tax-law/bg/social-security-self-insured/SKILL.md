@@ -44,12 +44,15 @@ year. The equalisation must apply each month's own minimum and maximum.
 
 ## Annual equalisation, in words
 
-1. Take annual taxable income from self-insured activity (after statutory expenses).
-2. Subtract income on which advance contributions were already paid.
-3. Cap the result so that total insurable income, including employment income
-   insured elsewhere, does not exceed the sum of monthly maxima for months worked.
-4. Apply the pension and health rates to the capped remainder: that is the
-   contribution still due.
+1. Take annual taxable income from self-insured activity (after statutory expenses; not the unprocessed produce of a
+   registered farmer, codes 301 and 3011, and no subsidies).
+2. Divide it by the months of activity and hold **each month** between its own minimum and maximum (КСО чл. 6, ал. 9), then add the
+   months up. Limiting the year by the sums of the minima and maxima is wrong when they change during the year.
+3. Income insured elsewhere counts first: the total of a month may not exceed that month's maximum (ал. 11). This needs the
+   insurable income of the employment per month; the product does not have it, computes an estimate and sends the person
+   to an accountant. Whether the minimum applies in a month that also has employment is `[verify]`.
+4. Apply the rates of the chosen insurance: pension and health; also 3.5% sickness and maternity by choice (чл. 4, ал. 4); health
+   alone for a pensioner who did not choose pension insurance (чл. 4, ал. 6). Less the advance contributions, that is what is still due.
 5. Deduct all contributions for the year from the tax base, then compute tax.
 
 Steps 3–5 are circular with the tax computation only in appearance; the form
@@ -66,6 +69,6 @@ instructions fix the order. Follow them exactly and test against worked NRA exam
   certificate under чл. 45, ал. 5 for business income (the forms' notes; чл. 45, ал. 6, read on lex.bg).
   The product then expects no payer document: the person types the income per code
   (`own_business_income`, DX16) and the contributions come from the chosen monthly insurable income
-  (F6, F7) and the yearly equalisation, never from the entries, so nothing is counted twice.
+  (F3A, F6A, F6, F7, F7A) and the yearly equalisation, never from the entries, so nothing is counted twice.
 - The equalisation is the most error-prone part of a freelancer's return. It
   deserves its own review screen showing the table row by row.

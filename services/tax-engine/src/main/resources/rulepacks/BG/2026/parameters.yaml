@@ -21,7 +21,8 @@ parameters:
   # Statutory expenses by income code (skills/tax-law/bg-income-types-and-rates). Codes and rates are the code table of
   # Appendix 3 (образец 2031, 2025 edition: "за доходи с код 301 и 3011 - 60 на сто; за доходи с код от 302 до 305 и 3061 -
   # 40 на сто; за доходи с код 306 и 307 - 25 на сто") and of Appendix 4 (codes 401 to 403, чл. 31: 10%). The subsidy code
-  # of 302 is not in the copy we read and is not listed [verify]. 3061 is a lawyer's income: 40%, in the 302-305 column of
+  # of 302 is not in the copy we read and is not listed [verify]. 3061 is a lawyer's income and, from 1 January 2026 (чл. 29, ал. 1,
+  # т. 2, б. "г", ДВ 30/2026), a notary's ([verify] the notary's code on the 2026 Appendix 3): 40%, in the 302-305 column of
   # Appendix 3 Part II although the certificate (образец № 3) puts it in its "306 и 307" column.
   - { key: income.codes.business, list: ['301', '3011', '302', '303', '304', '305', '3061', '306', '307'], unit: list, article: 'ЗДДФЛ чл. 29; Приложение 3', provisional: false }
   - { key: income.codes.rent, list: ['401', '402', '403'], unit: list, article: 'ЗДДФЛ чл. 31; Приложение 4', provisional: false }
@@ -31,7 +32,7 @@ parameters:
   - { key: expense.code.303, value: '40', unit: percent, article: 'ЗДДФЛ чл. 29, ал. 1, т. 2', provisional: false }
   - { key: expense.code.304, value: '40', unit: percent, article: 'ЗДДФЛ чл. 29, ал. 1, т. 2', provisional: false }
   - { key: expense.code.305, value: '40', unit: percent, article: 'ЗДДФЛ чл. 29, ал. 1, т. 2', provisional: false }
-  - { key: expense.code.3061, value: '40', unit: percent, article: 'ЗДДФЛ чл. 29, ал. 1, т. 2', provisional: false }
+  - { key: expense.code.3061, value: '40', unit: percent, article: 'ЗДДФЛ чл. 29, ал. 1, т. 2, б. "г"', provisional: false }
   - { key: expense.code.306, value: '25', unit: percent, article: 'ЗДДФЛ чл. 29, ал. 1, т. 3', provisional: false }
   - { key: expense.code.307, value: '25', unit: percent, article: 'ЗДДФЛ чл. 29, ал. 1, т. 3', provisional: false }
   - { key: expense.code.401, value: '10', unit: percent, article: 'ЗДДФЛ чл. 31', provisional: false }
@@ -52,6 +53,8 @@ parameters:
   - { key: income.code.civil, unit: reference, text: '307', article: 'Приложение 3, код 307', provisional: false }
   - { key: income.code.profession, unit: reference, text: '306', article: 'Приложение 3, код 306', provisional: false }
   - { key: income.code.lawyer, unit: reference, text: '3061', article: 'Приложение 3, код 3061', provisional: false }
+  # craft not under the patent tax (чл. 29, ал. 1, т. 2, б. "в")
+  - { key: income.code.craft, unit: reference, text: '305', article: 'Приложение 3, код 305', provisional: false }
   - { key: income.code.royalties, unit: reference, text: '304', article: 'Приложение 3, код 304', provisional: false }
   - { key: income.code.farming.registered, unit: reference, text: '301', article: 'Приложение 3, код 301', provisional: false }
   - { key: income.code.farming.other, unit: reference, text: '302', article: 'Приложение 3, код 302', provisional: false }
@@ -77,11 +80,13 @@ parameters:
   - { key: employment.codes, list: ['101', '102', '103'], unit: list, article: 'Образец № 1 по чл. 45, ал. 1 ЗДДФЛ', provisional: false }
   - { key: employment.code.seafarer, unit: reference, text: '103', article: 'Образец № 1 по чл. 45, ал. 1 ЗДДФЛ', provisional: false }
 
-  # Order the reliefs reduce the base. чл. 21 fixes only the first five, in this order: чл. 18 working_capacity,
-  # чл. 19 voluntary_pension and voluntary_insurance, чл. 20 pension_service, чл. 22в children, чл. 22г
-  # children_disabled. The law gives no place to donations (чл. 22), mortgage interest (чл. 22а) or home repair
-  # (чл. 22е): they follow, in this order, which is our choice and stays provisional. Percentage caps use the total
-  # base, so the order matters only when the base runs out.
+  # Order the reliefs reduce the base. It is our choice, not a rule of the act: чл. 21 orders the tax bases the reliefs of
+  # чл. 18, 19, 20, 22в and 22г are taken from (first the sum of the bases of чл. 25, 30, 32, 34 and 36, then the sole
+  # trader's base of чл. 28), not the reliefs among themselves (L3-14). The order here follows the order of the articles
+  # in чл. 21, then donations (чл. 22), mortgage interest (чл. 22а) and home repair (чл. 22е). Percentage caps use the total
+  # base, so the order matters only when the base runs out; it then decides the remainder of a children relief that the
+  # other parent may use. чл. 22в, ал. 4 speaks of a relief above the sum of the bases, not above what earlier
+  # reliefs left: [verify] with an accountant.
   - key: relief.order
     list: [working_capacity, voluntary_pension, voluntary_insurance, pension_service, children, children_disabled, donations, mortgage_interest, home_repair]
     unit: list
@@ -96,18 +101,20 @@ parameters:
     article: 'ЗДДФЛ чл. 23, ал. 2'
     provisional: true
 
-  # Fixed-amount reliefs, converted from BGN
-  - { key: relief.working_capacity.amount, value: '4049.43', unit: EUR, article: 'ЗДДФЛ чл. 18', provisional: true } # 7 920 лв
-  - { key: relief.children.one, value: '3067.75', unit: EUR, article: 'ЗДДФЛ чл. 22в', provisional: true } # 6 000 лв
-  - { key: relief.children.two, value: '6135.50', unit: EUR, article: 'ЗДДФЛ чл. 22в', provisional: true } # 12 000 лв
-  - { key: relief.children.three_plus, value: '9203.25', unit: EUR, article: 'ЗДДФЛ чл. 22в', provisional: true } # 18 000 лв
-  - { key: relief.children.tier_max, value: '3', unit: count, article: 'ЗДДФЛ чл. 22в', provisional: true }
-  # per child with a disability of 50% or more; verify against the 2026 State Budget Act (NRA handbook 2026, fiche II.II.8)
-  - { key: relief.children_disabled.amount, value: '6135.50', unit: EUR, article: 'ЗДДФЛ чл. 22г', provisional: true }
+  # Fixed-amount reliefs of 2026, stated in euro by the NRA handbook on ЗДДФЛ 2026 (fiches II.II.1, 6, 7, 8 and 10). The
+  # children amounts are those of § 3 of the transitional provisions of the State Budget Act 2026 (ЗДБРБ 2026, ДВ 69/2026):
+  # without it чл. 22в alone gives 102.26 / 204.52 / 306.78
+  - { key: relief.working_capacity.amount, value: '4049.43', unit: EUR, article: 'ЗДДФЛ чл. 18, ал. 1', provisional: false } # 7 920 лв
+  - { key: relief.children.one, value: '3067.75', unit: EUR, article: 'ЗДДФЛ чл. 22в; § 3 ПЗР ЗДБРБ 2026', provisional: false } # 6 000 лв
+  - { key: relief.children.two, value: '6135.50', unit: EUR, article: 'ЗДДФЛ чл. 22в; § 3 ПЗР ЗДБРБ 2026', provisional: false } # 12 000 лв
+  - { key: relief.children.three_plus, value: '9203.25', unit: EUR, article: 'ЗДДФЛ чл. 22в; § 3 ПЗР ЗДБРБ 2026', provisional: false } # 18 000 лв
+  - { key: relief.children.tier_max, value: '3', unit: count, article: 'ЗДДФЛ чл. 22в', provisional: false }
+  # per child with a disability of 50% or more (NRA handbook 2026, fiche II.II.8)
+  - { key: relief.children_disabled.amount, value: '6135.50', unit: EUR, article: 'ЗДДФЛ чл. 22г; § 3 ПЗР ЗДБРБ 2026', provisional: false }
   # the cap is per home (not per person) and shared by all co-owners of that home: their reliefs together cannot exceed it
   # (NRA handbook 2026, fiche II.II.10); a co-owner who shares it names his part in answer L9C
-  - { key: relief.home_repair.cap, value: '1022.58', unit: EUR, article: 'ЗДДФЛ чл. 22е', provisional: true } # 2 000 лв
-  - { key: relief.mortgage.principal_cap, value: '51129.19', unit: EUR, article: 'ЗДДФЛ чл. 22а', provisional: true } # 100 000 лв
+  - { key: relief.home_repair.cap, value: '1022.58', unit: EUR, article: 'ЗДДФЛ чл. 22е', provisional: false } # 2 000 лв
+  - { key: relief.mortgage.principal_cap, value: '51129.19', unit: EUR, article: 'ЗДДФЛ чл. 22а', provisional: false } # 100 000 лв
 
   # Reliefs capped by a share of the sum of the annual tax bases (form row 1, before any relief; чл. 19 and чл. 22)
   - { key: relief.voluntary_pension.cap_percent, value: '10', unit: percent, article: 'ЗДДФЛ чл. 19, ал. 1', provisional: false }
@@ -122,13 +129,15 @@ parameters:
   # bought-back pension service has no cap other than the base; the entry only carries the article
   - { key: relief.pension_service, unit: reference, article: 'ЗДДФЛ чл. 20', provisional: false }
 
-  # Credit against the tax due (чл. 22д): 1% of the tax, capped at 500 лв [verify]
-  - { key: credit.cashless.rate, value: '1', unit: percent, article: 'ЗДДФЛ чл. 22д', provisional: true }
-  - { key: credit.cashless.cap, value: '255.65', unit: EUR, article: 'ЗДДФЛ чл. 22д', provisional: true } # 500 лв
+  # Credit against the tax due (чл. 22д): 1% of the tax, capped at EUR 255.65 (NRA handbook 2026, fiche II.II.9)
+  - { key: credit.cashless.rate, value: '1', unit: percent, article: 'ЗДДФЛ чл. 22д', provisional: false }
+  - { key: credit.cashless.cap, value: '255.65', unit: EUR, article: 'ЗДДФЛ чл. 22д', provisional: false } # 500 лв
 
-  # 5% early-filing discount: 5% of the whole tax to pay (form Part IV row 9), cap 500 лв / EUR 255.65; paragraph [verify]
-  - { key: discount.rate, value: '5', unit: percent, article: 'ЗДДФЛ чл. 53, ал. 6', provisional: true }
-  - { key: discount.cap, value: '255.65', unit: EUR, article: 'ЗДДФЛ чл. 53, ал. 6', provisional: true }
+  # 5% early-filing discount: 5% of the whole tax to pay (form Part IV row 9), cap EUR 255.65 (чл. 53, ал. 6;
+  # NRA handbook 2026). Only for a return filed electronically and paid by 31 March, without enforceable public debts: the
+  # step text of the discount says so
+  - { key: discount.rate, value: '5', unit: percent, article: 'ЗДДФЛ чл. 53, ал. 6', provisional: false }
+  - { key: discount.cap, value: '255.65', unit: EUR, article: 'ЗДДФЛ чл. 53, ал. 6', provisional: false }
 
   # Quick estimate (POST /v1/estimate): the range around the tax due the UI shows as "about"
   - { key: estimate.band_percent, value: '10', unit: percent, article: 'Ориентировъчна оценка, не е правна норма', provisional: true }
@@ -170,23 +179,36 @@ parameters:
   - { key: sale.code.financial, unit: reference, text: '508', article: 'Образец 2051, Таблица 2', provisional: true }
   - { key: sale.code.crypto, unit: reference, text: '5082', article: 'Образец 2051, Таблица 2', provisional: true }
   - { key: sale.code.forex, unit: reference, text: '509', article: 'Образец 2051, Таблица 2', provisional: true }
-  # Shares, fund units, rights and government securities traded on a regulated market (чл. 152, ал. 1 и 2 ЗПФИ: EU/EEA),
-  # fund redemptions and tender offers are exempt (§ 1, т. 11 ДР); not bonds of companies, derivatives, currency or crypto
-  - { key: sale.securities.exemption, unit: reference, text: 'regulated EU/EEA market', article: 'ЗДДФЛ чл. 13, ал. 1, т. 3; § 1, т. 11 ДР', provisional: false }
+  # Shares, fund units, rights and government securities traded on a regulated market (чл. 152, ал. 1 и 2 ЗПФИ: EU/EEA) or
+  # on a growth market (чл. 122, ал. 1 ЗПФИ), fund redemptions and tender offers are exempt (§ 1, т. 11 ДР); not bonds of
+  # companies, derivatives, currency or crypto. The growth market: § 1, т. 11, б. "а" as amended by ДВ 113/2025, from
+  # 1 January 2026
+  - { key: sale.securities.exemption, unit: reference, text: 'regulated market or growth market in the EU/EEA', article: 'ЗДДФЛ чл. 13, ал. 1, т. 3; § 1, т. 11 ДР', provisional: false }
   # Financial assets, crypto and currency: gains less losses of the year, each per trade, all three codes together (one
   # sentence of ал. 3; Table 2 row 5 = row 4 col. 5 - col. 6, never below 0), less 10% expenses (Table 2 row 6). No carry forward.
   - { key: sale.securities.statutory_deduction, value: '10', unit: percent, article: 'ЗДДФЛ чл. 33, ал. 3 и 4', provisional: false }
 
+  # Loans to declare in Appendix 11, given and received separately, bank loans received excepted (чл. 50, ал. 1, т. 5): the
+  # unpaid part of the loans of the year, or the unpaid balances of the year and the five before it, above these totals. The
+  # engine does not compute Appendix 11: the numbers are in the text of question S7 (a test compares them).
+  - { key: declare.loans.year_limit, value: '5112.92', unit: EUR, article: 'ЗДДФЛ чл. 50, ал. 1, т. 5, б. "а" и "в"', provisional: false } # 10 000 лв
+  - { key: declare.loans.balance_limit, value: '20451.68', unit: EUR, article: 'ЗДДФЛ чл. 50, ал. 1, т. 5, б. "б" и "г"', provisional: false } # 40 000 лв
+
   # Self-insured yearly balance (H16; skills/tax-law/bg-social-security-self-insured). Amounts per month,
-  # keyed by date range; every one comes from secondary sources, the August maximum is not seen in the official text.
-  - { key: selfinsured.income.min, value: '550.66', unit: EUR, article: 'КСО, минимален осигурителен доход на самоосигуряващите се', provisional: true, validFrom: '2026-01-01', validTo: '2026-07-31' }
-  - { key: selfinsured.income.min, value: '620.20', unit: EUR, article: 'КСО, минимален осигурителен доход на самоосигуряващите се', provisional: true, validFrom: '2026-08-01' }
-  - { key: selfinsured.income.max, value: '2111.64', unit: EUR, article: 'КСО, максимален месечен осигурителен доход', provisional: true, validFrom: '2026-01-01', validTo: '2026-07-31' }
-  - { key: selfinsured.income.max, value: '2300.00', unit: EUR, article: 'КСО, максимален месечен осигурителен доход', provisional: true, validFrom: '2026-08-01' }
-  # Pension: 19.8% (born before 1960), or 14.8% plus 5% universal fund: the same 19.8% in all. Optional sickness and
-  # maternity (3.5%) is not computed: the questionnaire does not ask whether the person chose it.
+  # keyed by date range: ЗБДОО 2026, чл. 9 (ДВ 68/2026, read in a reprint).
+  - { key: selfinsured.income.min, value: '550.66', unit: EUR, article: 'ЗБДОО 2026, чл. 9', provisional: false, validFrom: '2026-01-01', validTo: '2026-07-31' }
+  - { key: selfinsured.income.min, value: '620.20', unit: EUR, article: 'ЗБДОО 2026, чл. 9', provisional: false, validFrom: '2026-08-01' }
+  - { key: selfinsured.income.max, value: '2111.64', unit: EUR, article: 'ЗБДОО 2026, чл. 9', provisional: false, validFrom: '2026-01-01', validTo: '2026-07-31' }
+  - { key: selfinsured.income.max, value: '2300.00', unit: EUR, article: 'ЗБДОО 2026, чл. 9', provisional: false, validFrom: '2026-08-01' }
+  # Pension: 19.8% (born before 1960), or 14.8% plus 5% universal fund: the same 19.8% in all.
+  # Sickness and maternity: 3.5% (КСО чл. 6, ал. 1, т. 5, unchanged since 2009), only for who chose it (чл. 4, ал. 4); a
+  # pensioner may owe health alone (чл. 4, ал. 6). Answer F3A says which rates apply (L3-07).
   - { key: selfinsured.rate.pension, value: '19.8', unit: percent, article: 'КСО, вноска за пенсионно осигуряване', provisional: true }
+  - { key: selfinsured.rate.sickness, value: '3.5', unit: percent, article: 'КСО чл. 6, ал. 1, т. 5; чл. 4, ал. 4', provisional: false }
+  # Codes with no yearly equalisation: a registered farmer's unprocessed produce, and the subsidies for it (L3-04)
+  - { key: selfinsured.codes.no_final, list: ['301', '3011'], unit: list, article: 'КСО чл. 6, ал. 10; ЗЗО чл. 40, ал. 1, т. 2', provisional: false }
   - { key: selfinsured.rate.health, value: '8', unit: percent, article: 'ЗЗО, здравноосигурителна вноска', provisional: true }
-  # Insurable income from employment insured elsewhere counts towards the maximum; the minimum then does not apply.
-  # How the form instructions treat this is not confirmed.
+  # Insurable income from employment insured elsewhere counts towards the maximum; the minimum then does not apply. An
+  # estimate for the whole year: КСО чл. 6, ал. 9 and 11 work month by month and we have no monthly insurable income of the
+  # employment, so WARNING selfinsured_employment_estimate sends the person to an accountant (L3-06).
   - { key: selfinsured.employment_cap, unit: reference, text: 'employment income insured elsewhere reduces the maximum and lifts the minimum', article: 'КСО, общ максимален осигурителен доход', provisional: true }

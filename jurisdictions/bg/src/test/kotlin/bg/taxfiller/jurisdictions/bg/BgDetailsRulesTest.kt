@@ -14,6 +14,7 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldNotContain
 import org.junit.jupiter.api.Test
 import org.yaml.snakeyaml.Yaml
+import java.time.LocalDate
 
 /** CY10: the Bulgarian details checks read the field types from the pack's `details.yaml`. */
 class BgDetailsRulesTest {
@@ -116,7 +117,7 @@ class BgDetailsRulesTest {
                 "address" to "ул. 1\u0007",
                 "email" to "a@b.c" + "c".repeat(260),
                 "repairedHome" to mapOf("settlement" to long, "street" to "у".repeat(201)),
-                "children" to listOf(child(personalId = synthetic.egn(), birthDate = null) + mapOf("role" to "uncle", "residence" to "XX")),
+                "children" to listOf(child(personalId = childEgn(), birthDate = null) + mapOf("role" to "uncle", "residence" to "XX")),
             )
         rules.validate(pack, details).map { it.field to it.code } shouldContainExactlyInAnyOrder
             listOf(
@@ -159,7 +160,7 @@ class BgDetailsRulesTest {
     fun `the rules between fields - state care, disabled children and counts that disagree with the list`() {
         rules.validate(pack, mapOf("details" to mapOf("children.count" to 1, "children.disabled_count" to "2"))) shouldContainExactly
             listOf(FieldProblem("details.children.disabled_count", "exceeds_children_count"))
-        val inCare = child(personalId = synthetic.egn(), birthDate = null) + mapOf("notInStateCare" to false, "disabled" to true)
+        val inCare = child(personalId = childEgn(), birthDate = null) + mapOf("notInStateCare" to false, "disabled" to true)
         val details = mapOf("details" to mapOf("children.count" to 3, "children.disabled_count" to 1), "children" to listOf(inCare))
         rules.validate(pack, details).map { it.field to it.code } shouldContainExactly
             listOf("children[0].notInStateCare" to "child_in_state_care", "details.children.count" to "children_count_mismatch")
@@ -170,10 +171,12 @@ class BgDetailsRulesTest {
         val invalid = child(personalId = "1234567890", birthDate = null)
         rules.validate(pack, mapOf("children" to listOf(invalid))).map { it.field to it.code } shouldContainExactly
             listOf("children[0].personalId" to "invalid_egn")
-        val blankParent = child(personalId = synthetic.egn(), birthDate = null) + mapOf("otherParent" to mapOf("firstName" to " "))
+        val blankParent = child(personalId = childEgn(), birthDate = null) + mapOf("otherParent" to mapOf("firstName" to " "))
         rules.validate(pack, mapOf("children" to listOf(blankParent), "spouse" to mapOf("firstName" to null))).shouldBeEmpty()
         rules.validate(pack, mapOf("egn" to " ${synthetic.egn().chunked(5).joinToString(" ")} ")).shouldBeEmpty()
     }
+
+    private fun childEgn(): String = synthetic.egn(LocalDate.of(2015, 5, 1))
 
     private fun child(
         personalId: String,

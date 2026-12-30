@@ -102,17 +102,28 @@ in State Gazette issue 26 of 2025-03-27 with the State Budget Act for 2025; the 
 | Point                               | What the sources say                                                                                                                                                                                                                                                                                                                            |
 | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Monthly deadline                    | KPMG (March 2025): the 14th of the following month, January 2026 due 2026-02-14. A Legal500 summary of the July 2025 order: "extended from the 14th to the end of the month". A VATupdate item of 2026-02-25 speaks of 2026-03-02 for the first period (end of February, falling on a weekend). Treat as end of the following month `[verify]`. |
-| Corrections                         | KPMG: six reporting periods. Legal500 (July 2025): twelve months. Use the longer only after checking.                                                                                                                                                                                                                                           |
+| Corrections                         | Settled for these stages: 12 months from the start of the duty (§ 17, ал. 2).                                                                                                                                                                                                                                                                   |
 | Annual file                         | KPMG: annual report for 2026 due 2027-06-30 `[verify]`.                                                                                                                                                                                                                                                                                         |
-| Middle waves                        | KPMG (July 2025 note, search listing): from 2029-01-01 the entities large, medium or small at 2026-12-31; a MaroSa/VATcalc listing: medium enterprises (revenue above BGN 15 million or taxes above BGN 1.5 million) in January 2028, others January 2030. These disagree; do not encode a middle date. `[verify]`                              |
+| Middle waves                        | Settled by the act, § 17, ал. 1 ПЗР ЗДБРБ 2025 (printed after ДОПК, read on lex.bg 30 December 2026); see "Stages" below.                                                                                                                                                                                                                       |
 | Schema version                      | `V_1.0` in July 2025. VATcalc and one other source report order **Z-TsU-30-359 of 2026-02-27** with schema **1.0.2** mandatory from 2026-04-01; found in one family of sources only `[verify]`.                                                                                                                                                 |
 | Inventory or movement-of-goods file | Not mentioned by KPMG; not confirmed either way `[verify]`.                                                                                                                                                                                                                                                                                     |
 
 **What a practice must produce.** SAF-T is built from the client's accounting records (general ledger, VAT sales and purchase
 ledgers, counterparties, chart of accounts, opening and closing balances), not from tax-return data. The obligation is the
 taxpayer's; the practice, which keeps the books, produces the file with its accounting program. The first wave is
-about 470 large enterprises (NRA reminder letters, per kik-info and VATupdate), so **no typical practice client is in scope
-before 2028 at the earliest** (`[verify]` by wave). Readiness for a practice therefore means:
+about 470 large enterprises (NRA reminder letters, per kik-info and VATupdate).
+
+**Stages** (§ 17, ал. 1 ПЗР ЗДБРБ 2025; sizes by чл. 19, ал. 1 ЗСч at 31 December of the year named):
+
+- 1 January 2026: large in 2023 and net sales above 300 million лв or net payments to the NRA above 3.5 million лв.
+- 1 January 2027: large, medium **or small** in 2024 and one of the same two limits in 2024. So small and medium enterprises above them are in.
+- 1 January 2028: large, medium or small in 2025 and net sales above 15 million лв or net payments above 1.5 million лв.
+- 1 January 2029: all that are large, medium or small in 2026.
+- 1 January 2030: the others under чл. 71з, ал. 1 ДОПК.
+
+The six-month grace of чл. 71к, ал. 5 does **not** apply to these stages, and corrections are free for 12 months (§ 17, ал. 2). Not filing or
+filing late: 5 000 to 15 000 лв for companies and sole traders (чл. 277а, ал. 1). A typical practice client therefore comes in with 2028 or
+2029; check the two limits for each. Readiness for a practice means:
 
 1. Know each client's size class at the cut-off date (Accounting Act classes; the product already holds the entity facts).
 2. Keep a chart of accounts mapped to the SAF-T account nomenclature and counterparties with EIK/VAT numbers (the master data

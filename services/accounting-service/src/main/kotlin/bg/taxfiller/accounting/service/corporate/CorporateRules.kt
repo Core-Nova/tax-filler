@@ -137,13 +137,17 @@ object CorporateRules {
     private fun interest(
         check: Check,
         it: DebtInterest,
-    ) = DebtInterest(
-        expense = check.amount("interest.expense", it.expense),
-        income = check.amount("interest.income", it.income),
-        averageDebt = check.optional("interest.averageDebt", it.averageDebt),
-        // equity can be negative: that is when the rule matters most
-        averageEquity = it.averageEquity?.let { equity -> check.signed("interest.averageEquity", equity) },
-    )
+    ): DebtInterest {
+        check.errors.require(it.allExpense == null || it.allExpense >= it.expense, "interest.allExpense", "invalid")
+        return DebtInterest(
+            expense = check.amount("interest.expense", it.expense),
+            income = check.amount("interest.income", it.income),
+            averageDebt = check.optional("interest.averageDebt", it.averageDebt),
+            // equity can be negative: that is when the rule matters most
+            averageEquity = it.averageEquity?.let { equity -> check.signed("interest.averageEquity", equity) },
+            allExpense = check.optional("interest.allExpense", it.allExpense),
+        )
+    }
 
     private fun expenseTax(
         check: Check,

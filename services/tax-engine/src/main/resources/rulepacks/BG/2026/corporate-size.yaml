@@ -7,12 +7,15 @@ sizes:
   - { category: small, name: { bg: 'Малко предприятие', en: 'Small enterprise' }, limits: { assets: '5000000', netSales: '10000000', staff: 50, passes: 2 }, prepares: { bg: 'Съкратен баланс, съкратен отчет за приходите и разходите и приложение', en: 'Short balance sheet, short profit and loss account and notes' }, publishes: { bg: 'Без задължителен одит: баланс и приложение. С одит: целия отчет', en: 'Without a compulsory audit: balance sheet and notes. With an audit: the full statements' } }
   - { category: medium, name: { bg: 'Средно предприятие', en: 'Medium enterprise' }, limits: { assets: '25000000', netSales: '50000000', staff: 250, passes: 2 }, auditAlways: true, prepares: { bg: 'Пълен отчет с паричен поток, собствен капитал, приложение и доклад за дейността', en: 'Full set with cash flow, equity, notes and activity report' }, publishes: { bg: 'Всичко, с одиторския доклад и данните за разпределение на печалбата', en: 'Everything, with the audit report and the distribution of the profit' } }
   - { category: large, name: { bg: 'Голямо предприятие', en: 'Large enterprise' }, auditAlways: true, prepares: { bg: 'Пълен отчет с паричен поток, собствен капитал, приложение и доклад за дейността', en: 'Full set with cash flow, equity, notes and activity report' }, publishes: { bg: 'Всичко, с одиторския доклад и данните за разпределение на печалбата', en: 'Everything, with the audit report and the distribution of the profit' } }
+# simplified    a sole trader without a compulsory audit publishes nothing, whatever the sales (чл. 38, ал. 9, т. 1); `prepares` only up to netSales
 simplified: { entityKind: sole_trader, netSales: '130000', prepares: { bg: 'Само отчет за приходите и разходите', en: 'Profit and loss account only' }, publishes: { bg: 'Нищо', en: 'Nothing' } }
 audit:
   category: small
   small: { assets: '2050000', netSales: '4100000', staff: 50, passes: 2 }
+  # netSales: all income of the year; financing: received in the year plus what earlier years left unused on 31 December (ал. 4, т. 3).
+  # Mediation in international adoption (чл. 116 СК) always brings an audit (ал. 5)
   publicBenefitKind: association
-  publicBenefit: { assets: '510000', netSales: '1020000', financing: '510000', passes: 1 } # netSales: all income of the year
+  publicBenefit: { assets: '510000', netSales: '1020000', financing: '510000', passes: 1 }
   requiredText: { bg: 'Отчетът подлежи на задължителен одит. Избери одитор до края на годината.', en: 'The statements need a compulsory audit. Choose the auditor before the end of the year.' }
   notRequiredText: { bg: 'По въведените данни отчетът не подлежи на задължителен одит.', en: 'By the data entered, the statements need no compulsory audit.' }
   legalRef: 'ЗСч чл. 37'

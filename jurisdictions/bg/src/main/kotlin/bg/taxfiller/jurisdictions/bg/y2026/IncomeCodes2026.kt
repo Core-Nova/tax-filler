@@ -142,7 +142,7 @@ class IncomeCodes2026(
 
     companion object {
         /** Values of F1; each but farming names a parameter `income.code.<value>`. */
-        private val KINDS = setOf("civil", "profession", "lawyer", "royalties", "farming")
+        private val KINDS = setOf("civil", "profession", "lawyer", "craft", "royalties", "farming")
         private const val FARMING = "farming"
 
         /** Values of F1A, the first being the one assumed when it is not answered. */

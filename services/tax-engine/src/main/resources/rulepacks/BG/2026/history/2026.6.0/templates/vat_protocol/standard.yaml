@@ -1,0 +1,93 @@
+# Protocol under чл. 117 ЗДДС: the recipient charges the VAT itself (a supplier from another member state, or чл. 82).
+# VAT rates come from constants.yaml. Anchors are the labels such papers usually print; the geometry is the synthetic
+# layout of docscan_bg.samples `[verify]` against a real, consented document.
+doc_type: vat_protocol
+layout: standard
+version: 1
+locale: bg-BG
+languages: [bul]
+validYears: any
+
+classify:
+  threshold: 0.7
+  margin: 0.15
+  form_number: null
+  title_phrases:
+    - "ПРОТОКОЛ"
+    - "по чл. 117"
+  negative_phrases:
+    - "ПЛАТЕЖНО НАРЕЖДАНЕ"
+    - "Входящ номер"
+    - "Номер на фактурата"
+  anchors:
+    - { text: "Номер на протокола", zone: top }
+    - { text: "Издател на протокола", zone: top }
+    - { text: "Начислен ДДС", zone: middle }
+
+fields:
+  doc_number:
+    anchor: "Номер на протокола"
+    region: right_of
+    pattern: '\d{1,10}'
+    type: text
+    ocr: { psm: 7, whitelist: "0123456789" }
+    required: true
+  doc_date:
+    anchor: "Дата на издаване"
+    region: right_of
+    type: date
+    required: true
+  issuer_name:
+    anchor: "Издател на протокола"
+    region: right_of
+    type: text
+    required: true
+  issuer_eik:
+    anchor: "ЕИК на издателя"
+    region: right_of
+    type: eik
+    ocr: { psm: 7, whitelist: "0123456789" }
+    required: true
+  supplier_name:
+    anchor: "Наименование на доставчика"
+    region: right_of
+    type: text
+    required: true
+  supplier_vat_id:
+    anchor: "ДДС номер на доставчика"
+    region: right_of
+    pattern: '\b[A-Z]{2} ?[A-Z0-9]{7,12}\b'
+    type: text
+    ocr: { psm: 7, confusions: { "BC": BG, "B6": BG, "1E": IE, "LE": IE } }
+  invoice_ref:
+    anchor: "Във връзка с фактура"
+    region: right_of
+    type: text
+  basis:
+    anchor: "Основание за начисляване"
+    region: right_of
+    type: text
+  tax_base:
+    anchor: "Данъчна основа"
+    region: right_of
+    type: money
+    max_gap: 0.6
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+    required: true
+  vat_amount:
+    anchor: "Начислен ДДС"
+    region: right_of
+    type: money
+    max_gap: 0.6
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+    required: true
+
+checks:
+  - name: vat_is_a_rate_of_the_base
+    any_of:
+      - "vat_amount == tax_base * {vat_standard}"
+      - "vat_amount == tax_base * {vat_reduced}"
+    tolerance: 0.01
+    on_fail: flag
+
+maps_to: {}

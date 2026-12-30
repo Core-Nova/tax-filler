@@ -58,6 +58,12 @@ export async function tick(page: Page, label: string): Promise<void> {
   await option(page, label, 'checkbox').click();
 }
 
+/** Answers S7 (shares or property abroad, large loans), which follows S2 for everyone, with "Neither of these". */
+export async function answerNothingAbroad(page: Page): Promise<void> {
+  await tick(page, 'Нито едно от двете');
+  await proceed(page);
+}
+
 /**
  * Answers the two employer questions that follow E1: E4 (a main employer on 31 December) and E5
  * (reliefs applied by an employer).
@@ -142,6 +148,7 @@ export async function toHealthConsentStep(page: Page): Promise<void> {
   await tick(page, 'На трудов договор');
   await proceed(page);
   await pick(page, 'Да'); // S2
+  await answerNothingAbroad(page); // S7
   await pick(page, '1'); // E1
   await answerEmployerQuestions(page); // E4 yes, E5 no
   await pick(page, 'Не'); // S4

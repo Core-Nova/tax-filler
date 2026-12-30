@@ -8,6 +8,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties
 @JsonIgnoreProperties(ignoreUnknown = true)
 data class PayrollInsurable(
     val pay: String,
+    val outsideFloor: String? = null,
     val floorFullMonth: String?,
     val floor: String,
     val cap: String,

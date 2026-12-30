@@ -6,7 +6,14 @@ import { fileURLToPath } from 'node:url';
 import type { Page } from '@playwright/test';
 import { Synthetic } from '../../test-data/src/index';
 import { BFF, expect, test } from './fixtures';
-import { answerEmployerQuestions, pick, proceed, startInterview, tick } from './helpers';
+import {
+  answerEmployerQuestions,
+  answerNothingAbroad,
+  pick,
+  proceed,
+  startInterview,
+  tick,
+} from './helpers';
 
 /**
  * P04, the log audit. One journey with values nobody else uses (names, EGN, address, IBAN, amounts, an
@@ -99,6 +106,7 @@ test('no personal or tax value from a full journey reaches a service log', async
   await tick(page, 'На трудов договор');
   await proceed(page);
   await pick(page, 'Да'); // S2
+  await answerNothingAbroad(page); // S7
   await pick(page, '1'); // E1
   await answerEmployerQuestions(page);
   await pick(page, 'Не'); // S4

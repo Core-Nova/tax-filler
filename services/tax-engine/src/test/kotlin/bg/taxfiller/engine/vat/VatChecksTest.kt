@@ -4,6 +4,7 @@ import bg.taxfiller.engine.model.VatBranch
 import bg.taxfiller.engine.model.VatEarlierDocument
 import bg.taxfiller.engine.model.VatLedgerName
 import bg.taxfiller.engine.model.VatLedgerRow
+import bg.taxfiller.engine.model.VatOpenCredit
 import bg.taxfiller.engine.model.VatReturnInput
 import bg.taxfiller.engine.model.VatReturnOptions
 import bg.taxfiller.engine.model.VatSeverity
@@ -33,7 +34,10 @@ class VatChecksTest {
     private fun protocol(row: VatLedgerRow) = row.copy(documentType = "09", documentNumber = "0000000009", partnerId = "DE000000001")
 
     private fun options(vararg entered: Pair<String, String>) =
-        VatReturnOptions(carriedCredit = "5.00".toBigDecimal(), enteredCells = amounts(*entered))
+        VatReturnOptions(openCredits = listOf(VatOpenCredit("2026-02", "5.00".toBigDecimal())), enteredCells = amounts(*entered))
+
+    private fun credits(vararg credits: Pair<String, String>) =
+        VatReturnOptions(openCredits = credits.map { VatOpenCredit(it.first, it.second.toBigDecimal()) })
 
     private fun broken(): List<Pair<String, VatReturnInput>> =
         listOf(
@@ -81,6 +85,9 @@ class VatChecksTest {
             "reverse.missing" to purchases(purchase(1, "9" to "100.00").copy(partnerId = "DE000000001")),
             "doc.issue_time" to sales(sale().copy(taxEventDate = LocalDate.of(2026, 3, 4))),
             "refund.cells" to purchases(purchase()),
+            "refund.credit_month" to clean.copy(options = VatReturnOptions(carriedCredit = "5.00".toBigDecimal())),
+            "refund.credit_expired" to clean.copy(options = credits("2025-12" to "5.00")),
+            "refund.last_month" to clean.copy(options = credits("2026-01" to "50.00")),
         )
 
     @Test
@@ -103,6 +110,27 @@ class VatChecksTest {
             sales(sale(1, "20" to "100.00").copy(partnerId = "DE000000001"))
                 .copy(vies = listOf(VatViesRow(1, "DE000000001", "90.00".toBigDecimal(), "0.00".toBigDecimal(), "0.00".toBigDecimal())))
         VatFixtures.compute(input).findings.map { it.code to it.cell } shouldBe listOf("vies.totals" to "15")
+    }
+
+    @Test
+    fun `the partial credit is recalculated in December and in the last month of a registration`() {
+        val december =
+            clean
+                .copy(
+                    period = "2026-12",
+                    asOf = null,
+                    sales = listOf(sale().copy(documentDate = LocalDate.of(2026, 12, 10))),
+                    purchases = listOf(purchase().copy(documentDate = LocalDate.of(2026, 12, 10))),
+                ).run { copy(registrant = registrant.copy(coefficient = "0.60".toBigDecimal())) }
+        VatFixtures.compute(december).findings.map { "${it.code} ${it.cell}" } shouldBe listOf("return.annual_adjustment 43")
+        codes(december.run { copy(registrant = registrant.copy(coefficient = null)) }).shouldBeEmpty()
+        val adjusted =
+            december.purchases + purchase(2, "14" to "-2.00").copy(documentType = "09", documentDate = LocalDate.of(2026, 12, 31))
+        codes(december.copy(purchases = adjusted)).filter { it.startsWith("return.") }.shouldBeEmpty()
+        val march = clean.run { copy(registrant = registrant.copy(coefficient = "0.60".toBigDecimal())) }
+        codes(march).shouldBeEmpty()
+        codes(march.run { copy(registrant = registrant.copy(registeredTo = LocalDate.of(2026, 3, 20))) }) shouldBe
+            listOf("return.annual_adjustment")
     }
 
     @Test

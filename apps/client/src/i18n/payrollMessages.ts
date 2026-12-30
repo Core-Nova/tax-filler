@@ -461,6 +461,8 @@ export const payrollMessages = {
     'firm.payroll.slip.insurable.PAY': 'Равен е на осигуряемото възнаграждение, {pay}.',
     'firm.payroll.slip.insurable.FLOOR':
       'Възнаграждението е {pay}, а минималният осигурителен доход е {floor}, затова се взема минималният.',
+    'firm.payroll.slip.insurable.FLOOR_PLUS':
+      'Възнаграждението без социалните разходи е под минималния осигурителен доход {floor}, затова се взема минималният. Социалните разходи, {outside}, се прибавят към него.',
     'firm.payroll.slip.insurable.CAP':
       'Възнаграждението е {pay}, а до максималния осигурителен доход остават {cap}, затова се вземат те.',
     'firm.payroll.slip.insurable.NONE': 'Няма осигурителен доход за този месец.',
@@ -992,6 +994,8 @@ export const payrollMessages = {
     'firm.payroll.slip.insurable.PAY': 'It equals the insurable pay, {pay}.',
     'firm.payroll.slip.insurable.FLOOR':
       'The pay is {pay} and the minimum insurable income is {floor}, so the minimum is taken.',
+    'firm.payroll.slip.insurable.FLOOR_PLUS':
+      'The pay without the social expenses is below the minimum insurable income, {floor}, so the minimum is taken. The social expenses, {outside}, are added to it.',
     'firm.payroll.slip.insurable.CAP':
       'The pay is {pay} and {cap} is left to the maximum insurable income, so that is taken.',
     'firm.payroll.slip.insurable.NONE': 'There is no insurable income for this month.',

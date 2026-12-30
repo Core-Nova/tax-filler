@@ -15,12 +15,14 @@ import java.time.YearMonth
 
 /**
  * One VAT month of an entity. [enteredCells] and [carriedCredit] are the numbers a person decides (tax-engine says which
- * cells those are); without a [carriedCredit] the previous month's snapshot gives it. [closes] counts the snapshots.
+ * cells those are); without a [carriedCredit] the previous month's snapshot gives it. [carriedCreditMonth] is the month it arose in.
+ * [closes] counts the snapshots.
  */
 data class VatPeriod(
     val month: YearMonth,
     val enteredCells: Map<String, BigDecimal> = emptyMap(),
     val carriedCredit: BigDecimal? = null,
+    val carriedCreditMonth: YearMonth? = null,
     val checked: Step? = null,
     val approved: Step? = null,
     val closed: Step? = null,
@@ -35,6 +37,7 @@ data class VatPeriod(
 data class PeriodFigures(
     val enteredCells: Map<String, BigDecimal> = emptyMap(),
     val carriedCredit: BigDecimal? = null,
+    val carriedCreditMonth: YearMonth? = null,
 )
 
 /**

@@ -16,6 +16,7 @@ data class Equalisation(
     val limit: String,
     val pensionDue: String,
     val healthDue: String,
+    val sicknessDue: String? = null,
     val contributionsDue: String,
     val advancePaid: String,
     val balance: String,

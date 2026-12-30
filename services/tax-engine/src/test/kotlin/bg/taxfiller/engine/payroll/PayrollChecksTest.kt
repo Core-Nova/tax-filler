@@ -8,6 +8,8 @@ import bg.taxfiller.engine.model.PayrollItem
 import bg.taxfiller.engine.model.PayrollSeniority
 import bg.taxfiller.engine.payroll.PayrollFixtures.contract
 import bg.taxfiller.engine.payroll.PayrollFixtures.month
+import io.kotest.matchers.collections.shouldContain
+import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import java.math.BigDecimal
@@ -134,6 +136,59 @@ class PayrollChecksTest {
         "${computed.insurable.pay} ${computed.totals.gross} ${computed.totals.nonTaxable}" shouldBe "1620.00 1590.00 40.00"
         // the tax base is 1590.00 - (135.76 + 35.64 + 51.84); a tenth of it is free
         "${computed.tax.relief} ${computed.tax.base} ${computed.tax.amount}" shouldBe "136.68 1230.08 123.01"
+    }
+
+    @Test
+    fun `social expenses are insurable on top of the minimum income, not towards it`() {
+        // a manager at the common minimum of 936.00: НЕВДПОВ чл. 2, ал. 5
+        val manager = month.copy(contract = contract.copy(professionGroup = 1), basicPay = sum("800.00"), seniority = null)
+        val social = manager.copy(items = listOf(PayrollItem("SOCIAL_EXPENSE_CASH", sum("150.00"))))
+        val computed = PayrollFixtures.compute(social)
+        computed.insurable.run { "$pay $outsideFloor $floor $amount $reason" } shouldBe "950.00 150.00 936.00 1086.00 FLOOR"
+        computed.contributions.run { "${sumOf { it.employer } + sumOf { it.employee }}" } shouldBe "355.12"
+        computed.findings shouldBe emptyList()
+        // above the minimum nothing changes, and the cap still wins
+        PayrollFixtures
+            .compute(social.copy(basicPay = sum("936.00")))
+            .insurable
+            .run { "$amount $reason" } shouldBe "1086.00 PAY"
+        PayrollFixtures
+            .compute(social.copy(earlierInsurable = sum("1300.00")))
+            .insurable
+            .run { "$amount $reason" } shouldBe "1000.00 CAP"
+    }
+
+    private fun servant(
+        period: String,
+        days: Int = 0,
+        category: Int = 3,
+    ) = month.copy(
+        period = period,
+        contract = contract.copy(insuredKind = "05", category = category, floorRow = null, professionGroup = null),
+        basicPay = sum("2000.00"),
+        seniority = null,
+        absences = if (days == 0) emptyList() else listOf(absent("SICK_BENEFIT", days)),
+    )
+
+    @Test
+    fun `benefit days cost what the employer owes of the health contribution, by group and month`() {
+        val health = { input: PayrollInput -> PayrollFixtures.compute(input).contributions.single { it.kind == "HEALTH_BENEFIT" } }
+        // ЗЗО чл. 40, ал. 1, т. 5: all 8 percent from the institution until July 2026, then 80:20
+        health(servant("2026-07", days = 10)).run { "$base $employerPercent $employer $employee" } shouldBe "239.42 8 19.15 0.00"
+        health(servant("2026-11", days = 10)).run { "$base $employerPercent $employer $employee" } shouldBe "295.33 6.4 18.90 0.00"
+        health(month.copy(absences = listOf(absent("SICK_BENEFIT", 10)))).run { "$base $employerPercent $employer" } shouldBe
+            "295.33 4.8 14.18"
+    }
+
+    @Test
+    fun `a civil servant in labour category two has the occupational fund, and the open question of 2026 is said`() {
+        val computed = PayrollFixtures.compute(servant("2026-11", category = 2))
+        computed.contributions.single { it.kind == "PROFESSIONAL" }.run { "$employerPercent $employer $employee" } shouldBe "7 140.00 0.00"
+        computed.findings shouldBe emptyList()
+        PayrollFixtures.pack.verify(computed.topics).map { it.key } shouldContain "state_category_points"
+        val third = PayrollFixtures.compute(servant("2026-11"))
+        third.contributions.none { it.kind == "PROFESSIONAL" } shouldBe true
+        PayrollFixtures.pack.verify(third.topics).map { it.key } shouldNotContain "state_category_points"
     }
 
     @Test

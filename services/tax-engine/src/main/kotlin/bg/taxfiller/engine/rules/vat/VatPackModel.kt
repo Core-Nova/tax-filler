@@ -181,6 +181,10 @@ data class VatTerm(
     val factor: String? = null,
 )
 
+/**
+ * A cell of the return. [afterDeduction]: the refund cell that takes what is left of a credit after its last month. [yearAdjustment]: the
+ * cell of the yearly recalculation of the partial credit.
+ */
 data class VatCellDef(
     val cell: String,
     val field: String,
@@ -190,6 +194,8 @@ data class VatCellDef(
     val only: VatOnly? = null,
     val role: VatCellRole? = null,
     val until: String? = null,
+    val afterDeduction: Boolean = false,
+    val yearAdjustment: Boolean = false,
     val verify: Boolean = false,
 ) {
     /** Entered by a person (or the coefficient), not a sum. */
@@ -204,8 +210,9 @@ data class VatViesDef(
     val legalRef: String,
 )
 
-/** `vat-return.yaml`. */
+/** `vat-return.yaml`. [creditPeriods]: in how many of the next returns VAT to recover may be deducted. */
 data class VatReturnDef(
+    val creditPeriods: Int,
     val cells: List<VatCellDef>,
     val vies: VatViesDef,
 )

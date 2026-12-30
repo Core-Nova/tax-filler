@@ -51,6 +51,8 @@ parameters:
   - { key: income.code.civil, unit: reference, text: '307', article: 'Приложение 3, код 307', provisional: false }
   - { key: income.code.profession, unit: reference, text: '306', article: 'Приложение 3, код 306', provisional: false }
   - { key: income.code.lawyer, unit: reference, text: '3061', article: 'Приложение 3, код 3061', provisional: false }
+  # craft not under the patent tax (чл. 29, ал. 1, т. 2, б. "в")
+  - { key: income.code.craft, unit: reference, text: '305', article: 'Приложение 3, код 305', provisional: false }
   - { key: income.code.royalties, unit: reference, text: '304', article: 'Приложение 3, код 304', provisional: false }
   - { key: income.code.farming.registered, unit: reference, text: '301', article: 'Приложение 3, код 301', provisional: false }
   - { key: income.code.farming.other, unit: reference, text: '302', article: 'Приложение 3, код 302', provisional: false }
@@ -76,12 +78,13 @@ parameters:
   - { key: employment.codes, list: ['101', '102', '103'], unit: list, article: 'Образец № 1 по чл. 45, ал. 1 ЗДДФЛ', provisional: false }
   - { key: employment.code.seafarer, unit: reference, text: '103', article: 'Образец № 1 по чл. 45, ал. 1 ЗДДФЛ', provisional: false }
 
-  # Order the reliefs reduce the base. чл. 21 fixes only the first five, in this order: чл. 18 working_capacity,
-  # чл. 19 voluntary_pension and voluntary_insurance, чл. 20 pension_service, чл. 22в children, чл. 22г
-  # children_disabled. The law gives no place to donations (чл. 22), mortgage interest (чл. 22а) or home repair
-  # (чл. 22е): they follow, in this order, which is our choice and stays provisional. Percentage caps use the total
-  # base, so the order matters only when the base runs out. The order of чл. 21 is confirmed for 2025 by handbook 2025,
-  # fiche II.II.4; the place of the others is not.
+  # Order the reliefs reduce the base. It is our choice, not a rule of the act: чл. 21 orders the tax bases the reliefs of
+  # чл. 18, 19, 20, 22в and 22г are taken from (first the sum of the bases of чл. 25, 30, 32, 34 and 36, then the sole
+  # trader's base of чл. 28), not the reliefs among themselves (L3-14). The order here follows the order of the articles
+  # in чл. 21, then donations (чл. 22), mortgage interest (чл. 22а) and home repair (чл. 22е). Percentage caps use the total
+  # base, so the order matters only when the base runs out; it then decides the remainder of a children relief that the
+  # other parent may use. чл. 22в, ал. 4 speaks of a relief above the sum of the bases, not above what earlier
+  # reliefs left: [verify] with an accountant.
   - key: relief.order
     list: [working_capacity, voluntary_pension, voluntary_insurance, pension_service, children, children_disabled, donations, mortgage_interest, home_repair]
     unit: list
@@ -182,12 +185,25 @@ parameters:
   - { key: sale.code.financial, unit: reference, text: '508', article: 'Образец 2051, Таблица 2', provisional: false }
   - { key: sale.code.crypto, unit: reference, text: '5082', article: 'Образец 2051, Таблица 2', provisional: false }
   - { key: sale.code.forex, unit: reference, text: '509', article: 'Образец 2051, Таблица 2', provisional: false }
-  # Shares, fund units, rights and government securities traded on a regulated market (чл. 152, ал. 1 и 2 ЗПФИ: EU/EEA),
-  # fund redemptions and tender offers are exempt (§ 1, т. 11 ДР); not bonds of companies, derivatives, currency or crypto
-  - { key: sale.securities.exemption, unit: reference, text: 'regulated EU/EEA market', article: 'ЗДДФЛ чл. 13, ал. 1, т. 3; § 1, т. 11 ДР', provisional: false }
+  # Shares, fund units, rights and government securities traded on a regulated market (чл. 152, ал. 1 и 2 ЗПФИ: EU/EEA) or
+  # on a growth market (чл. 122, ал. 1 ЗПФИ), fund redemptions and tender offers are exempt (§ 1, т. 11 ДР); not bonds of
+  # companies, derivatives, currency or crypto. The growth market: for 2025 by § 80 of the transitional provisions of the
+  # act amending ЗДДС (ДВ 104/2020), in force until 31 December 2025; from 2026 in § 1, т. 11 itself
+  - { key: sale.securities.exemption, unit: reference, text: 'regulated market or growth market in the EU/EEA', article: 'ЗДДФЛ чл. 13, ал. 1, т. 3; § 1, т. 11 ДР; § 80 ПЗР ЗИД на ЗДДС (ДВ 104/2020)', provisional: false }
   # Financial assets, crypto and currency: gains less losses of the year, each per trade, all three codes together (one
   # sentence of ал. 3; Table 2 row 5 = row 4 col. 5 - col. 6, never below 0), less 10% expenses (Table 2 row 6). No carry forward.
   - { key: sale.securities.statutory_deduction, value: '10', unit: percent, article: 'ЗДДФЛ чл. 33, ал. 3 и 4', provisional: false }
+
+  # Loans to declare in Appendix 11, given and received separately, bank loans received excepted (чл. 50, ал. 1, т. 5): the
+  # unpaid part of the loans of the year, or the unpaid balances of the year and the five before it, above these totals. The
+  # engine does not compute Appendix 11: the numbers are in the text of question S7 (a test compares them).
+  - { key: declare.loans.year_limit, value: '10000', unit: BGN, article: 'ЗДДФЛ чл. 50, ал. 1, т. 5, б. "а" и "в"', provisional: false }
+  - { key: declare.loans.balance_limit, value: '40000', unit: BGN, article: 'ЗДДФЛ чл. 50, ал. 1, т. 5, б. "б" и "г"', provisional: false }
+
+  # A 2025 return is in leva, the tax is paid only in euro (NRA guidance on the euro). Leva for one euro, the fixed rate; the
+  # presence of this key makes the calculator show the euro amount of form rows 11 and 12. The rounding under чл. 12 and 13 ЗВЕРБ
+  # (to the cent, half up) was not read in the act [verify].
+  - { key: payment.euro_rate, value: '1.95583', unit: BGN, article: 'ЗВЕРБ чл. 12 и 13', provisional: false }
 
   # Self-insured yearly balance (H16; skills/tax-law/bg-social-security-self-insured). Amounts per month, keyed by date
   # range. The State Social Security Budget Act 2025 (ЗБДОО 2025, ДВ бр. 25 от 25.03.2025, чл. 9) sets them from
@@ -199,10 +215,15 @@ parameters:
   - { key: selfinsured.income.max, value: '3750', unit: BGN, article: 'ЗБДОО 2025, чл. 9, т. 1, б. "в"', provisional: false, validFrom: '2025-01-01', validTo: '2025-03-31' }
   - { key: selfinsured.income.max, value: '4130', unit: BGN, article: 'ЗБДОО 2025, чл. 9, т. 2, б. "в"', provisional: false, validFrom: '2025-04-01' }
   # Pension: 19.8% (born before 1960), or 14.8% plus 5% universal fund: the same 19.8% in all (NRA handbook on insurance
-  # 2025, fiche I.I.7.1; КСО). Optional sickness and maternity (3.5%) is not computed: the questionnaire does not ask
-  # whether the person chose it. Health: 8% (ЗБНЗОК 2025, чл. 2, same ДВ issue).
+  # 2025, fiche I.I.7.1; КСО). Health: 8% (ЗБНЗОК 2025, чл. 2, same ДВ issue).
+  # Sickness and maternity: 3.5% (КСО чл. 6, ал. 1, т. 5, unchanged since 2009), only for who chose it (чл. 4, ал. 4); a
+  # pensioner may owe health alone (чл. 4, ал. 6). Answer F3A says which rates apply (L3-07).
   - { key: selfinsured.rate.pension, value: '19.8', unit: percent, article: 'КСО, вноска за пенсионно осигуряване', provisional: false }
+  - { key: selfinsured.rate.sickness, value: '3.5', unit: percent, article: 'КСО чл. 6, ал. 1, т. 5; чл. 4, ал. 4', provisional: false }
+  # Codes with no yearly equalisation: a registered farmer's unprocessed produce, and the subsidies for it (L3-04)
+  - { key: selfinsured.codes.no_final, list: ['301', '3011'], unit: list, article: 'КСО чл. 6, ал. 10; ЗЗО чл. 40, ал. 1, т. 2', provisional: false }
   - { key: selfinsured.rate.health, value: '8', unit: percent, article: 'ЗБНЗОК 2025, чл. 2', provisional: false }
-  # Insurable income from employment insured elsewhere counts towards the maximum; the minimum then does not apply.
-  # How the form instructions treat this is not confirmed.
+  # Insurable income from employment insured elsewhere counts towards the maximum; the minimum then does not apply. An
+  # estimate for the whole year: КСО чл. 6, ал. 9 and 11 work month by month and we have no monthly insurable income of the
+  # employment, so WARNING selfinsured_employment_estimate sends the person to an accountant (L3-06).
   - { key: selfinsured.employment_cap, unit: reference, text: 'employment income insured elsewhere reduces the maximum and lifts the minimum', article: 'КСО, общ максимален осигурителен доход', provisional: true }

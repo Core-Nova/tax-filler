@@ -4,8 +4,38 @@ One entry per released version and per change of a golden result (`src/test/reso
 `pnpm rulepacks:golden` fails when a golden case was changed or deleted and this file was not changed in the same
 change (rule and details: services/tax-engine/README.md, "Released versions"). Newest first.
 
-## Unreleased
+## 2025.2.0
 
+- **Legal review of December 2026 (docs: skills/tax-law/bg; findings L3-01 to L3-23).** Results of existing cases can change; the pack asks
+  for adapter `bg` ^1.1. Answers given before stay valid: no key was removed or changed its type.
+- L3-01, children: S3 asks for children who were under 18 on 1 January or were born in the year (чл. 22в, ал. 2 and 7; чл. 22г, ал. 2). It asked
+  about pupils up to 20, for whom no relief exists. The details checks refuse a child whose birth date is outside this
+  (`child_age_not_eligible`).
+- L3-02, two homes sold: the places of чл. 13, ал. 1, т. 1 are shared out over all the sales, so a home held over 5 years leaves the place for a
+  home to one held over 3. P3A "no" takes that place away only when the other home is not entered (WARNING
+  `sale_other_home_missing`). Equal rights: the order of the entries, with WARNING `sale_exemption_choice`.
+- L3-03, growth market: the texts of `documents.yaml`, `messages.yaml` and `parameters.yaml` name it beside the regulated market
+  (§ 80 ПЗР of the act amending ЗДДС, ДВ 104/2020, until 31 December 2025). The field `regulated_market` keeps its name.
+- L3-04, registered farmers (codes 301 and 3011, new parameter `selfinsured.codes.no_final`): no equalisation and no form 2004 (КСО чл. 6, ал. 10);
+  the advance contributions reduce the base. Next to another activity: WARNING `selfinsured_farming_mixed`.
+- L3-05, equalisation: each month is held between its own minimum and maximum (КСО чл. 6, ал. 9), then summed; it was the year against the sums.
+- L3-06: WARNING `selfinsured_employment_estimate` when there is employment in the same year; the estimate itself is as before.
+- L3-07: question F3A (pension and health, also sickness and maternity, or health only) and `selfinsured.rate.sickness` (3.5%, КСО чл. 6, ал. 1,
+  т. 5). A case without the answer keeps its result, with WARNING `selfinsured_kind_missing`.
+- L3-08: questions F6A ("the minimum every month") and F7A (which months); F6 is not asked with the minimum.
+- L3-10: S7 (shares or property abroad, large loans; limits `declare.loans.*`) is asked of everyone and replaces A4. "Yes" gives WARNING
+  `holdings_abroad_not_prepared` or `loans_not_prepared`. The outcome `loans_not_covered` is left for a person with no income.
+- L3-15: "not sure" at S6, and dividends from abroad, end in the new outcome `abroad_unclear`, not in "you do not need to file".
+- L3-17: F1 has `craft` (code 305, 40%, чл. 29, ал. 1, т. 2, б. "в").
+- L3-14: чл. 21 orders the tax bases, not the reliefs: comments only, `relief.order` stays as it was and provisional.
+- L3-21, L3-23: the helps of S4 (a debt blocks every relief and the discount) and L3 (§ 10а, ал. 3 ПЗР, after the term of the decision).
+- L3-16: the review shows what the tax to pay (row 11) or the overpaid tax (row 12) is in euro, with the sentence that 2025 is declared in leva and
+  paid in euro (steps `payment.euro.*`, parameter `payment.euro_rate` 1.95583). `[verify]` the rounding in чл. 12 and 13 ЗВЕРБ.
+- L3-19, `deadlines.yaml`: `annual_return_sole_trader` cites ЗДДФЛ чл. 53, ал. 1 and `declaration_6_self_insured_annual` КСО чл. 6, ал. 9. No date changed.
+- A notary stays at 25% for 2025 (code 306): the 40% starts on 1 January 2026.
+- Golden cases changed, no figure changed: 05, 06, 17 to 21 expect `selfinsured_kind_missing`; 22 also `selfinsured_employment_estimate`; 10 and 27 a
+  comment.
+- New golden cases 42 to 47.
 - Golden cases reformatted by Prettier (long inline items split over lines). No input, expected result or form row changed.
 
 ## 2025.1.5

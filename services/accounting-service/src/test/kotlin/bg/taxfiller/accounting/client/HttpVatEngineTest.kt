@@ -10,6 +10,7 @@ import bg.taxfiller.accounting.model.vat.Declarant
 import bg.taxfiller.accounting.model.vat.EntryFields
 import bg.taxfiller.accounting.model.vat.Ledger
 import bg.taxfiller.accounting.model.vat.LedgerRow
+import bg.taxfiller.accounting.model.vat.OpenCredit
 import bg.taxfiller.accounting.model.vat.PostingLine
 import bg.taxfiller.accounting.model.vat.PostingPartner
 import bg.taxfiller.accounting.model.vat.PostingRequest
@@ -79,6 +80,7 @@ class HttpVatEngineTest {
                 ),
             rows = listOf(LedgerRow(1, "a", row(Ledger.SALES)), LedgerRow(1, "b", row(Ledger.PURCHASES))),
             carriedCredit = BigDecimal("5.00"),
+            openCredits = listOf(OpenCredit(YearMonth.of(2026, 1), BigDecimal("5.00"))),
             enteredCells = mapOf("70" to BigDecimal("1.00")),
             alreadyFiled = true,
             earlierDocuments = emptyList(),
@@ -97,11 +99,14 @@ class HttpVatEngineTest {
         sent["purchases"].size() shouldBe 1
         sent["registrant"]["declarant"]["capacity"].asText() shouldBe "REPRESENTATIVE"
         sent["options"]["carriedCredit"].asText() shouldBe "5.00"
+        sent["options"]["openCredits"][0]["period"].asText() shouldBe "2026-01"
+        sent["options"]["openCredits"][0]["amount"].asText() shouldBe "5.00"
         sent["options"]["alreadyFiled"].asBoolean() shouldBe true
         nullsIn(sent) shouldBe emptyList()
         result.cells.single().amount shouldBe BigDecimal("100.00")
         result.outcome.outcome shouldBe "payment"
         result.outcome.payable shouldBe BigDecimal("20.00")
+        result.outcome.openCredits shouldBe listOf(OpenCredit(YearMonth.of(2026, 3), BigDecimal("7.00")))
         val finding = result.findings.single()
         finding.severity shouldBe Severity.WARNING
         finding.ledger shouldBe "sales"
@@ -198,7 +203,8 @@ class HttpVatEngineTest {
             "sales":$TOTALS,"purchases":$TOTALS,
             "vies":{"required":false,"derived":true,"rows":[],"callOff":[],"goods":"0.00","triangular":"0.00","services":"0.00","total":"0.00"},
             "result":{"outcome":"PAYMENT","toPay":"20.00","toRecover":"0.00","coveredByCredit":"0.00","payable":"20.00",
-            "refundRequested":"0.00","carriedBefore":"0.00","carriedAfter":"0.00"},
+            "refundRequested":"0.00","carriedBefore":"0.00","carriedAfter":"7.00",
+            "openCredits":[{"period":"2026-03","amount":"7.00"}]},
             "findings":[{"code":"row.gap","severity":"WARNING","ledger":"SALES","row":1,"rowRef":"a","column":null,"cell":null,"file":null,
             "text":$TEXT,"legalRef":null}],"verify":[],"notChecked":[]}"""
     }

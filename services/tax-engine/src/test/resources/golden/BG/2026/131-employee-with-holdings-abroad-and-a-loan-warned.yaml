@@ -1,0 +1,37 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off (Q11).
+# Expected values worked by hand from the BG/2026 parameters (euro, EUR; rate 10%, rounding half up at the
+# row), not copied from the engine.
+# чл. 50, ал. 1, т. 4 and 5: declared whatever the income (L3-10). Appendices 8 and 11 are not prepared here: two warnings the
+# person must confirm. The tax does not change: 20000.00 x 10% = 2000.00, all withheld.
+name: '2026: Employee with shares abroad and a large loan is warned'
+status: engineering
+input:
+  answers:
+    S1: [employed]
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    S7: [holdings_abroad, large_loan]
+    E1: '1'
+    E4: 'yes'
+    E5: 'no'
+  items:
+    - {
+        id: item-1,
+        docType: sb_45_1,
+        source: TYPED,
+        fields: { taxable_income: '20000.00', tax_total: '2000.00', main_employer: 'true' },
+      }
+  details: {}
+expected:
+  /tax/due: '2000.00'
+  /tax/result: '0.00'
+issueCodes: [holdings_abroad_not_prepared, loans_not_prepared]

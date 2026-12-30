@@ -13,6 +13,7 @@ data class VatPeriodData(
     val period: String,
     val enteredCells: Map<String, String>,
     val carriedCredit: String? = null,
+    val carriedCreditMonth: String? = null,
     val checked: VatStep? = null,
     val approved: VatStep? = null,
     val closed: VatStep? = null,

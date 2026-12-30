@@ -76,6 +76,16 @@ class PayrollPackCheckTest {
     }
 
     @Test
+    fun `labour categories add the occupational fund for employees and civil servants alike`() {
+        listOf("EMPLOYEE", "STATE").forEach { group ->
+            listOf(1 to "12", 2 to "7").forEach { (category, percent) ->
+                val rows = good.main.contributions.filter { it.group.name == group && it.fund == "PROFESSIONAL" }
+                rows.single { category in it.categories.orEmpty() }.run { "$employer $employee $from $to" } shouldBe "$percent 0 null null"
+            }
+        }
+    }
+
+    @Test
     fun `the tables have every row of the gazette, and nothing beyond`() {
         good.tables.floors.map { it.row } shouldBe (1..86).toList()
         good.tables.accidentRates.size shouldBe 87

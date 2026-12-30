@@ -61,7 +61,7 @@ class VatPostingProposer(
                 .map { posting(request, it) }
         val persons =
             undecided + lines.flatMap { it.problems } + used.flatMap { it.person } +
-                creditReasons(request, used) + partnerReasons(request) +
+                creditReasons(request, used) + partnerReasons(request) + advanceReasons(request, used) +
                 listOf(PROTOCOL_NEEDED).filter { protocol && !hasProtocol(request) }
         return VatProposal(rows, protocol, persons.distinct().map { PackNote(it, postings.personReasons.getValue(it)) })
     }
@@ -262,10 +262,19 @@ class VatPostingProposer(
         val date =
             when (rule.period) {
                 VatPostingPeriod.DOCUMENT -> documentDate(request, rule) ?: event
-                VatPostingPeriod.INTRA_COMMUNITY -> minOf(fifteenthAfter(event), request.documentDate)
+                VatPostingPeriod.INTRA_COMMUNITY ->
+                    fifteenthAfter(event).let { if (early(request)) it else minOf(it, request.documentDate) }
             }
         return YearMonth.from(date)
     }
+
+    /** The document is older than the tax event: most often an invoice for an advance, which does not make the tax chargeable. */
+    private fun early(request: VatPostingRequest): Boolean = request.taxEventDate?.let { request.documentDate < it } == true
+
+    private fun advanceReasons(
+        request: VatPostingRequest,
+        rules: List<VatPostingRule>,
+    ): List<String> = listOf(ADVANCE_INVOICE).filter { early(request) && rules.any { it.period == VatPostingPeriod.INTRA_COMMUNITY } }
 
     private fun partnerId(request: VatPostingRequest): String? =
         listOf(request.partner.vatNumber, request.partner.identifier).firstOrNull { !it.isNullOrBlank() }?.trim()
@@ -299,7 +308,9 @@ class VatPostingProposer(
         private const val CREDIT_EXCEPTION = "credit_exception"
         private const val PROTOCOL_NEEDED = "protocol_needed"
         private const val PARTNER_ID_MISSING = "partner_id_missing"
+        private const val ADVANCE_INVOICE = "advance_invoice"
         val PERSON_KEYS =
-            listOf(NO_RULE, RATE_UNKNOWN, VAT_MISMATCH, CREDIT_DECISION, CREDIT_EXCEPTION, PROTOCOL_NEEDED, PARTNER_ID_MISSING)
+            listOf(NO_RULE, RATE_UNKNOWN, VAT_MISMATCH, CREDIT_DECISION, CREDIT_EXCEPTION, PROTOCOL_NEEDED, PARTNER_ID_MISSING) +
+                ADVANCE_INVOICE
     }
 }

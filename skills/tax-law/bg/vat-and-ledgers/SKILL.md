@@ -280,7 +280,8 @@ and 9.
 
 Confirmed in the ordinance: the columns of the sales report (ППЗДДС чл. 112, ал. 4) and of the OSS row (чл. 113, ал. 19;
 type code 81 there is `[derived]`). Period of the row: a sales document goes in the period of its issue; a ВОД document in the
-period the tax becomes due, which is the 15th of the next month or an earlier invoice date (чл. 124, ал. 3; чл. 51).
+period the tax becomes due, which is the 15th of the next month or an earlier invoice date (чл. 124, ал. 3; чл. 51). An invoice for a
+payment received before the tax event does not count (чл. 51, ал. 5; for acquisitions чл. 63, ал. 5).
 
 **Cancelled documents** (appendix 12):
 
@@ -303,7 +304,8 @@ to 16. Restaurants are at 20%; the 0% rate on bread and flour has ended.
 - None for exempt supplies, non-business use, representation, and cars and motorcycles with their running costs
   (чл. 70, ал. 1; exceptions in ал. 2).
 - Partial credit (чл. 73): the coefficient has two decimals and is based on the previous calendar year. It is
-  recalculated in the last period of the year, and the difference goes in cell 43.
+  recalculated in the last period of the year, or of the registration (ал. 6 to 8), and the difference goes in cell 43
+  (`return.annual_adjustment` asks for it).
 - Needs a document (чл. 71): an invoice with tax on a separate line; or an issued протокол; or a customs document naming
   the person as importer with proof that the tax was paid.
 
@@ -328,7 +330,10 @@ it is 15.02.2027. From 1.01.2027 the tax goes to the NRA central account.
 **left out** goes in the period the mistake is found; a document entered **wrongly** needs a written notice to the NRA.
 
 **Refund** (чл. 92). The NRA sets the refund off against other debts. The rest is deducted from the tax of the next two
-periods; what remains is refunded in 30 days from the last of those returns, and is written in cell 80 of that return. In 30 days at once (cell 81) for:
+periods; what remains is refunded in 30 days from the last of those returns, and is written in cell 80 of that return. A new credit of either of
+those two periods is added to it (ал. 1, т. 5; an accountant should confirm how it is shown); only a credit after them, or one left when the
+first was used up, starts its own two periods (т. 6). January 1 000, February −200, March −100: cell 80 of March is 700 and April starts with
+nothing. The engine carries each credit with its month (`openCredits`). In 30 days at once (cell 81) for:
 more than 30% zero-rated supplies in the last 12 months; certain farmers (extended to 31.12.2030 by ДВ 110/2026); water and
 rail infrastructure projects; users of sales software on the NRA list. The declaration of circumstances is in the form.
 
@@ -479,40 +484,45 @@ Days marked "practice" are a proposal for the product, not law.
 
 **B** blocks the export: the NRA refuses such a file, or the arithmetic is wrong. **W** warns. Source "A12" = appendix 12.
 
-| Rule                   | Level | Condition that must hold                                                                     | Source            |
-| ---------------------- | ----- | -------------------------------------------------------------------------------------------- | ----------------- |
-| `file.record_length`   | B     | after cp-1251 encoding every record is 590, 424 or 274 bytes, plus CR LF                     | A12               |
-| `file.charset`         | B     | every character exists in cp-1251, code ≥ 0x20                                               | A12               |
-| `file.package`         | B     | the three files exist, for one period and one VAT number                                     | чл. 114 ППЗДДС    |
-| `file.required`        | B     | no obligatory field is empty                                                                 | A12               |
-| `period.valid`         | B     | not in the future; the client was registered; not already filed (else a correction, чл. 126) | A12               |
-| `row.serial`           | B     | serial numbers are 1, 2, … n                                                                 | A12               |
-| `row.type_ledger`      | B     | purchases have no 04, 50, 81–85; sales have no 05, 92                                        | A12               |
-| `row.same_sign`        | B     | the non-zero amounts of a row have one sign                                                  | A12               |
-| `row.cash_scheme`      | B     | types 11–13 in sales only if the client has the cash-accounting right in that period         | A12               |
-| `row.sales_sums`       | B     | 02-10 and 02-20 equal the sums in 2.1, except 02-10 for types 04 and 95                      | appendix 10       |
-| `row.name_with_id`     | B     | ID filled ⇒ name filled                                                                      | A12               |
-| `row.call_off`         | B     | types 04 and 05 have their obligatory columns and a kind code 41–48 or 51–58                 | A12               |
-| `return.ledger_sums`   | B     | each cell equals its ledger sum without the excluded types                                   | A12               |
-| `return.counts`        | B     | 00-05 and 00-06 equal the record counts                                                      | A12               |
-| `return.totals`        | B     | 01, 20, 40 as in 2.3; 50 and 60 not both filled; 70, 71, 80, 81 not negative                 | appendix 13       |
-| `return.coefficient`   | B     | 0.00 ≤ cell 33 ≤ 1.00; filled when cell 42 ≠ 0 `[derived]`                                   | чл. 73            |
-| `vies.required`        | B     | 15 ≠ 0, or 17 ≠ 0, or Σ 02-25 ≠ 0 ⇒ a VIES declaration                                       | чл. 125, ал. 2    |
-| `vies.partner_prefix`  | B     | partner number starts with another member state's code or `XI`                               | appendix 15       |
-| `vies.totals`          | W     | к3, к4, к5 agree with the return                                                             | `[derived]`       |
-| `row.vat_rate`         | W     | VAT = base × rate, within the tolerance                                                      | чл. 66, 66а       |
-| `row.counterparty_id`  | W     | checksum of ЕИК/VAT number is right; Bulgarian format is `BG` + 9 or 10 digits               | identifiers skill |
-| `row.invoice_number`   | W     | own invoices: 10 digits, no gap or duplicate across periods; foreign numbers are free text   | чл. 78 ППЗДДС     |
-| `row.duplicate`        | W     | (supplier ID, type, number) appears once in this and the last 12 periods                     | `[derived]`       |
-| `row.credit_period`    | W     | purchase document date is within the period or the 12 before it; never after the period      | чл. 72, чл. 124   |
-| `row.credit_note_sign` | W     | type 03 ≤ 0, type 02 ≥ 0                                                                     | `[derived]`       |
-| `row.no_credit`        | W     | car, fuel for it, representation ⇒ column 9 unless an exception is stated                    | чл. 70            |
-| `reverse.both_ledgers` | W     | a type 09 ВОП or service row in sales has its row in purchases                               | чл. 117           |
-| `reverse.missing`      | W     | a foreign supplier's invoice without tax has a протокол                                      | чл. 117           |
-| `doc.issue_time`       | W     | invoice in 5 days, протокол in 15                                                            | чл. 113, 117      |
-| `cash.z_reports`       | W     | Z numbers have no gap; Σ Z − invoiced cash sales = sales report                              | `[derived]`       |
-| `turnover.threshold`   | W     | unregistered client: calendar-year turnover near the threshold of that year                  | чл. 96            |
-| `refund.cells`         | W     | cell 60 ≠ 0 ⇒ the refund route is chosen; cell 82 not used from 2027                         | чл. 92            |
+| Rule                       | Level | Condition that must hold                                                                     | Source              |
+| -------------------------- | ----- | -------------------------------------------------------------------------------------------- | ------------------- |
+| `file.record_length`       | B     | after cp-1251 encoding every record is 590, 424 or 274 bytes, plus CR LF                     | A12                 |
+| `file.charset`             | B     | every character exists in cp-1251, code ≥ 0x20                                               | A12                 |
+| `file.package`             | B     | the three files exist, for one period and one VAT number                                     | чл. 114 ППЗДДС      |
+| `file.required`            | B     | no obligatory field is empty                                                                 | A12                 |
+| `period.valid`             | B     | not in the future; the client was registered; not already filed (else a correction, чл. 126) | A12                 |
+| `row.serial`               | B     | serial numbers are 1, 2, … n                                                                 | A12                 |
+| `row.type_ledger`          | B     | purchases have no 04, 50, 81–85; sales have no 05, 92                                        | A12                 |
+| `row.same_sign`            | B     | the non-zero amounts of a row have one sign                                                  | A12                 |
+| `row.cash_scheme`          | B     | types 11–13 in sales only if the client has the cash-accounting right in that period         | A12                 |
+| `row.sales_sums`           | B     | 02-10 and 02-20 equal the sums in 2.1, except 02-10 for types 04 and 95                      | appendix 10         |
+| `row.name_with_id`         | B     | ID filled ⇒ name filled                                                                      | A12                 |
+| `row.call_off`             | B     | types 04 and 05 have their obligatory columns and a kind code 41–48 or 51–58                 | A12                 |
+| `return.ledger_sums`       | B     | each cell equals its ledger sum without the excluded types                                   | A12                 |
+| `return.counts`            | B     | 00-05 and 00-06 equal the record counts                                                      | A12                 |
+| `return.totals`            | B     | 01, 20, 40 as in 2.3; 50 and 60 not both filled; 70, 71, 80, 81 not negative                 | appendix 13         |
+| `return.coefficient`       | B     | 0.00 ≤ cell 33 ≤ 1.00; filled when cell 42 ≠ 0 `[derived]`                                   | чл. 73              |
+| `vies.required`            | B     | 15 ≠ 0, or 17 ≠ 0, or Σ 02-25 ≠ 0 ⇒ a VIES declaration                                       | чл. 125, ал. 2      |
+| `vies.partner_prefix`      | B     | partner number starts with another member state's code or `XI`                               | appendix 15         |
+| `vies.totals`              | W     | к3, к4, к5 agree with the return                                                             | `[derived]`         |
+| `row.vat_rate`             | W     | VAT = base × rate, within the tolerance                                                      | чл. 66, 66а         |
+| `row.counterparty_id`      | W     | checksum of ЕИК/VAT number is right; Bulgarian format is `BG` + 9 or 10 digits               | identifiers skill   |
+| `row.invoice_number`       | W     | own invoices: 10 digits, no gap or duplicate across periods; foreign numbers are free text   | чл. 78 ППЗДДС       |
+| `row.duplicate`            | W     | (supplier ID, type, number) appears once in this and the last 12 periods                     | `[derived]`         |
+| `row.credit_period`        | W     | purchase document date is within the period or the 12 before it; never after the period      | чл. 72, чл. 124     |
+| `row.credit_note_sign`     | W     | type 03 ≤ 0, type 02 ≥ 0                                                                     | `[derived]`         |
+| `row.no_credit`            | W     | car, fuel for it, representation ⇒ column 9 unless an exception is stated                    | чл. 70              |
+| `reverse.both_ledgers`     | W     | a type 09 ВОП or service row in sales has its row in purchases                               | чл. 117             |
+| `reverse.missing`          | W     | a foreign supplier's invoice without tax has a протокол                                      | чл. 117             |
+| `doc.issue_time`           | W     | invoice in 5 days, протокол in 15                                                            | чл. 113, 117        |
+| `cash.z_reports`           | W     | Z numbers have no gap; Σ Z − invoiced cash sales = sales report                              | `[derived]`         |
+| `turnover.threshold`       | W     | unregistered client: calendar-year turnover near the threshold of that year                  | чл. 96              |
+| `refund.cells`             | W     | cell 60 ≠ 0 ⇒ the refund route is chosen; cell 82 not used from 2027                         | чл. 92              |
+| `return.annual_adjustment` | W     | December or last month, a coefficient, and cell 43 = 0                                       | чл. 73, ал. 6–8     |
+| `refund.credit_month`      | W     | a carried credit without its month                                                           | чл. 92              |
+| `refund.credit_expired`    | W     | a credit older than two periods is not deducted                                              | чл. 92              |
+| `refund.last_month`        | W     | second period: the rest goes in cell 80                                                      | чл. 92              |
+| `refund.added_credit`      | W     | a new credit of the two periods is asked back with it                                        | чл. 92, ал. 1, т. 5 |
 
 Amounts are decimals with two places. Compute VAT per document, never from the sum of the ledger. Counterparty names and
 IDs can be personal data (sole traders, individuals): not in logs, events or fixtures.

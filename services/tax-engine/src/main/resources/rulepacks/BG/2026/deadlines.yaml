@@ -64,6 +64,8 @@ facts:
   - { key: withholding_income_paid, type: boolean, perPeriod: true, title: { bg: 'Начислени дивиденти или доходи на чуждестранни лица', en: 'Dividends or income of foreign persons accrued' } }
   - { key: dividend_decided, type: boolean, perPeriod: true, title: { bg: 'Взето решение за дивидент', en: 'Dividend decided' } }
   - { key: individuals_paid, type: boolean, perPeriod: true, title: { bg: 'Изплатени хонорари или наеми на физически лица', en: 'Fees or rent paid to individuals' } }
+  - { key: withholding_requested_q4, type: boolean, perPeriod: true, title: { bg: 'Удържан данък от хонорар или наем през четвъртото тримесечие по писмено желание на лицето', en: 'Tax withheld from fees or rent in the fourth quarter at the written request of the person' } }
+  - { key: treaty_relief_applied, type: boolean, title: { bg: 'Приложена спогодба за доход на чуждестранно лице без искане до НАП', en: 'Tax treaty applied to income of a foreign person without a request to the tax authority' } }
   - { key: employs_people, type: boolean, title: { bg: 'Има работници или служители', en: 'Has employees' } }
   - { key: working_conditions_changed, type: boolean, title: { bg: 'Променени условия на труд', en: 'Working conditions changed' } }
   - { key: sick_papers_received, type: boolean, perPeriod: true, title: { bg: 'Получени болнични или заявления за обезщетение', en: 'Sick notes or benefit applications received' } }
@@ -274,7 +276,7 @@ deadlines:
     legalRef: 'ЗДДФЛ чл. 55, 56 и чл. 67, ал. 1 и 2'
     penalty: advance_tax_late
     verify: false
-  # what a payer files for fees and rent paid to individuals; Q4 only when the recipient asked in writing (чл. 65, ал. 13)
+  # what a payer files for fees and rent paid to individuals; for Q4 see payer_tax_declaration_q4
   - key: payer_tax_declaration_quarterly
     title: { bg: 'Декларация по чл. 55 ЗДДФЛ за удържан данък', en: 'Declaration under Art. 55 of tax withheld' }
     period: quarter
@@ -282,6 +284,16 @@ deadlines:
     due: { monthsAfterPeriod: 1, day: last }
     conditions: [{ fact: individuals_paid, op: eq, value: 'true' }]
     legalRef: 'ЗДДФЛ чл. 55, 56 и чл. 65, ал. 12 и 13'
+    penalty: advance_tax_late
+    verify: false
+  # nothing is withheld in Q4 unless the recipient asks in writing; then it is paid and declared by 31 January
+  - key: payer_tax_declaration_q4
+    title: { bg: 'Декларация и плащане на данък, удържан по желание през четвъртото тримесечие', en: 'Declaration and payment of tax withheld on request in the fourth quarter' }
+    period: quarter
+    quarters: [4]
+    due: { monthsAfterPeriod: 1, day: 31 }
+    conditions: [{ fact: withholding_requested_q4, op: eq, value: 'true' }]
+    legalRef: 'ЗДДФЛ чл. 55, чл. 56, ал. 1 и чл. 65, ал. 13'
     penalty: advance_tax_late
     verify: false
   # final taxes of a non-resident: every quarter, the fourth too (чл. 67, ал. 2 exempts only advance tax)
@@ -463,6 +475,14 @@ deadlines:
     conditions: [{ fact: dividend_decided, op: eq, value: 'true' }]
     legalRef: 'ЗДДФЛ чл. 65, ал. 2; ЗКПО чл. 202, ал. 1'
     penalty: tax_payment_late
+    verify: false
+  # the payer that applied a treaty up to the yearly sum, without a request (corporate-withholding.yaml, treatyRequestAbove)
+  - key: treaty_relief_declaration
+    title: { bg: 'Декларация за приложени спогодби за двойно данъчно облагане', en: 'Declaration of tax treaty relief applied' }
+    period: year
+    due: { monthsAfterPeriod: 3, day: 31 }
+    conditions: [{ fact: treaty_relief_applied, op: eq, value: 'true' }]
+    legalRef: 'ДОПК чл. 142, ал. 5'
     verify: false
   - key: financial_statements_publication
     title: { bg: 'Публикуване на годишния финансов отчет', en: 'Publication of the annual financial statements' }
@@ -710,6 +730,7 @@ events:
     legalRef: 'ЗМДТ чл. 14'
     penalty: property_declaration_late
     verify: false
+  # an inherited one has the term of the inheritance: vehicle_inherited_declaration
   - key: vehicle_declaration
     title: { bg: 'Декларация за превозно средство', en: 'Vehicle declaration' }
     event: { bg: 'Придобиване на превозното средство', en: 'Vehicle acquired' }
@@ -816,14 +837,24 @@ events:
     legalRef: 'ЗЗО чл. 40, ал. 5, т. 2; Наредба № Н-13, чл. 4, ал. 4'
     penalty: health_declaration_late
     verify: true
-  # 3 days, and before the person starts work. Calendar or working days was not confirmed [verify]
+  # 3 days; a new contract must also be entered before the person starts work (employment_record_before_start), whichever is
+  # earlier. Calendar or working days was not confirmed, and no text was found that moves this term, so it does not move [verify]
   - key: employment_record_change
-    title: { bg: 'Вписване на трудов договор или промяна', en: 'Entry of an employment contract or a change' }
+    title: { bg: 'Вписване на трудов договор или промяна (нов договор: преди началото на работа)', en: 'Entry of an employment contract or a change (new contract: before work starts)' }
     event: { bg: 'Дата на сключване или промяна на договора', en: 'Date the contract was made or changed' }
     term: { days: 3 }
+    moves: false
     legalRef: 'КТ чл. 62, ал. 3; наредба за регистъра на заетостта'
     penalty: employment_record_late
     verify: true
+  # nobody may be let to work before the employer gives the contract and a certified copy of the entry
+  - key: employment_record_before_start
+    title: { bg: 'Нов служител: вписване на договора и копие за него преди началото на работа', en: 'New employee: entry of the contract and the copy given before work starts' }
+    event: { bg: 'Първи работен ден', en: 'First day of work' }
+    term: { days: 1, before: true }
+    legalRef: 'КТ чл. 63, ал. 1 и 2'
+    penalty: employment_record_late
+    verify: false
   - key: employment_record_termination
     title: { bg: 'Вписване на прекратен трудов договор', en: 'Entry of an ended employment contract' }
     event: { bg: 'Дата на прекратяване', en: 'Date the contract ended' }
@@ -831,11 +862,12 @@ events:
     legalRef: 'КТ чл. 62, ал. 3; наредба за регистъра на заетостта'
     penalty: employment_record_late
     verify: true
+  # the act gives 5 working days, the ordinance still 3 from learning of the accident: the shorter term is kept
   - key: work_accident_report
     title: { bg: 'Декларация за трудова злополука', en: 'Report of a work accident' }
     event: { bg: 'Дата на злополуката', en: 'Date of the accident' }
     term: { workingDays: 3 }
-    legalRef: 'Декларация за трудова злополука, образец О-11 на НОИ'
+    legalRef: 'КСО чл. 57, ал. 1 (5 работни дни); наредба за трудовите злополуки, чл. 3, ал. 1 (3 работни дни)'
     verify: true
   - key: letter_response
     title: { bg: 'Отговор на писмо от институция', en: 'Reply to a letter of an authority' }
@@ -859,8 +891,8 @@ events:
     title: { bg: 'Обжалване на ревизионен акт', en: 'Appeal against an audit act' }
     event: { bg: 'Дата на връчване на акта', en: 'Date the act was served' }
     term: { days: 14 }
-    legalRef: 'ДОПК чл. 120'
-    verify: true
+    legalRef: 'ДОПК чл. 152, ал. 1'
+    verify: false
   # the skill gives no term: the date is the one the person enters
   - key: penalty_appeal_term
     title: { bg: 'Обжалване на наказателно постановление', en: 'Appeal against a penalty decision' }
@@ -902,12 +934,21 @@ events:
     verify: true
 
   # Events of a person: skill filing-obligations-by-person, sections 2.1, 2.4 and 2.5
+  # for heirs outside the closest family it runs from learning of the inheritance (чл. 32, ал. 2): the date here is the earliest
   - key: inheritance_declaration
     title: { bg: 'Декларация за наследство', en: 'Inheritance declaration' }
     event: { bg: 'Дата на смъртта', en: 'Date of death' }
     term: { months: 6 }
     people: true
     legalRef: 'ЗМДТ чл. 32'
+    verify: false
+  - key: vehicle_inherited_declaration
+    title: { bg: 'Декларация за наследено превозно средство', en: 'Declaration of an inherited vehicle' }
+    event: { bg: 'Дата на смъртта', en: 'Date of death' }
+    term: { months: 6 }
+    people: true
+    legalRef: 'ЗМДТ чл. 54, ал. 4 и чл. 32'
+    penalty: local_tax_declaration_late
     verify: false
   - key: deceased_final_return
     title: { bg: 'Годишна декларация за починал', en: 'Annual return of a deceased person' }
@@ -1012,13 +1053,13 @@ obligations:
     deadlines: [declaration_1_monthly, declaration_6_monthly, contributions_payment_monthly, employment_tax_payment_monthly]
   - serviceKey: civil_contracts
     entityKinds: [company, sole_trader, association]
-    deadlines: [declaration_1_monthly, declaration_6_monthly, contributions_payment_monthly, payer_tax_declaration_quarterly]
+    deadlines: [declaration_1_monthly, declaration_6_monthly, contributions_payment_monthly, payer_tax_declaration_quarterly, payer_tax_declaration_q4]
     conditions:
       # only for months in which people were paid
       - { deadline: declaration_1_monthly, conditions: [{ fact: individuals_paid, op: eq, value: 'true' }] }
       - { deadline: declaration_6_monthly, conditions: [{ fact: individuals_paid, op: eq, value: 'true' }] }
       - { deadline: contributions_payment_monthly, conditions: [{ fact: individuals_paid, op: eq, value: 'true' }] }
-  - { serviceKey: employment_contract_docs, entityKinds: [company, sole_trader, association], events: [employment_record_change, employment_record_termination, permit_expiry] }
+  - { serviceKey: employment_contract_docs, entityKinds: [company, sole_trader, association], events: [employment_record_change, employment_record_before_start, employment_record_termination, permit_expiry] }
   - { serviceKey: sick_leave_processing, entityKinds: [company, sole_trader, person, association], deadlines: [noi_certificates_monthly] }
   - serviceKey: employer_annual_reports
     entityKinds: [company, sole_trader, person, association]
@@ -1043,7 +1084,7 @@ obligations:
       - corporate_advance_quarterly
       - corporate_advance_quarterly_q3
   - { serviceKey: dividend_distribution, entityKinds: [company], deadlines: [dividend_tax_payment, withholding_tax_declaration] }
-  - { serviceKey: withholding_tax, entityKinds: [company, sole_trader, association], deadlines: [withholding_tax_declaration, payer_tax_declaration_quarterly] }
+  - { serviceKey: withholding_tax, entityKinds: [company, sole_trader, association], deadlines: [withholding_tax_declaration, treaty_relief_declaration, payer_tax_declaration_quarterly, payer_tax_declaration_q4] }
   - { serviceKey: nsi_annual_report, entityKinds: [company, sole_trader, association], deadlines: [annual_activity_report_nsi, consolidated_activity_report_nsi] }
   # registrations, letters, compliance
   - { serviceKey: company_formation, entityKinds: [company, sole_trader, association], events: [register_change, beneficial_owner_change] }

@@ -62,6 +62,8 @@ data class ReturnRequest(
     val registrant: Registrant,
     val rows: List<LedgerRow>,
     val carriedCredit: BigDecimal,
+    /** The carried credit by month; empty when nobody said where it is from. */
+    val openCredits: List<OpenCredit>,
     val enteredCells: Map<String, BigDecimal>,
     val alreadyFiled: Boolean,
     val earlierDocuments: List<EarlierDocument>,
@@ -104,13 +106,20 @@ data class ViesLine(
     val services: BigDecimal,
 )
 
-/** How the month ends: what is paid, asked back or carried on. */
+/** VAT to recover of [month]'s return that is still open: tax-engine deducts it in the next two months only. */
+data class OpenCredit(
+    val month: YearMonth,
+    val amount: BigDecimal,
+)
+
+/** How the month ends: what is paid, asked back or carried on; [openCredits] says from which months the rest is. */
 data class ReturnOutcome(
     val outcome: String,
     val payable: BigDecimal,
     val refundRequested: BigDecimal,
     val carriedBefore: BigDecimal,
     val carriedAfter: BigDecimal,
+    val openCredits: List<OpenCredit> = emptyList(),
 )
 
 /** The return as tax-engine computed it. */

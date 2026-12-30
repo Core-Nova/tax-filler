@@ -79,12 +79,15 @@ class HttpPayrollEngineTest {
     @Test
     fun `a payment under a civil contract comes back with its expenses and insurance`() {
         server.answer = 200 to answer("civil")
-        val civil = engine().computeCivil(PayrollRequests.civil)
+        val civil = engine().computeCivil(PayrollRequests.civil.copy(reducedCapacity = true))
         server.path shouldBe "/v1/BG/2026/payroll/civil-contracts/compute"
         sent()["kind"].asText() shouldBe "307"
+        sent()["reducedCapacity"].asBoolean() shouldBe true
         civil.insurance shouldBe "insured"
         civil.paidOut shouldBe BigDecimal("844.13")
         civil.payerCost shouldBe BigDecimal("1118.65")
+        // an answer of an engine that does not say them yet
+        civil.findings shouldBe emptyList()
     }
 
     @Test

@@ -163,11 +163,16 @@ fiche I.I.8.2).
 
 Each column holds 87 activities. The rate follows the employer's main activity, not the employee's.
 
+**Labour categories I and II.** Whoever is insured in fund Pensions and works in these categories is also insured in an occupational fund
+(КСО чл. 127, ал. 2), 12 % or 7 % from the employer (чл. 157, ал. 1, т. 2 and ал. 4): **civil servants too**. The 3 points more for fund
+Pensions are written in for them from 2027 (чл. 6, ал. 5а, т. 2, б. "в"); whether they were due in 2026 is not confirmed `[verify]`: the
+engine leaves them out and says so (`state_category_points`).
+
 ### 1.5 The calculation
 
 ```text
 gross            = basic pay for days worked + seniority + other pay + paid leave pay
-insurable        = min(cap, max(floor_prorated, gross_insurable + employer_sick_pay + insurable_social_expenses))
+insurable        = min(cap, max(floor_prorated, gross_insurable + employer_sick_pay) + insurable_social_expenses)
 employee_share   = round(insurable * doo_ee) + round(insurable * upf_ee) + round(insurable * health_ee)
 tax_base         = taxable_gross - employee_share - monthly reliefs (чл. 18, чл. 19 ЗДДФЛ)
 tax              = round(tax_base * 10 %)            never below 0
@@ -175,6 +180,9 @@ net              = gross + non-taxable amounts due - employee_share - tax - dedu
 employer_cost    = gross + employer_sick_pay + employer_share
 ```
 
+- **Social expenses in money or in kind** given regularly are insurable (КСО чл. 6, ал. 12) **on top of** the minimum: they are not included when
+  the minimum insurable income is determined (НЕВДПОВ чл. 2, ал. 5, read 30 December 2026). Minimum 936.00, pay 800.00 and 150.00 social
+  expense give 1 086.00, not 950.00.
 - **Rounding is law** (чл. 3, ал. 2 of the contributions ordinance adopted by ПМС № 175/2018; NRA fiche IV.I.5): each
   contribution is computed **per person, per kind, separately for employer and employee**, to the second decimal, half up on
   the third digit. Then the rounded amounts are summed. Never round a total computed from a summed base.
@@ -195,6 +203,11 @@ employer_cost    = gross + employer_sick_pay + employer_share
   use it in advance and that no other employer applies it); a new relief under чл. 22ж; food vouchers up to 200 with 7 % final tax on the
   part above 102.26. The engine does not compute the monthly child relief or the voucher tax yet and says so in every month of 2027
   (`notChecked` keys `monthly_child_relief`, `food_voucher_tax`).
+  The voucher tax is withheld and paid by the end of the month after the month of receipt (ЗДДФЛ чл. 38, ал. 16, чл. 46, ал. 2, т. 2 and
+  чл. 65, ал. 18; deadline `food_voucher_tax_monthly`), and is not due where the expense was taxed under ЗКПО.
+- **Reduced working capacity, civil contracts and rent** (ЗДДФЛ чл. 43, ал. 2 and чл. 44, ал. 2): advance tax is due only once the person's income
+  of the year less contributions passes the yearly threshold (7 920 лв in 2026, €5 280 in 2027), shown to the payer with the decision of
+  ТЕЛК or НЕЛК (ал. 9). The engine does not know the year's income: it computes the tax and warns (`civil.reduced_capacity`).
 
 **Seniority supplement (ДТВ).** A percentage of the basic pay in the individual contract (НСОРЗ чл. 12, ал. 1). The minimum
 is 0.6 % for each year (ПМС № 147/29.06.2007 (2nd)); a higher rate may come from a collective agreement or the internal pay
@@ -218,11 +231,15 @@ actually worked and only on the main employment contract; with part-time contrac
 
 ### 1.6 Health insurance when there is no pay
 
-| Situation                                                                   | Base                                 | Who pays        | Declaration 1 fields |
-| --------------------------------------------------------------------------- | ------------------------------------ | --------------- | -------------------- |
-| Sick leave from day 3, maternity, adoption, child care to 2, father's leave | self-insured minimum, for those days | employer, 4.8 % | 17, 18               |
-| Unpaid leave at the worker's request, not insured elsewhere                 | **half** of the self-insured minimum | worker, 8 %     | 27, 28               |
-| Unpaid leave under чл. 167а КТ, or for production needs or a stoppage       | **half** of the self-insured minimum | employer, 8 %   | 27, 28               |
+| Situation                                                                   | Base                                 | Who pays          | Declaration 1 fields |
+| --------------------------------------------------------------------------- | ------------------------------------ | ----------------- | -------------------- |
+| Sick leave from day 3, maternity, adoption, child care to 2, father's leave | self-insured minimum, for those days | employer, 4.8 % ¹ | 17, 18               |
+| Unpaid leave at the worker's request, not insured elsewhere                 | **half** of the self-insured minimum | worker, 8 %       | 27, 28               |
+| Unpaid leave under чл. 167а КТ, or for production needs or a stoppage       | **half** of the self-insured minimum | employer, 8 %     | 27, 28               |
+
+¹ "The part of the contribution the employer or the institution owes" (ЗЗО чл. 40, ал. 1, т. 5). For civil servants and the judiciary that was
+the whole 8 % until 31 July 2026 (КСО чл. 6, ал. 5 as then in force named чл. 4, ал. 1, т. 2, 3 and 10; ДВ бр. 68/2026, § 6) and 6.4 % from
+1 August to 31 December 2026 (80:20, § 20); from 2027 it is 4.8 % for them too.
 
 Basis: ЗЗО чл. 40, ал. 1, т. 1, б. „б" and т. 5. Full-month amounts: 4.8 % gives 29.77 (August 2026) and 31.68 (2027); 8 % of
 half gives 24.81 and 26.40. The act does not say how to prorate a part of a month; dividing by the working days of the
@@ -524,7 +541,7 @@ act names; other lengths are not given.
 | 16.7 | Hours worked, total                                               | with overtime and with the hours of paid leave; night hours converted to day hours; half an hour rounds up                                                                                                                         |
 | 16.8 | Overtime hours                                                    | half an hour rounds up                                                                                                                                                                                                             |
 | 17   | Income for health insurance during sick, maternity or child leave | base of 1.6; without employer sick pay                                                                                                                                                                                             |
-| 18   | Health % on field 17                                              | employer's part: 4.8                                                                                                                                                                                                               |
+| 18   | Health % on field 17                                              | employer's part: 4.8 (1.6)                                                                                                                                                                                                         |
 | 21   | Insurable income                                                  | with employer sick pay and social expenses; between floor and cap                                                                                                                                                                  |
 | 22   | ДОО % without ТЗПБ                                                | two values: insurer, insured                                                                                                                                                                                                       |
 | 22.1 | Health % on field 21                                              | two values: insurer, insured                                                                                                                                                                                                       |

@@ -22,7 +22,8 @@ export const brokerCsvMessages = {
     'documents.brokerCsv.column.cost': 'цена на придобиване',
     'documents.brokerCsv.column.isin': 'международен код на ценната книга',
     'documents.brokerCsv.column.venue': 'борса',
-    'documents.brokerCsv.column.regulated_market': 'регулиран пазар: yes (да) или no (не)',
+    'documents.brokerCsv.column.regulated_market':
+      'регулиран пазар или пазар за растеж: yes (да) или no (не)',
     'documents.brokerCsv.column.income_code': 'код на дохода: 508, 5082 или 509',
     'documents.brokerCsv.amounts':
       'Сумите са с точка, без интервали и без знак (1234.56). Впиши ги в евро по курса на БНБ за деня на сделката: тук нищо не се превалутира и печалба не се смята, преди да провериш.',
@@ -65,7 +66,7 @@ export const brokerCsvMessages = {
     'documents.brokerCsv.column.cost': 'acquisition price',
     'documents.brokerCsv.column.isin': 'international code of the security',
     'documents.brokerCsv.column.venue': 'exchange',
-    'documents.brokerCsv.column.regulated_market': 'yes or no',
+    'documents.brokerCsv.column.regulated_market': 'regulated or growth market: yes or no',
     'documents.brokerCsv.column.income_code': '508, 5082 or 509',
     'documents.brokerCsv.amounts':
       'Amounts use a point, no spaces and no sign (1234.56). Enter them in euro at the BNB rate of the trade date: nothing is converted here and no gain is worked out before you check.',

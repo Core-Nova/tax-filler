@@ -44,7 +44,7 @@ input:
         subject: 'Материали',
         amounts: { '10': '100.00', '11': '20.00' },
       }
-  options: { carriedCredit: '40.00' }
+  options: { openCredits: [{ period: '2026-03', amount: '40.00' }] }
 expected:
   # every other cell is 0.00
   cells:

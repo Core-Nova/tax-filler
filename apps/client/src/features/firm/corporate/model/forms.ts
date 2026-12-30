@@ -45,6 +45,7 @@ const INTEREST: FormPart = {
   many: false,
   fields: [
     { name: 'expense', kind: 'amount', required: true, hint: true },
+    { name: 'allExpense', kind: 'amount', hint: true },
     { name: 'income', kind: 'amount', empty: ZERO },
     { name: 'averageDebt', kind: 'amount', hint: true },
     { name: 'averageEquity', kind: 'signed', hint: true },
@@ -127,7 +128,13 @@ const PERSONAL_USE: FormPart = {
   key: 'personalUse',
   many: true,
   fields: [
-    { name: 'kind', kind: 'code', required: true },
+    // real estate has no flat share, so the way to measure is chosen again with the kind
+    {
+      name: 'kind',
+      kind: 'code',
+      required: true,
+      clears: ['method', 'privateUnits', 'totalUnits'],
+    },
     { name: 'cost', kind: 'amount', required: true, hint: true },
     { name: 'method', kind: 'code', required: true, clears: ['privateUnits', 'totalUnits'] },
     { name: 'privateUnits', kind: 'whole', hint: true },
@@ -197,6 +204,7 @@ const SIZE_FACTS: FormPart = {
     { name: 'category', kind: 'code', hint: true },
     { name: 'publicInterest', kind: 'flag', empty: false },
     { name: 'publicBenefit', kind: 'flag', empty: false },
+    { name: 'adoptionMediation', kind: 'flag', empty: false },
     { name: 'financingReceived', kind: 'amount', hint: true },
   ],
 };
@@ -359,5 +367,4 @@ export const sizeInput = (entityKind: string, values: Values): SizeInput => ({
 /** What a new row of a list starts with. */
 export const NEW_ROW: Partial<Record<string, Draft>> = {
   assets: { months: '12' },
-  personalUse: { method: 'FLAT' },
 };

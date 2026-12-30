@@ -1,6 +1,11 @@
 # Cells of the VAT return (TX10): ППЗДДС, приложение № 13, in the order of the form. `sum`: ledger columns or other cells, with
 # `sign` (default 1) and `factor` (a cell the term is multiplied by, rounded half up to the cent). `only`: the cell takes
 # the sum only when it is positive or negative (then without its sign). `role`: what an entered cell means to the result.
+# `afterDeduction`: the refund cell filled with what is left of a credit after its last month. `yearAdjustment`: the cell of the yearly
+# recalculation of the partial credit.
+# creditPeriods: VAT to recover is deducted in the next two returns only; what is left with the second one is asked back, together with
+# any new credit of those two (ЗДДС чл. 92, ал. 1, т. 2, 4 and 5).
+creditPeriods: 2
 cells:
   - cell: '01'
     field: '01-01'
@@ -115,6 +120,7 @@ cells:
     name: { bg: 'Годишна корекция по чл. 73, ал. 8', en: 'Annual adjustment under Art. 73(8)' }
     explanation: { bg: 'Колона 14 от дневника за покупките.', en: 'Column 14 of the purchase ledger.' }
     sum: [{ ledger: PURCHASES, column: '14' }]
+    yearAdjustment: true
   - cell: '33'
     field: '01-33'
     name: { bg: 'Коефициент по чл. 73, ал. 5', en: 'Coefficient under Art. 73(5)' }
@@ -152,8 +158,8 @@ cells:
     field: '01-70'
     name: { bg: 'Данък за внасяне, приспаднат по чл. 92, ал. 1', en: 'Tax to pay covered under Art. 92(1)' }
     explanation:
-      bg: 'Частта от клетка 50, която се покрива от ДДС за възстановяване от предходни месеци.'
-      en: 'The part of cell 50 covered by VAT to recover from earlier months.'
+      bg: 'Частта от клетка 50, която се покрива от ДДС за възстановяване от предходните два месеца.'
+      en: 'The part of cell 50 covered by VAT to recover from the two months before.'
     role: COVERED
     verify: true
   - cell: '71'
@@ -166,9 +172,10 @@ cells:
     field: '01-80'
     name: { bg: 'Данък за възстановяване по чл. 92, ал. 1', en: 'Refund under Art. 92(1)' }
     explanation:
-      bg: 'Остатъкът след приспадане в следващите два месеца, въведен от вас.'
-      en: 'What is left after the deduction in the next two months, entered by you.'
+      bg: 'Остатъкът след приспадане в следващите два месеца. Във втория месец е предложен тук и може да се промени.'
+      en: 'What is left after the deduction in the next two months. In the second month it is proposed here and can be changed.'
     role: REFUND
+    afterDeduction: true
   - cell: '81'
     field: '01-81'
     name: { bg: 'Данък за възстановяване по чл. 92, ал. 3', en: 'Refund under Art. 92(3)' }
