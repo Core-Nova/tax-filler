@@ -22,4 +22,5 @@ data class ConsentPurpose(
     val effectiveDate: LocalDate?,
     val material: Boolean,
     val changes: Map<String, String>,
+    val appliesOn: LocalDate? = null,
 )

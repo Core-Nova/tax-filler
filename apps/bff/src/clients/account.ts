@@ -18,6 +18,8 @@ export interface IdentityAccountClient {
   requestEmailChange(token: string, email: string): Promise<UpstreamResponse>;
   /** `POST /v1/users/me/email-change/confirm` (G17a): the link's token; answers the ids of the other sessions that ended. */
   confirmEmailChange(token: string, linkToken: string): Promise<UpstreamResponse>;
+  /** `GET /v1/users/me`: the account the token belongs to, its e-mail address among others. */
+  me(token: string): Promise<UpstreamResponse>;
   /** `GET /v1/users/me/phone` (AF21): the number, whether it is verified, until when a code works. */
   phone(token: string): Promise<UpstreamResponse>;
   /** `PUT /v1/users/me/phone` (AF21): the number in E.164; identity texts a code. Needs a recent sign-in. */
@@ -73,6 +75,9 @@ export class HttpIdentityAccountClient implements IdentityAccountClient {
   }
   confirmEmailChange(token: string, linkToken: string) {
     return this.call(token, 'POST', '/v1/users/me/email-change/confirm', { token: linkToken });
+  }
+  me(token: string) {
+    return this.call(token, 'GET', '/v1/users/me');
   }
   phone(token: string) {
     return this.call(token, 'GET', '/v1/users/me/phone');

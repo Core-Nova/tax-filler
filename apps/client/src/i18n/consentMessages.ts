@@ -1,5 +1,6 @@
 /**
- * Text of the consents (D15): the section of the account screen and the "updated terms" screen after sign-in.
+ * Text of the consents (D15): the section of the account screen, the "updated terms" screen after sign-in and the notice
+ * of a coming change of the terms.
  * Merged into `messages` in messages.ts. `{version}`, `{when}` and `{date}` are put in by the screen. Tone "ти", plain and calm.
  */
 export const consentMessages = {
@@ -32,7 +33,7 @@ export const consentMessages = {
     'consents.giveLabel': 'Дай съгласие: {name}',
     'consents.gate.title': 'Обновихме условията',
     'consents.gate.body':
-      'Преди да продължиш, прочети новите версии и ги приеми. Профилът и данните ти остават същите.',
+      'Прочети новите версии и избери как да продължиш. Профилът и данните ти остават същите.',
     'consents.gate.accept': 'Приемам новите версии.',
     'consents.gate.continue': 'Продължи',
     'consents.gate.signOut': 'Излез',
@@ -42,8 +43,22 @@ export const consentMessages = {
     'consents.gate.read': 'Прочети пълния текст',
     'consents.gate.refuseTitle': 'Не си съгласен?',
     'consents.gate.refuseBody':
-      'Не е нужно да приемаш. Можеш да излезеш или от страницата на профила да изтеглиш данните си и да изтриеш профила си.',
-    'consents.gate.accountOptions': 'Към профила: данни и изтриване',
+      'Не е нужно да приемаш. Можеш да прекратиш договора без такса и без да посочваш причина: изтегли данните си и изтрий профила си от страницата на профила.',
+    'consents.gate.accountOptions': 'Прекрати договора: към профила',
+    'consents.gate.stayBody':
+      'Или можеш да останеш на условията, действали преди промяната. По закон се заявява писмено в срок до един месец от получаването на известието ни. Ако си го получил по-късно или вече си ни писал, пиши ни оттук.',
+    'consents.gate.write': 'Пиши ни, че оставаш на старите условия',
+    'consents.gate.writeAddress': 'Къде да ни пишеш: раздел 1.1 от общите условия',
+    'consents.gate.openMeanwhile':
+      'Докато не приемеш, отворени остават профилът ти, правните текстове и връзката с нас.',
+    'consents.notice.label': 'Промяна в общите условия',
+    'consents.notice.title': 'Нови общи условия от {date}',
+    'consents.notice.noSummary': 'Прочети новия текст, за да видиш какво се променя.',
+    'consents.notice.rights':
+      'Ако не си съгласен, в срок до един месец от известието ни можеш да прекратиш договора без такса или да ни пишеш, че оставаш на досегашните условия. Дотогава ползваш услугата, без да приемаш новите.',
+    'consents.notice.accept': 'Приемам новите условия',
+    'consents.notice.read': 'Прочети новите условия и правата си',
+    'consents.notice.close': 'Затвори',
   },
   en: {
     'signUp.acceptTerms': 'I accept the terms of service and have read the privacy notice.',
@@ -74,7 +89,7 @@ export const consentMessages = {
     'consents.giveLabel': 'Give consent: {name}',
     'consents.gate.title': 'We updated our terms',
     'consents.gate.body':
-      'Before you go on, read the new versions and accept them. Your account and your data stay the same.',
+      'Read the new versions and choose how to go on. Your account and your data stay the same.',
     'consents.gate.accept': 'I accept the new versions.',
     'consents.gate.continue': 'Continue',
     'consents.gate.signOut': 'Sign out',
@@ -84,7 +99,21 @@ export const consentMessages = {
     'consents.gate.read': 'Read the full text',
     'consents.gate.refuseTitle': 'Do not agree?',
     'consents.gate.refuseBody':
-      'You do not have to accept. You can sign out, or download your data and delete your account from your account page.',
-    'consents.gate.accountOptions': 'Go to my account: data and deletion',
+      'You do not have to accept. You can end the contract free of charge and without giving a reason: download your data and delete your account on your account page.',
+    'consents.gate.accountOptions': 'End the contract: go to my account',
+    'consents.gate.stayBody':
+      'Or you can stay on the terms in force before the change. By law you say so in writing within one month of receiving our notice. If you received it later, or have already written to us, write to us from here.',
+    'consents.gate.write': 'Write to us that you stay on the old terms',
+    'consents.gate.writeAddress': 'Where to write to us: section 1.1 of the terms',
+    'consents.gate.openMeanwhile':
+      'Until you accept, your account, the legal texts and the way to write to us stay open.',
+    'consents.notice.label': 'Change of the terms of service',
+    'consents.notice.title': 'New terms of service from {date}',
+    'consents.notice.noSummary': 'Read the new text to see what changes.',
+    'consents.notice.rights':
+      'If you do not agree, within one month of our notice you can end the contract free of charge, or write to us that you stay on the terms you have. Until then you use the service without accepting the new ones.',
+    'consents.notice.accept': 'I accept the new terms',
+    'consents.notice.read': 'Read the new terms and your rights',
+    'consents.notice.close': 'Close',
   },
 } as const;

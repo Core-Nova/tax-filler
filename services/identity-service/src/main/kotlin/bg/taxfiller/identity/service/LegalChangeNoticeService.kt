@@ -23,8 +23,9 @@ data class LegalNoticeSettings(
 )
 
 /**
- * V07: tells every account by e-mail, [LegalNoticeSettings.leadDays] days before, that a material new version of a
- * required legal document (terms, privacy notice) applies from its date. Runs from the first day of that window up to the
+ * V07: tells every account by e-mail, [LegalNoticeSettings.leadDays] days before, that a new version of a
+ * required legal document applies from its date: every version of the terms, a material one of the privacy notice
+ * ([bg.taxfiller.identity.model.LegalDocument.announced]). Runs from the first day of that window up to the
  * day itself (a version published late is announced at once, and V16: then applies to the account 14 days after its
  * e-mail, the day the e-mail names, see [NoticePeriod]). Each account is told once per document and version: the
  * claim (`legal_change_notice`) and the publish share one transaction; a publish that fails rolls the claim back and ends
@@ -48,7 +49,7 @@ class LegalChangeNoticeService(
         return catalogue.purposes().filter { announced(it, today) }.sumOf { notifyAll(it) }
     }
 
-    /** A required purpose whose document has a material version with a date, and today is in the notice window. */
+    /** A required purpose whose document has a version to announce with a date, and today is in the notice window. */
     private fun announced(
         purpose: ConsentPurpose,
         today: LocalDate,
@@ -56,7 +57,7 @@ class LegalChangeNoticeService(
         val document = purpose.document ?: return false
         val effective = document.effective ?: return false
         val opens = effective.minusDays(settings.leadDays)
-        return purpose.required && document.material && !today.isBefore(opens) && !today.isAfter(effective)
+        return purpose.required && document.announced && !today.isBefore(opens) && !today.isAfter(effective)
     }
 
     private fun notifyAll(purpose: ConsentPurpose): Int {
@@ -85,7 +86,7 @@ class LegalChangeNoticeService(
         return try {
             tx.execute {
                 val claimed = notices.claim(recipient.userId, document.key, document.version, now)
-                if (claimed) notifier.materialChange(recipient, document.key, document.version, appliesOn)
+                if (claimed) notifier.newVersion(recipient, document.key, document.version, appliesOn)
                 claimed
             } ?: false
         } catch (e: DataAccessException) {

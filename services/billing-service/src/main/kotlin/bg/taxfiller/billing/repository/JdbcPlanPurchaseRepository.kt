@@ -124,7 +124,8 @@ class JdbcPlanPurchaseRepository(
             .sql(
                 """
                 update plan_purchase set status = ?, withdrawal_statement_version = ?, withdrawn_at = ?, withdrawn_by = ?,
-                    refund_amount = ?, refund_status = ?, refund_paid_at = ?, refund_reference = ?, refund_settled_by = ?
+                    refund_amount = ?, refund_status = ?, refund_paid_at = ?, refund_reference = ?, refund_settled_by = ?,
+                    withdrawal_consumer_name = ?
                 where id = ? and status = ?
                 """.trimIndent(),
             ).params(
@@ -137,6 +138,7 @@ class JdbcPlanPurchaseRepository(
                 withdrawal.refundState?.paidAt?.let(Timestamp::from),
                 withdrawal.refundState?.reference,
                 withdrawal.refundState?.settledBy,
+                withdrawal.consumerName,
                 id,
                 PlanPurchase.ACTIVE,
             ).update()
@@ -238,6 +240,7 @@ class JdbcPlanPurchaseRepository(
             rs.getString("withdrawn_by"),
             rs.getBigDecimal("refund_amount"),
             refund(rs),
+            rs.getString("withdrawal_consumer_name"),
         )
     }
 

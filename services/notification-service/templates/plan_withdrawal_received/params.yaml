@@ -1,9 +1,12 @@
 category: transactional
 params:
-  # the day the withdrawal statement was received and the version of its text
+  # when the withdrawal statement was received (day and time in Europe/Sofia) and the version of its text
   date:
     kind: date
     sample: '2027-01-15'
+  time:
+    kind: time
+    sample: '23:50'
   statement_version:
     kind: version
     sample: '2027-01'
@@ -15,3 +18,25 @@ params:
     kind: date
     sample: '2027-01-29'
     optional: true
+  # the statement as sent (ЗЗП чл. 52а, ал. 5 wants its content in the receipt): together or not at all, absent only for a
+  # statement whose text did not have the name yet
+  consumer_name:
+    kind: person_name
+    sample: Проба Примерна
+    optional: true
+    group: statement
+  plan:
+    kind: plan_key
+    sample: plus
+    optional: true
+    group: statement
+  contract_date:
+    kind: date
+    sample: '2027-01-11'
+    optional: true
+    group: statement
+  email:
+    kind: email
+    sample: person@example.test
+    optional: true
+    group: statement

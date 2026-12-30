@@ -24,6 +24,9 @@ import java.time.ZoneOffset
 /** Only `billing.withdrawal` on (not `firm.billing`): a person's plans sit outside the firm module's gate. */
 const val WITHDRAWAL_ONLY = "taxfiller.billing.flags.enabled=billing.withdrawal"
 
+/** The withdrawal statement as the app sends it: the version of its text and a made-up name. */
+val WITHDRAWAL_STATEMENT = mapOf("statementVersion" to "2027-01", "consumerName" to "Проба Примерна")
+
 /** A made-up plan for the tests: 30.00 EUR for a term of 300 days, under terms version 2026-12. */
 const val TEST_PLAN_PRICE = "taxfiller.billing.plans.catalogue.test-plan.price=30.00"
 const val TEST_PLAN_TERM = "taxfiller.billing.plans.catalogue.test-plan.term-days=300"
@@ -91,8 +94,8 @@ class PlanPurchaseTest : BillingTestBase() {
     private fun withdraw(
         who: Member,
         id: String,
-        version: String = "2026-12",
-    ): Answer = post("plan-purchases/$id/withdrawal", who, mapOf("statementVersion" to version))
+        statement: Map<String, String> = WITHDRAWAL_STATEMENT,
+    ): Answer = post("plan-purchases/$id/withdrawal", who, statement)
 
     private fun events(
         subject: String,
@@ -181,7 +184,7 @@ class PlanPurchaseTest : BillingTestBase() {
         val body = withdrawn.body!!
         body["status"].asText() shouldBe "withdrawn"
         body["canWithdraw"].asBoolean() shouldBe false
-        body["withdrawal"]["statementVersion"].asText() shouldBe "2026-12"
+        body["withdrawal"]["statementVersion"].asText() shouldBe "2027-01"
         body["withdrawal"]["receivedAt"].asText() shouldBe "2026-12-23T10:00:00Z"
         body["withdrawal"]["refund"]["amount"].asText() shouldBe "30.00"
 
@@ -191,10 +194,17 @@ class PlanPurchaseTest : BillingTestBase() {
         again.body!!["withdrawal"]["receivedAt"].asText() shouldBe "2026-12-23T10:00:00Z"
 
         val event = events(PlanEventSubjects.WITHDRAWN, bought.id).single()
-        event["statementVersion"].asText() shouldBe "2026-12"
+        event["statementVersion"].asText() shouldBe "2027-01"
         event["receivedAt"].asText() shouldBe "2026-12-23T10:00:00Z"
         event["refundDue"].asBoolean() shouldBe true
         event.has("refund") shouldBe false
+        // what the receipt repeats (ЗЗП чл. 52а, ал. 5): whose statement, which contract
+        event["consumerName"].asText() shouldBe "Проба Примерна"
+        event["planKey"].asText() shouldBe "test-plan"
+        event["concludedAt"].asText() shouldBe "2026-12-20T10:00:00Z"
+        inFirm(who.sub) {
+            jdbc.sql("select withdrawal_consumer_name from plan_purchase").query(String::class.java).single()
+        } shouldBe "Проба Примерна"
     }
 
     @Test
@@ -224,14 +234,42 @@ class PlanPurchaseTest : BillingTestBase() {
     }
 
     @Test
-    fun `withdrawal statement versions are checked`() {
+    fun `withdrawal statement versions are checked, and the text without the name is no longer taken`() {
         val who = person()
         val bought = buy(who)
-        withdraw(who, bought.id, "1999-01").let {
-            it.status shouldBe 400
-            it.body!!["errors"][0]["code"].asText() shouldBe "unknown_version"
+        listOf("1999-01", "2026-12").forEach { version ->
+            withdraw(who, bought.id, mapOf("statementVersion" to version)).let {
+                it.status shouldBe 400
+                it.body!!["errors"][0]["code"].asText() shouldBe "unknown_version"
+            }
         }
         get("plan-purchases", who).body!!["items"][0]["status"].asText() shouldBe "active"
+    }
+
+    @Test
+    fun `a statement names the person, in letters the receipt can print`() {
+        val who = person()
+        val bought = buy(who)
+        val refused =
+            mapOf(
+                "" to "required",
+                "   " to "required",
+                "x@example.test" to "invalid",
+                "Проба 100" to "invalid",
+                "а".repeat(121) to "invalid",
+            )
+        refused.forEach { (name, code) ->
+            withdraw(who, bought.id, WITHDRAWAL_STATEMENT + ("consumerName" to name)).let {
+                it.status shouldBe 400
+                it.body!!["errors"][0]["field"].asText() shouldBe "consumerName"
+                it.body!!["errors"][0]["code"].asText() shouldBe code
+            }
+        }
+        withdraw(who, bought.id, WITHDRAWAL_STATEMENT - "consumerName").body!!["errors"][0]["code"].asText() shouldBe "required"
+        get("plan-purchases", who).body!!["items"][0]["status"].asText() shouldBe "active"
+
+        withdraw(who, bought.id, WITHDRAWAL_STATEMENT + ("consumerName" to "  Anne-Marie   O'Sample Jr. ")).status shouldBe 200
+        events(PlanEventSubjects.WITHDRAWN, bought.id).single()["consumerName"].asText() shouldBe "Anne-Marie O'Sample Jr."
     }
 
     @Test

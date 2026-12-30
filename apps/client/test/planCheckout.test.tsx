@@ -197,6 +197,9 @@ describe('the checkout screen: states', () => {
 describe('the checkout screen: buying', () => {
   it('sends the plan and its terms version with one Idempotency-Key, then confirms and leads back', async () => {
     await form();
+    // ЗЗП чл. 49, ал. 2: these words and nothing else on the button, with or without a payment provider
+    expect(text('plan-checkout-buy')).toBe('Поръчка със задължение за плащане');
+    expect(planMessages.en['plans.checkout.buy']).toBe('Order with obligation to pay');
     click('plan-checkout-buy');
     await shown('plan-checkout-done');
     expect(posts()).toHaveLength(1);
@@ -396,6 +399,9 @@ describe('the purchases list: V31 facts', () => {
       status: 200,
       body: { items: [{ ...bought, canWithdraw: false, performedAt: '2026-12-25T10:00:00Z' }] },
     };
+    fireEvent.change(screen.getByTestId('plan-withdrawal-name'), {
+      target: { value: 'Проба Примерна' },
+    });
     click('plan-withdrawal-yes');
     await shown('plan-withdraw-error');
     expect(text('plan-withdraw-error')).toBe(bg['plans.error.rightEnded']);
@@ -420,7 +426,7 @@ describe('the checkout screen: paying on the provider page (V31)', () => {
     await form();
     expect(text('plan-checkout-pay-next')).toBe(bg['plans.checkout.payNext']);
     expect(screen.queryByTestId('plan-checkout-no-payment')).toBeNull();
-    expect(text('plan-checkout-buy')).toContain(bg['plans.checkout.buyAndPay']);
+    expect(text('plan-checkout-buy')).toBe('Поръчка със задължение за плащане');
   });
 
   it('after the purchase opens the provider page for it, once, with nothing about a card sent', async () => {

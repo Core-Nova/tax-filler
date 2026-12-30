@@ -8,4 +8,5 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties
 @JsonIgnoreProperties(ignoreUnknown = true)
 data class PlanWithdrawalInput(
     val statementVersion: String,
+    val consumerName: String? = null,
 )

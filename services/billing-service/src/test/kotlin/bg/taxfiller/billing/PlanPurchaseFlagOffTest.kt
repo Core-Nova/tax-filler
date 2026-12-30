@@ -22,7 +22,7 @@ class PlanPurchaseFlagOffTest : BillingTestBase() {
         get("plan-purchases", who).status shouldBe 404
         get("plans", who).status shouldBe 404
         create("plan-purchases", who, mapOf("planKey" to "test-plan")).status shouldBe 404
-        post("plan-purchases/${someone()}/withdrawal", who, mapOf("statementVersion" to "2026-12")).status shouldBe 404
+        post("plan-purchases/${someone()}/withdrawal", who, WITHDRAWAL_STATEMENT).status shouldBe 404
         // V37: the service-call and staff routes too, keyed on the account in the path
         val client = "taxfiller-filing-service"
         val filing = Member(client, "", tokens.service(client, setOf(Scopes.PLAN_PERFORMANCE_WRITE), "billing-service"))

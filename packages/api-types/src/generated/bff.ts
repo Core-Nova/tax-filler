@@ -2329,6 +2329,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/account/email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The e-mail address of my account
+         * @description Read from identity-service `GET /v1/users/me`; only the address is passed on. The online withdrawal statement
+         *     shows it, so the person confirms where the receipt goes (ЗЗП чл. 52а, ал. 3, т. 3). `no-store`, never logged.
+         */
+        get: operations["getAccountEmail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/account/consents": {
         parameters: {
             query?: never;
@@ -2625,7 +2646,7 @@ export interface paths {
          * Withdraw from the contract, the online withdrawal statement (V14)
          * @description billing-service `POST /v1/plan-purchases/{id}/withdrawal` with the caller's own token. The body names the
          *     version of the withdrawal statement text the person confirmed (`statementVersion`; an unknown one is 400
-         *     `unknown_version`, relayed). Within the period the purchase is `withdrawn` and `withdrawal` holds the version, the
+         *     `unknown_version`, relayed) and the person's name in it (`consumerName`). Within the period the purchase is `withdrawn` and `withdrawal` holds the version, the
          *     time received and the `refund` (a decimal string, never computed here). After the period: 409
          *     `withdrawal_period_over`; after an early start, once the service was performed in full: 409
          *     `withdrawal_right_ended` (V31); another account's purchase: 404 `not_found`; sending it again answers the first
@@ -4611,8 +4632,13 @@ export interface components {
             withdrawalAcknowledgement?: components["schemas"]["PlanTextConsent"];
         };
         PlanWithdrawalInput: {
-            /** @example 2026-12 */
+            /** @example 2027-01 */
             statementVersion: string;
+            /**
+             * @description The name the person gives in the statement (ЗЗП чл. 52а, ал. 3): letters, spaces, dots, apostrophes and hyphens; needed by every statement version taken today, optional here for older apps (they get `unknown_version`)
+             * @example Проба Примерна
+             */
+            consumerName?: string;
         };
         /** @description A decimal amount as a string, with its currency; the app never does arithmetic on it */
         PlanMoney: {
@@ -4992,6 +5018,13 @@ export interface components {
             /** @enum {string} */
             decision: "given" | "withdrawn";
         };
+        AccountEmail: {
+            /**
+             * Format: email
+             * @example person@example.test
+             */
+            email: string;
+        };
         ConsentPurpose: {
             purpose: string;
             currentVersion: string;
@@ -5018,6 +5051,11 @@ export interface components {
             changes: {
                 [key: string]: string;
             };
+            /**
+             * Format: date
+             * @description The day the version in force applies to this account: `effectiveDate`, or 14 days after its e-mail when it was told late; null while a draft
+             */
+            appliesOn?: string | null;
         };
         ConsentHistoryEntry: {
             purpose: string;
@@ -11247,6 +11285,30 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    getAccountEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The address */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountEmail"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
         };
     };

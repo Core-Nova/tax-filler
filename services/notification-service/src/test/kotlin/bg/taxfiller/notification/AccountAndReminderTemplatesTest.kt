@@ -133,6 +133,32 @@ class AccountAndReminderTemplatesTest {
     }
 
     @Test
+    fun `the terms notice names the three choices of the reader, the month they have, and fits a change that is not material`() {
+        val bg = render("terms_changed", TemplateLocale.BG)
+        val en = render("terms_changed", TemplateLocale.EN)
+        listOf(bg.text, bg.html).forEach {
+            it shouldContain "Да приемеш новата версия"
+            it shouldContain "Да прекратиш договора без такса"
+            it shouldContain "Да останеш на условията, действали преди промяната"
+            it shouldContain "един месец от получаването на това съобщение"
+            it shouldContain "Ако промяната засяга това, за което сме се договорили"
+            it shouldNotContain "преди новата версия да влезе в сила"
+            it shouldContain "най-рано един месец след това съобщение"
+            it shouldNotContain "от тази дата ще те помолим"
+        }
+        listOf(en.text, en.html).forEach {
+            it shouldContain "Accept the new version"
+            it shouldContain "end the contract free of charge"
+            it shouldContain "stay on the terms in force before the change"
+            it shouldContain "one month from receiving this message"
+            it shouldContain "If the change affects what we agreed"
+            it shouldNotContain "before the new version applies"
+            it shouldContain "no sooner than one month after this message"
+            it shouldNotContain "from that day we will ask"
+        }
+    }
+
+    @Test
     fun `V17 the deletion warnings are transactional, name the day and the link, and say nothing of the content`() {
         listOf("account_inactivity_warning", "draft_deletion_warning").forEach { name ->
             RealTemplates.repository.find(name)!!.category shouldBe EmailCategory.TRANSACTIONAL

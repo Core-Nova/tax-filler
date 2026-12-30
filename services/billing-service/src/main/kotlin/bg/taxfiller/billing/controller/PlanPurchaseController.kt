@@ -66,5 +66,5 @@ class PlanPurchaseController(
         principal: Principal,
         @PathVariable id: UUID,
         @Valid @RequestBody body: PlanWithdrawalInput,
-    ): PlanPurchaseData = mapper.purchase(purchases.withdraw(mapper.caller(principal), id, body.statementVersion!!))
+    ): PlanPurchaseData = mapper.purchase(purchases.withdraw(mapper.caller(principal), id, mapper.statement(body)))
 }

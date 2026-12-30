@@ -7,9 +7,10 @@ import java.time.LocalDate
  * file name without the language suffix, the [version] a consent records and the date it is in force from (null while it
  * is a draft).
  *
- * V07: [material] says whether this version changes what people agreed to. A material version asks everyone again; a
- * version that is not material lists in [stillAccepted] the earlier versions whose acceptance still counts. [changes] is
- * the short "what changed" per language that the re-acceptance screen shows (empty while none is written).
+ * V07: [material] says whether this version changes what people agreed to, and with it only whether acceptance is asked
+ * again. A material version asks everyone again; a version that is not material lists in [stillAccepted] the earlier
+ * versions whose acceptance still counts. [changes] is the short "what changed" per language that the app shows (empty
+ * while none is written).
  */
 data class LegalDocument(
     val key: String,
@@ -23,13 +24,27 @@ data class LegalDocument(
 ) {
     /** Whether an acceptance of [accepted] counts for this version: the version itself, or one it still accepts. */
     fun accepts(accepted: String): Boolean = accepted == version || accepted in stillAccepted
+
+    /**
+     * Whether a new version is announced by e-mail: every version of the general terms, because the law wants notice of
+     * every change of them (ЗЗП чл. 147б, ал. 1); of another document only a material one.
+     */
+    val announced: Boolean get() = material || key == TERMS
+
+    companion object {
+        /** The key of the general terms (docs/legal/versions.yaml). */
+        const val TERMS = "terms"
+    }
 }
 
 /**
- * V16 (ЗЗП чл. 147б; terms 1.5): a material version of a legal document applies to an account no sooner than [MIN_DAYS]
- * days after that account was told by e-mail (`terms_changed`). The model has no separate "affects consumers" flag: a
- * material version is the one that changes what people agreed to (the others ask nobody again), so the rule covers every
- * material version. An account told late gets the later day, in the e-mail and in when it is asked to accept.
+ * V16 (ЗЗП чл. 147б; terms 1.5): a new version of a legal document applies to an account no sooner than [MIN_DAYS]
+ * days after that account was told by e-mail (`terms_changed`). The rule covers every version that is announced
+ * ([LegalDocument.announced]). An account told late gets the later day, in the e-mail and in the app's notice.
+ *
+ * Applying and being asked to accept are two days for the terms: whoever accepted earlier terms has one calendar month from
+ * the notice to end the contract or stay on the old terms (ал. 2 and 3), and is not asked before it has passed
+ * ([termsAskedFrom]). The privacy notice is asked from the day it applies.
  */
 object NoticePeriod {
     const val MIN_DAYS = 14L
@@ -41,6 +56,19 @@ object NoticePeriod {
     ): LocalDate {
         val earliest = noticedOn?.plusDays(MIN_DAYS) ?: return effective
         return if (earliest.isAfter(effective)) earliest else effective
+    }
+
+    /**
+     * The first day an account that accepted earlier terms is asked to accept new ones: the day after the calendar month from
+     * [noticedOn] (told on 31 January: the month ends on the last day of February), or the day they apply if that is later.
+     * With no e-mail on record the app is the first to tell, at the latest on the version's own date: the month counts from it.
+     */
+    fun termsAskedFrom(
+        effective: LocalDate,
+        noticedOn: LocalDate?,
+    ): LocalDate {
+        val afterMonth = (noticedOn ?: effective).plusMonths(1).plusDays(1)
+        return maxOf(afterMonth, appliesOn(effective, noticedOn))
     }
 }
 

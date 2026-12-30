@@ -4,6 +4,7 @@ import bg.taxfiller.identity.entity.NoticeRecipientEntity
 import bg.taxfiller.identity.event.NotifyLegalChangeNotifier
 import bg.taxfiller.identity.model.ConsentCatalogue
 import bg.taxfiller.identity.model.ConsentPurpose
+import bg.taxfiller.identity.model.ConsentStatus
 import bg.taxfiller.identity.model.LegalDocument
 import bg.taxfiller.identity.repository.AdminUserRepository
 import bg.taxfiller.identity.repository.ConsentRepository
@@ -30,7 +31,8 @@ import java.time.ZoneId
 import java.util.UUID
 
 /**
- * V07: the `terms_changed` e-mail goes 14 days before a material version applies, to accounts that have not accepted it,
+ * V07: the `terms_changed` e-mail goes 14 days before a version applies (every version of the terms, a material one of the
+ * privacy notice), to accounts that have not accepted it,
  * once per account, document and version. The clock is the test's own; the version is new per test, so the accounts of
  * other tests in the shared schema are told about a version nobody else uses.
  */
@@ -50,7 +52,7 @@ class LegalChangeNoticeTest : IdentityTestBase() {
     ) : LegalChangeNotifier {
         val sent = mutableListOf<Pair<UUID, String>>()
 
-        override fun materialChange(
+        override fun newVersion(
             recipient: NoticeRecipientEntity,
             document: String,
             version: String,
@@ -64,8 +66,9 @@ class LegalChangeNoticeTest : IdentityTestBase() {
     private fun terms(
         version: String,
         material: Boolean = true,
+        key: String = "terms",
     ) = LegalDocument(
-        "terms",
+        key,
         "terms-of-service",
         version,
         effective,
@@ -134,7 +137,7 @@ class LegalChangeNoticeTest : IdentityTestBase() {
     }
 
     @Test
-    fun `V16 an account told late is told the day 14 days after its e-mail, and asked to accept from that day`() {
+    fun `V16 an account told late is told the day 14 days after its e-mail, and asked to accept after its month`() {
         val version = newVersion()
         val (user, _) = createUser()
         accepted(user, "older")
@@ -143,9 +146,10 @@ class LegalChangeNoticeTest : IdentityTestBase() {
         service(terms(version), notifier, on(told)).sendDue()
         notifier.sent shouldContain (user to "terms:$version:${told.plusDays(14)}")
 
+        status(user, version, effective).appliesOn shouldBe told.plusDays(14)
         asked(user, version, effective) shouldBe false
-        asked(user, version, told.plusDays(13)) shouldBe false
-        asked(user, version, told.plusDays(14)) shouldBe true
+        asked(user, version, told.plusMonths(1)) shouldBe false
+        asked(user, version, told.plusMonths(1).plusDays(1)) shouldBe true
     }
 
     /** Whether [user] is asked on [day] to accept [version], through the consent service with the notices on record. */
@@ -153,13 +157,18 @@ class LegalChangeNoticeTest : IdentityTestBase() {
         user: UUID,
         version: String,
         day: LocalDate,
-    ): Boolean {
+    ): Boolean = status(user, version, day).requiresAcceptance
+
+    private fun status(
+        user: UUID,
+        version: String,
+        day: LocalDate,
+    ): ConsentStatus {
         val catalogue = ConsentCatalogue { listOf(ConsentPurpose("terms", version, true, false, terms(version))) }
         return ConsentService(consentRecords, adminUsers, catalogue, on(day), notices) { _, _, _, _, _ -> }
             .overview(user)
             .purposes
             .single()
-            .requiresAcceptance
     }
 
     @Test
@@ -176,7 +185,7 @@ class LegalChangeNoticeTest : IdentityTestBase() {
                 }
             }
         val recipient = NoticeRecipientEntity(UUID.fromString("0f8fad5b-d9cb-469f-a165-70867728950e"), "someone@example.test")
-        NotifyLegalChangeNotifier(publisher, json, props).materialChange(recipient, "terms", "2027-03", effective)
+        NotifyLegalChangeNotifier(publisher, json, props).newVersion(recipient, "terms", "2027-03", effective)
         val command = published.single()
         command.template shouldBe "terms_changed"
         command.params shouldBe
@@ -188,7 +197,29 @@ class LegalChangeNoticeTest : IdentityTestBase() {
     }
 
     @Test
-    fun `an account that accepted the version, an unverified one and a version that is not material get nothing`() {
+    fun `a version of the terms that is not material is announced once too, and nobody is asked to accept it`() {
+        val version = newVersion()
+        val (user, _) = createUser()
+        accepted(user, "draft")
+        val document = terms(version, material = false)
+        val notifier = Capture()
+        service(document, notifier, on(effective.minusDays(15))).sendDue() shouldBe 0
+        service(document, notifier, on(effective.minusDays(14))).sendDue()
+        service(document, notifier, on(effective.minusDays(13))).sendDue() shouldBe 0
+        notifier.sent.filter { it.first == user } shouldBe listOf(user to "terms:$version:$effective")
+
+        val catalogue = ConsentCatalogue { listOf(ConsentPurpose("terms", version, true, false, document)) }
+        val status =
+            ConsentService(consentRecords, adminUsers, catalogue, on(effective.plusDays(1)), notices) { _, _, _, _, _ -> }
+                .overview(user)
+                .purposes
+                .single()
+        status.requiresAcceptance shouldBe false
+        status.appliesOn shouldBe effective
+    }
+
+    @Test
+    fun `an account that accepted the version, an unverified one and a privacy notice that is not material get nothing`() {
         val version = newVersion()
         val (acceptedUser, _) = createUser()
         accepted(acceptedUser, version)
@@ -199,7 +230,7 @@ class LegalChangeNoticeTest : IdentityTestBase() {
         notifier.sent.map { it.first } shouldNotContain unverified
 
         val minor = Capture()
-        service(terms(newVersion(), material = false), minor, on(effective.minusDays(10))).sendDue() shouldBe 0
+        service(terms(newVersion(), material = false, key = "privacy"), minor, on(effective.minusDays(10))).sendDue() shouldBe 0
         minor.sent shouldBe emptyList()
     }
 

@@ -13,6 +13,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppLockProvider } from '../features/appLock/AppLockProvider';
 import { ScreenCaptureGuard } from '../features/appLock/components/ScreenCaptureGuard';
 import { ConsentGate } from '../features/account/components/ConsentGate';
+import { TermsChangeNotice } from '../features/account/components/TermsChangeNotice';
 import { PageViewTracker } from '../features/analytics';
 import { CookieConsent } from '../features/cookieConsent';
 import { AppErrorBoundary, RouteTracker, installErrorReporting } from '../features/errorReporting';
@@ -76,6 +77,7 @@ export default function RootLayout() {
             <View style={{ flex: 1 }}>
               <ConnectionBanner />
               <ActingBanner />
+              <TermsChangeNotice />
               <View style={{ flex: 1 }}>
                 <AppErrorBoundary>
                   {/* DM08: the taxpayer's sidebar and top bar on a wide web page; nothing on a phone */}

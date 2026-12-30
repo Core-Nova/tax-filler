@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { PlanPurchaseInput } from '../models/plans.js';
+import type { PlanPurchaseInput, PlanWithdrawalInput } from '../models/plans.js';
 
 const VERSION = /^[A-Za-z0-9][A-Za-z0-9.-]{0,31}$/;
 
@@ -20,13 +20,31 @@ export const PlanPurchaseBody = z
   .strict()
   .refine((b) => (b.expressRequest === undefined) === (b.withdrawalAcknowledgement === undefined));
 
+/** The name in a withdrawal statement, as billing-service takes it: letters, spaces, dots, apostrophes and hyphens. */
+const PERSON_NAME = /^\p{L}[\p{L}\p{M} .'’-]{0,119}$/u;
+
+/**
+ * The online withdrawal statement (V14, ЗЗП чл. 52а, ал. 3): the version of its text and the person's name. The name is
+ * optional here so that an older app reaches billing and gets `unknown_version`; billing refuses a statement without it.
+ */
 export const PlanWithdrawalBody = z
-  .object({ statementVersion: z.string().regex(VERSION) })
+  .object({
+    statementVersion: z.string().regex(VERSION),
+    consumerName: z.string().trim().regex(PERSON_NAME).optional(),
+  })
   .strict();
 
 export const PlanParams = z.object({ id: z.string().uuid() }).strict();
 
 export const IdempotencyKeyHeader = z.string().uuid();
+
+/** The checked statement as billing's input (no key is set to `undefined`). */
+export function withdrawalInputOf(body: z.infer<typeof PlanWithdrawalBody>): PlanWithdrawalInput {
+  return {
+    statementVersion: body.statementVersion,
+    ...(body.consumerName ? { consumerName: body.consumerName } : {}),
+  };
+}
 
 /** The checked body as billing's input (no key is set to `undefined`). */
 export function purchaseInputOf(body: z.infer<typeof PlanPurchaseBody>): PlanPurchaseInput {

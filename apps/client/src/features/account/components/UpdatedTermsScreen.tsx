@@ -1,19 +1,24 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { toHref } from '../../../platform';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { ApiError } from '../../../api/client';
+import { queryKeys } from '../../../api/query/keys';
 import { LinkButton, PrimaryButton, Screen, Text } from '../../../components/ui';
 import { fill } from '../../../documents/logic';
 import { useAuth, useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
+import { useFlag } from '../../flags/useFlag';
 import { AckCheckbox } from '../../finish/components/AckCheckbox';
 import { setConsentAcceptanceRequired } from '../model/consentGate';
 import {
   type ConsentPurpose,
+  TERMS,
   changesText,
   effectiveLabel,
   legalPath,
+  mayKeepOldTerms,
   pendingAcceptance,
   purposeName,
   versionLabel,
@@ -62,6 +67,8 @@ function PendingItem({ purpose }: { purpose: ConsentPurpose }) {
   const router = useRouter();
   const key = purposeName(purpose.purpose);
   const changes = changesText(purpose, lang);
+  // the day the person's own e-mail named
+  const appliesOn = purpose.appliesOn ?? purpose.effectiveDate;
   const path = legalPath(purpose);
   const version = versionLabel(purpose.currentVersion, t);
   return (
@@ -69,10 +76,10 @@ function PendingItem({ purpose }: { purpose: ConsentPurpose }) {
       <Text variant="answer">
         {`${key ? t(key) : purpose.purpose}, ${fill(t('consents.version'), { version }).toLowerCase()}`}
       </Text>
-      {purpose.effectiveDate ? (
+      {appliesOn ? (
         <Text color={colors.textSecondary} testID={`updated-terms-${purpose.purpose}-effective`}>
           {fill(t('consents.gate.effective'), {
-            date: effectiveLabel(purpose.effectiveDate, lang),
+            date: effectiveLabel(appliesOn, lang),
           })}
         </Text>
       ) : null}
@@ -101,8 +108,34 @@ function PendingList({ pending }: { pending: ConsentPurpose[] }) {
   );
 }
 
-/** V07: what someone who does not agree can do instead: download their data or delete the account, or sign out. */
-function RefuseOptions() {
+/**
+ * Where to write that one stays on the old terms: our contact page, or, while there is none (flag `support.help_center`),
+ * the contact address in section 1.1 of the terms.
+ */
+function StayOnOldTerms() {
+  const { t } = useI18n();
+  const router = useRouter();
+  const support = useFlag('support.help_center');
+  return (
+    <View style={{ gap: space.xs }} testID="updated-terms-stay">
+      <Text>{t('consents.gate.stayBody')}</Text>
+      <LinkButton
+        testID="updated-terms-write"
+        label={t(support ? 'consents.gate.write' : 'consents.gate.writeAddress')}
+        onPress={() => {
+          router.push(support ? '/support' : toHref(`/legal/${TERMS}`));
+        }}
+      />
+    </View>
+  );
+}
+
+/**
+ * V07: what someone who does not agree can do instead of accepting (ЗЗП чл. 147б, ал. 2 and 3): end the contract (data and
+ * deletion on the account page), or write to us that they stay on the old terms. What the app does for them after that
+ * letter is done by hand: it keeps no second set of terms.
+ */
+function RefuseOptions({ canStay }: Readonly<{ canStay: boolean }>) {
   const { t } = useI18n();
   const router = useRouter();
   return (
@@ -114,6 +147,8 @@ function RefuseOptions() {
         label={t('consents.gate.accountOptions')}
         onPress={() => router.push('/account')}
       />
+      {canStay ? <StayOnOldTerms /> : null}
+      <Text>{t('consents.gate.openMeanwhile')}</Text>
     </View>
   );
 }
@@ -121,21 +156,24 @@ function RefuseOptions() {
 /**
  * Shown after sign-in while a required document has a version the person has not accepted (D15). V07: each document shows
  * the day it applies, what changed and a link to the full text; accepting records the version and the time (identity),
- * not agreeing leads to signing out or to the account page (export, deletion).
+ * not agreeing leads to the account page (export, deletion), to writing to us, or to signing out.
  */
 export function UpdatedTermsScreen() {
   const { api, signOut } = useAuth();
   const { t, errorText } = useI18n();
   const colors = useColors();
   const router = useRouter();
+  const client = useQueryClient();
   const load = usePending();
   const [ticked, setTicked] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const done = useCallback(() => {
     setConsentAcceptanceRequired(false);
+    // the notice of the change (TermsChangeNotice) reads the same answer
+    void client.invalidateQueries({ queryKey: queryKeys.account.consents() });
     router.replace('/');
-  }, [router]);
+  }, [client, router]);
   useEffect(() => {
     if (load.status === 'ready' && load.pending.length === 0) done();
   }, [load, done]);
@@ -182,7 +220,7 @@ export function UpdatedTermsScreen() {
       </Text>
       <Text>{t('consents.gate.body')}</Text>
       <PendingList pending={load.pending} />
-      <RefuseOptions />
+      <RefuseOptions canStay={mayKeepOldTerms(load.pending)} />
       <AckCheckbox
         testID="updated-terms-tick"
         label={t('consents.gate.accept')}

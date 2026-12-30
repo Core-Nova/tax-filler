@@ -7,17 +7,22 @@
 #
 # Publishing a new version: edit the Markdown of both languages, raise `version` (a short label such as 2027-01) and set
 # `effective` (ISO date the version is in force from) in the same change. A new version of `terms` or `privacy` makes every
-# account accept it again (`requiresAcceptance` in GET /v1/users/me/consents).
+# account accept it again (`requiresAcceptance` in GET /v1/users/me/consents); for `terms` no sooner than one calendar
+# month after the account's notice (ЗЗП чл. 147б, ал. 3).
 #
 # Material changes (V07), optional per document:
-#   material: true|false   default true. A material version changes what people agreed to: every account is asked to
-#                          accept it at the first sign-in from `effective` on, and (flag email.terms_changed) gets the
-#                          e-mail terms_changed 14 days before `effective`. Before `effective` an account that accepted
-#                          an earlier version is not asked yet. Publish a material version at least 14 days ahead.
+#   material: true|false   default true. It decides only whether acceptance is asked again: a material version changes
+#                          what people agreed to, so every account is asked to accept it at the first sign-in from
+#                          `effective` on (`terms`: no sooner than one calendar month after the account's notice). Before `effective` an account that accepted an earlier version is not asked yet.
 #   still-accepted: [...]  only with material: false, and then required: the earlier versions whose acceptance still
-#                          counts (the versions since the last material one). Nobody is asked again and no e-mail goes.
+#                          counts (the versions since the last material one). Nobody is asked again.
 #   changes: { bg: ..., en: ... }  what changed, in plain words, one text per language (at most 2000 characters); the
-#                          re-acceptance screen shows it next to the link to the full text.
+#                          notice in the app (terms) and the re-acceptance screen show it next to the link to the full
+#                          text. Write it for every new version of `terms`.
+#
+# Notice: EVERY new version of `terms`, material or not, is announced (ЗЗП чл. 147б, ал. 1): the e-mail terms_changed (flag
+# email.terms_changed) 14 days before `effective`, and a notice in the app from the same day. Of `privacy` only a material
+# version gets the e-mail. Publish a new version of `terms`, and a material one of `privacy`, at least 14 days ahead.
 #
 # `file` is the file name without the language suffix: `<file>.<language>.md` must exist for every language below, or
 # identity-service does not start. `effective: null` while the text is a draft that is not in force yet.

@@ -160,7 +160,8 @@ Plans on offer, paid plans and withdrawal (V14, V31) live in `routes/plans.ts`, 
 `takesPayment`, V31), `GET|POST /api/v1/plan-purchases` (a purchase carries `payment: {status: due|paid, paidAt?}` while
 billing takes plan payments), `POST /api/v1/plan-purchases/{id}/checkout` (V31: the provider's hosted page `{amount,
 checkoutUrl}`; card data never passes the BFF; billing's 409 `payment_not_due`, 404 and 503 `provider_unavailable` are
-relayed) and `POST /api/v1/plan-purchases/{id}/withdrawal`, each one billing call with the
+relayed) and `POST /api/v1/plan-purchases/{id}/withdrawal` (`{statementVersion, consumerName}`: the name in the statement,
+letters, spaces, dots, apostrophes and hyphens up to 120, never logged), each one billing call with the
 person's own token. The flag
 `billing.withdrawal` is read per person at every call (off: 404 `not_found`, billing not asked); the routes are not case
 routes, so the token is never an acting one, and a session that is acting for a client is refused anyway (403
@@ -508,7 +509,8 @@ which linking or unlinking Google, changing the password and asking for an e-mai
 for a taken address; `same_email`, `too_many_requests` pass through; the address is never logged),
 `POST /api/v1/account/email-change/confirm` (G17a: strict `{token}`, base64url up to 200 characters; ends the other devices'
 BFF sessions, answers `{ended: n}`; `invalid_token`, `email_unavailable` pass through; test `test/accountChanges.test.ts`),
-`GET|PUT|DELETE /api/v1/account/phone`, `POST /api/v1/account/phone/code`, `POST /api/v1/account/phone/confirm` (AF21: the account's phone number
+`GET /api/v1/account/email` (`{email}` from identity's `GET /v1/users/me`, nothing else of it, never logged; the withdrawal statement
+shows it; test `test/accountEmail.test.ts`), `GET|PUT|DELETE /api/v1/account/phone`, `POST /api/v1/account/phone/code`, `POST /api/v1/account/phone/confirm` (AF21: the account's phone number
 through identity's `/v1/users/me/phone*` with the caller's own token only; `PUT` takes strict `{number}` that must be E.164 (`+` and 7 to 15 digits)
 and `confirm` strict `{code}` of exactly 6 digits, both refused with 400 before identity is called; answers are rebuilt from the known fields
 (`number, verified, verifiedAt, codeExpiresAt`; `status, expiresAt, resendAfter`), anything else is a 502; identity's 404 (flag

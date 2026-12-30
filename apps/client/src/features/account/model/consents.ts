@@ -3,6 +3,9 @@ import type { Language, MessageKey } from '../../../i18n/messages';
 
 export type { ConsentPurpose, Consents };
 
+/** The key of the general terms (docs/legal/versions.yaml). */
+export const TERMS = 'terms';
+
 /** Names of the purposes the legal documents define (docs/legal); another purpose shows its own key. */
 const PURPOSE_NAMES: Record<string, MessageKey> = {
   terms: 'consents.purpose.terms',
@@ -49,6 +52,14 @@ export function versionLabel(version: string, t: (key: 'consents.draftVersion') 
 export function changesText(purpose: ConsentPurpose, lang: Language): string | null {
   const changes = purpose.changes ?? {};
   return changes[lang] ?? Object.values(changes)[0] ?? null;
+}
+
+/**
+ * Whether a changed version of the terms waits for someone who accepted an earlier one: only then is there an old
+ * contract to stay on (ЗЗП чл. 147б, ал. 2).
+ */
+export function mayKeepOldTerms(pending: ConsentPurpose[]): boolean {
+  return pending.some((p) => p.document === TERMS && p.status === 'given');
 }
 
 /** V07: the app page with the full text of a legal document (`/legal/terms`), or null for a purpose without one. */

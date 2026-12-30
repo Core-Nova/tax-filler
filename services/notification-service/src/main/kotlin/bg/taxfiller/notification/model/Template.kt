@@ -13,7 +13,10 @@ enum class TemplateLocale(
     }
 }
 
-/** What a template parameter may hold. Only these kinds exist, so amounts and identifiers cannot be passed. */
+/**
+ * What a template parameter may hold. Only these kinds exist, so amounts and identifiers cannot be passed. The last four
+ * exist for the receipt of a withdrawal statement, which the law wants to repeat the statement (ЗЗП чл. 52а, ал. 5).
+ */
 enum class ParamKind {
     LINK,
     FIRST_NAME,
@@ -27,6 +30,18 @@ enum class ParamKind {
 
     /** The version label of a legal document (V15: `draft`, `2027-01`): letters, digits, dots and hyphens, at most 32. */
     VERSION,
+
+    /** A time of day, `HH:mm`. */
+    TIME,
+
+    /** The full name a person gave in their own statement: letters, spaces, dots, apostrophes and hyphens, at most 120. */
+    PERSON_NAME,
+
+    /** The key of a paid plan (`plus`): lower-case letters, digits, hyphens and underscores, at most 60. */
+    PLAN_KEY,
+
+    /** The recipient's own e-mail address, where a statement asked for its confirmation. */
+    EMAIL,
     ;
 
     companion object {
@@ -37,13 +52,14 @@ enum class ParamKind {
 /**
  * One allowed parameter of a template, with the value used for previews and the build test. An [optional] one (V15) may
  * be left out; it is used only inside a section `{{#name}}...{{/name}}` of the same name or of another optional param,
- * and the optional params of a template are given all together or not at all.
+ * and the optional params of a template with the same [group] (none is a group too) are given all together or not at all.
  */
 data class ParamSpec(
     val name: String,
     val kind: ParamKind,
     val sample: String,
     val optional: Boolean = false,
+    val group: String? = null,
 )
 
 /** The HTML and plain-text version of one piece of copy. */

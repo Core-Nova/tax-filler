@@ -39,7 +39,12 @@ data class PlanPurchasedEvent(
     val acknowledgedAt: Instant? = null,
 )
 
-/** Payload of `billing.plan.withdrawn.v1`: the statement's version and time and whether a refund is due, never its amount. */
+/**
+ * Payload of `billing.plan.withdrawn.v1`: the statement and whether a refund is due, never its amount. [consumerName] is
+ * the only name in a plan event: the law wants the receipt to repeat the statement (ЗЗП чл. 52а, ал. 5), and
+ * notification-service builds it from this event alone. [concludedAt] is when the contract was made.
+ */
+@JsonInclude(JsonInclude.Include.NON_NULL)
 data class PlanWithdrawnEvent(
     val eventId: UUID,
     val occurredAt: Instant,
@@ -50,6 +55,8 @@ data class PlanWithdrawnEvent(
     val statementVersion: String,
     val receivedAt: Instant,
     val refundDue: Boolean,
+    val concludedAt: Instant,
+    val consumerName: String? = null,
 )
 
 /** Records the paid plan events in the caller's transaction through the outbox (the relay publishes them). */
@@ -101,6 +108,8 @@ class OutboxPlanEventRecorder(
                 withdrawal.statementVersion,
                 withdrawal.receivedAt,
                 withdrawal.refund.signum() > 0,
+                purchase.concludedAt,
+                withdrawal.consumerName,
             )
         outbox.add(id, PlanEventSubjects.WITHDRAWN, json.writeValueAsString(payload), clock.instant())
     }

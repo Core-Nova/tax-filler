@@ -7,6 +7,7 @@ import bg.taxfiller.notification.model.PlanMailEvent
 import bg.taxfiller.notification.model.PlanMailKind
 import bg.taxfiller.notification.model.PlanPurchasedEvent
 import bg.taxfiller.notification.model.PlanWithdrawnEvent
+import bg.taxfiller.notification.model.StatementContent
 import bg.taxfiller.notification.service.PlanMailService
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
@@ -75,7 +76,14 @@ class PlanMailListener(
             statementVersion = text(node, "statementVersion"),
             receivedAt = time(node, "receivedAt"),
             refundDue = node.required("refundDue").asBoolean(),
+            statement = statement(node),
         )
+
+    /** The statement's content, null on an event without the name: the receipt then goes without repeating it. */
+    private fun statement(node: JsonNode): StatementContent? {
+        if (!node.hasNonNull("consumerName") || !node.hasNonNull("concludedAt")) return null
+        return StatementContent(text(node, "consumerName"), text(node, "planKey"), time(node, "concludedAt"))
+    }
 
     private fun uuid(
         node: JsonNode,

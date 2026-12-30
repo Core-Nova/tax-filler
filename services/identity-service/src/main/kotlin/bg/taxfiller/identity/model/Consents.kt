@@ -53,7 +53,8 @@ data class ConsentPurpose(
  * V07: a required purpose asks for acceptance when the newest decision is not a consent that counts for the version in
  * force. Until the day a new version applies ([LegalDocument.effective]) someone who consented to an earlier version is
  * not asked yet: they are told by e-mail 14 days before, and asked at the first sign-in from that day. V16: an account told
- * later than that is asked no sooner than 14 days after its e-mail ([noticedOn], [NoticePeriod]).
+ * later than that is asked no sooner than 14 days after its e-mail ([noticedOn], [NoticePeriod]). New terms are asked for
+ * only after the reader's month to answer the change ([NoticePeriod.termsAskedFrom]).
  */
 data class ConsentStatus(
     val purpose: ConsentPurpose,
@@ -63,15 +64,27 @@ data class ConsentStatus(
     val noticedOn: LocalDate? = null,
 ) {
     val requiresAcceptance: Boolean
-        get() = purpose.required && !acceptedNow() && !inNoticePeriod()
+        get() = purpose.required && !acceptedNow() && !notAskedYet()
+
+    /** The day the version in force applies to this account, the day its e-mail names; null while it is a draft. */
+    val appliesOn: LocalDate?
+        get() = purpose.document?.effective?.let { NoticePeriod.appliesOn(it, noticedOn) }
 
     private fun given(): Boolean = latest?.decision == ConsentDecision.GIVEN.wire
 
     private fun acceptedNow(): Boolean = latest?.let { given() && purpose.accepts(it.version) } ?: false
 
-    private fun inNoticePeriod(): Boolean {
-        val effective = purpose.document?.effective ?: return false
-        return given() && today.isBefore(NoticePeriod.appliesOn(effective, noticedOn))
+    /** Someone who accepted an earlier version, before the day they are asked for the new one. */
+    private fun notAskedYet(): Boolean {
+        val document = purpose.document ?: return false
+        val effective = document.effective ?: return false
+        val from =
+            if (document.key == LegalDocument.TERMS) {
+                NoticePeriod.termsAskedFrom(effective, noticedOn)
+            } else {
+                NoticePeriod.appliesOn(effective, noticedOn)
+            }
+        return given() && today.isBefore(from)
     }
 }
 

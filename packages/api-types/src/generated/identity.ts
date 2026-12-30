@@ -402,9 +402,11 @@ export interface paths {
          *     counts for the version in force (never decided, withdrawn, or an older version): the client then asks for the new
          *     version. V07: a consent to an earlier version still counts when the version in force is not material and lists it
          *     as still accepted; and until the version's `effectiveDate` an account that consented to an earlier version is not
-         *     asked yet (it gets the `terms_changed` e-mail 14 days before; V16: an account told later is asked no sooner than
-         *     14 days after its e-mail). Each purpose names its `document`, the
-         *     `effectiveDate`, whether the version is `material` and what changed (`changes`, per language).
+         *     asked yet (it gets the `terms_changed` e-mail 14 days before, for the terms also when the version is not material; V16: an account told later is asked no sooner than
+         *     14 days after its e-mail). An account that accepted earlier terms is asked for new ones only after one calendar month
+         *     from its e-mail, or from the day they apply if that is later (without an e-mail on record the month counts from
+         *     `effectiveDate`; ЗЗП чл. 147б, ал. 2 and 3). Each purpose names its `document`, the
+         *     `effectiveDate`, the day it applies to this account (`appliesOn`), whether the version is `material` and what changed (`changes`, per language).
          */
         get: operations["listMyConsents"];
         put?: never;
@@ -2853,6 +2855,11 @@ export interface components {
             changes: {
                 [key: string]: string;
             };
+            /**
+             * Format: date
+             * @description The day the version in force applies to this account (Europe/Sofia), the day its `terms_changed` e-mail names: `effectiveDate`, or 14 days after the e-mail when the account was told late; null while it is a draft
+             */
+            appliesOn?: string | null;
         };
         ConsentHistoryEntry: {
             purpose: string;

@@ -23,6 +23,7 @@ import bg.taxfiller.billing.model.ValidationFailedException
 import bg.taxfiller.billing.model.WithdrawalMath
 import bg.taxfiller.billing.model.WithdrawalPeriodOverException
 import bg.taxfiller.billing.model.WithdrawalRightEndedException
+import bg.taxfiller.billing.model.WithdrawalStatement
 import bg.taxfiller.web.NotFoundException
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -76,16 +77,18 @@ class PlanPurchaseService(
         transactions.inFirm(caller.holderId) { store.list(caller.holderId, LIST_LIMIT).map(parts::view) }
 
     /**
-     * The withdrawal statement for purchase [id] with the version of its text. A purchase already withdrawn answers as
+     * The withdrawal [statement] for purchase [id]: the version of its text and the person's name (400 `required` or
+     * `invalid`; the receipt repeats it, ЗЗП чл. 52а, ал. 3 and 5). A purchase already withdrawn answers as
      * it is (the first statement stays the record); one of another account is 404; after the period, 409
      * `withdrawal_period_over`; after full performance that ended the right, 409 `withdrawal_right_ended`.
      */
     fun withdraw(
         caller: PlanCaller,
         id: UUID,
-        statementVersion: String,
+        statement: WithdrawalStatement,
     ): PlanPurchaseView {
-        parts.requireVersion("statementVersion", statementVersion, parts.terms.withdrawal.statementVersions)
+        parts.requireVersion("statementVersion", statement.version, parts.terms.withdrawal.statementVersions)
+        val name = parts.consumerName(statement.consumerName)
         return transactions.inFirm(caller.holderId) {
             val purchase = store.forUpdate(caller.holderId, id) ?: throw NotFoundException()
             if (purchase.status == PlanPurchase.WITHDRAWN) return@inFirm parts.view(purchase)
@@ -94,7 +97,7 @@ class PlanPurchaseService(
             if (parts.rightEnded(purchase, now)) throw WithdrawalRightEndedException()
             // V31: nothing comes back of a price not paid yet (an open checkout paid later is refunded in full then)
             val refund = if (purchase.payment?.isPaid == false) BigDecimal.ZERO.setScale(2) else parts.refund(purchase, now)
-            val withdrawal = PlanWithdrawal(statementVersion, now, caller.actor, refund, payBack(purchase, refund))
+            val withdrawal = PlanWithdrawal(statement.version, now, caller.actor, refund, payBack(purchase, refund), name)
             store.withdraw(purchase.id, withdrawal)
             val withdrawn = purchase.copy(status = PlanPurchase.WITHDRAWN, withdrawal = withdrawal)
             events.withdrawn(withdrawn)
@@ -207,6 +210,17 @@ class PlanPurchaseRules(
         if (version !in known) throw ValidationFailedException(field, "unknown_version")
     }
 
+    /**
+     * The name in a withdrawal statement, single-spaced. The receipt e-mail prints it, so it takes only what
+     * notification-service's `person_name` parameter takes: letters, spaces, dots, apostrophes and hyphens.
+     */
+    fun consumerName(given: String?): String {
+        val name = given.orEmpty().trim().replace(SPACES, " ")
+        if (name.isEmpty()) throw ValidationFailedException("consumerName", "required")
+        if (!name.matches(PERSON_NAME)) throw ValidationFailedException("consumerName", "invalid")
+        return name
+    }
+
     /** A new purchase of [offer]: its price, currency, term and terms version are the catalogue's, never the caller's. */
     fun newPurchase(
         caller: PlanCaller,
@@ -271,5 +285,10 @@ class PlanPurchaseRules(
                 WithdrawalMath.withinPeriod(now, purchase.withdrawalEndsAt) &&
                 !rightEnded(purchase, now)
         return PlanPurchaseView(purchase, open, performed)
+    }
+
+    private companion object {
+        val SPACES = Regex("\\s+")
+        val PERSON_NAME = Regex("^\\p{L}[\\p{L}\\p{M} .'’\\-]{0,119}$")
     }
 }

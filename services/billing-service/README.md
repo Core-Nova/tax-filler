@@ -98,7 +98,7 @@ Behind `billing.withdrawal` (`BILLING_FLAGS_ENABLED=billing.withdrawal`); rules 
   `unknown_plan`. The price is always the catalogue's: the purchase body has no price.
 - `withdrawal.period-days` (14), `withdrawal.zone` (Europe/Sofia): the period ends at the end of the 14th day after the
   day the contract was made.
-- `withdrawal.request-versions`, `acknowledgement-versions`, `statement-versions` (`2026-12`): the versions of the texts
+- `withdrawal.request-versions`, `acknowledgement-versions`, `statement-versions` (`2026-12`; the statement `2027-01`): the versions of the texts
   the client shows (the express request to start early, the acknowledgement about the right of withdrawal, the
   withdrawal statement). Add a version here when a text changes; any other version is refused.
 - `payment-provider` (`BILLING_PLAN_PAYMENT_PROVIDER`, V31): empty by default, so a purchase is only recorded. Set to
@@ -115,9 +115,9 @@ time and sends, without delay:
   acknowledged that the right ends once the service is performed in full (with both text versions); a link to the
   account page with the withdrawal function and to the terms (Annex 1 model form).
 - `plan_withdrawal_received`: confirmation that the withdrawal statement (its version) was received on `receivedAt`
-  (date), that any refund is paid within 14 days by the means used (`refundDue`), and a link to the account page.
+  (date and time), the statement itself (`consumerName`, `planKey`, `concludedAt`), that any refund is paid within 14 days by the means used (`refundDue`), and a link to the account page.
 
-Both carry dates, versions and links only (the `date`, `version` and `link` kinds of contracts/events/notify.md); the
+The first carries dates, versions and links only, the second also the statement's name, plan and address; the
 refund amount is not in the event: the account page reads it from `GET /v1/plan-purchases`.
 
 What V31 added, and what is left for later items (all `[verify]`, engineering reading, not legal advice):

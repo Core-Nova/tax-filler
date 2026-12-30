@@ -98,11 +98,17 @@ class TemplateLinter(
 
     private fun layoutTexts(): List<String> = listOf(layout.html, layout.text) + layout.footers.values.flatMap { listOf(it.html, it.text) }
 
-    /** Renders with every sample, and when the template has optional params, once more without them. */
+    /** Renders with every sample, and when the template has optional params, without them and with each group alone. */
     private fun renderProblems(template: EmailTemplate): List<String> {
         val all = template.params.mapValues { it.value.sample }
         val required = template.params.filterValues { !it.optional }.mapValues { it.value.sample }
-        val sets = if (required.size == all.size) listOf(all) else listOf(all, required)
+        val groups =
+            template.params.values
+                .filter { it.optional }
+                .groupBy { it.group }
+                .values
+                .map { group -> required + group.associate { it.name to it.sample } }
+        val sets = (listOf(all, required) + groups).distinct()
         return sets.flatMap { params -> TemplateLocale.entries.mapNotNull { locale -> renderProblem(template, locale, params) } }
     }
 

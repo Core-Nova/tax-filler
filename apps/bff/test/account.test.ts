@@ -84,6 +84,9 @@ class FakeIdentity implements IdentityAccountClient {
   confirmEmailChange(_t: string, linkToken: string) {
     return this.pick('confirmEmailChange', linkToken);
   }
+  me() {
+    return this.pick('me');
+  }
   phone() {
     return this.pick('phone');
   }

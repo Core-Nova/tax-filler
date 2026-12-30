@@ -355,8 +355,9 @@ withdrawalAcknowledgement?: {textVersion}}`. The plan, its price, currency and t
 - **Period** `[verify]`: ends at the end of the `period-days`th (14) day after the day the contract was made, in the
   calendar of `plans.withdrawal.zone` (Europe/Sofia); `withdrawalEndsAt` is that instant (exclusive). `canWithdraw` in
   every answer: active and within the period now.
-- **Withdrawing** (`POST /v1/plan-purchases/{id}/withdrawal`, `{statementVersion}`, a version of
-  `plans.withdrawal.statement-versions`): within the period the purchase becomes `withdrawn` with the statement version,
+- **Withdrawing** (`POST /v1/plan-purchases/{id}/withdrawal`, `{statementVersion, consumerName}`, a version of
+  `plans.withdrawal.statement-versions`; the name is needed (400 `required` or `invalid`): letters, spaces, dots,
+  apostrophes and hyphens, at most 120, stored in `withdrawal_consumer_name` (V13), ЗЗП чл. 52а, ал. 3): within the period the purchase becomes `withdrawn` with the statement version,
   the time received, who sent it and the refund; after it 409 `withdrawal_period_over`. A second statement answers the
   first (the row is locked `for update`, so two at once give one record and one event). Refund `[verify]`: the whole
   price without an early start; with one, the price less price x served time / the plan's term (the term stored with
@@ -396,11 +397,12 @@ withdrawalAcknowledgement?: {textVersion}}`. The plan, its price, currency and t
   dates, statuses, the reference recorded), offset cursor, `limit` 1-100 (else 400). Used by the admin panel's Refunds
   section.
 - **Lists** (`GET /v1/plan-purchases`): the account's purchases, newest first, at most 100.
-- **Events** (outbox, stream BILLING; account events, no firm; ids, versions and times, never the price or the refund):
+- **Events** (outbox, stream BILLING; account events, no firm; ids, versions and times, never the price or the refund; the one name is `consumerName` below):
   `billing.plan.purchased.v1` (`accountId`, `actorId`, `purchaseId`, `planKey`, `concludedAt`, `withdrawalEndsAt`,
   `serviceStartsAt`, `earlyStart`, and with it `earlyStartRequestVersion`, `earlyStartRequestedAt`,
   `acknowledgementVersion`, `acknowledgedAt`) and `billing.plan.withdrawn.v1` (`accountId`, `actorId`, `purchaseId`,
-  `planKey`, `statementVersion`, `receivedAt`, `refundDue`). They are the hook for the confirmations on a durable medium:
+  `planKey`, `concludedAt`, `statementVersion`, `consumerName`, `receivedAt`, `refundDue`; the name and the contract are there
+  because the receipt must repeat the statement, ЗЗП чл. 52а, ал. 5). They are the hook for the confirmations on a durable medium:
   notification-service is to consume them and e-mail the account (address from identity-service at send time, as N12
   does) - not built; see the README, "Paid plans and withdrawal", for what the templates need.
 - **Paying for a plan** (V31, `PlanPaymentService`, off while `plans.payment-provider` is empty, the default): a new

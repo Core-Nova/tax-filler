@@ -13,6 +13,14 @@ export const planPurchasesQuery = (api: Requester) =>
     staleTime: STALE_MS.live,
   });
 
+/** `GET /api/v1/account/email`: the address the receipt of a withdrawal goes to, shown in the statement. */
+export const accountEmailQuery = (api: Requester) =>
+  queryOptions({
+    queryKey: queryKeys.account.email(),
+    queryFn: () => apiGet(api, '/api/v1/account/email'),
+    staleTime: STALE_MS.live,
+  });
+
 /** `POST /api/v1/plan-purchases/{id}/withdrawal`: the online withdrawal statement. Sending it again answers the first. */
 export const withdrawFromPlan = (api: Requester, id: string, body: PlanWithdrawalBody) =>
   apiRequest(api, 'post', '/api/v1/plan-purchases/{id}/withdrawal', { params: { id }, body });

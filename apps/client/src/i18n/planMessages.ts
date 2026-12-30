@@ -3,7 +3,9 @@
  * statement and the purchase consent. Merged into `messages` in messages.ts. The legal wording (ЗЗП чл. 50, 52а, 55,
  * 57) is a draft [verify] until a lawyer has read it; the label of the function is the one the terms promise (section
  * 7.3, "Withdraw from the contract here"). Changing the statement, the request or the acknowledgement needs a new
- * version in `features/plans/model/texts.ts` and in billing-service's configuration. `{name}` marks a value the screen
+ * version in `features/plans/model/texts.ts` and in billing-service's configuration; the statement is repeated in the
+ * receipt e-mail (notification-service `templates/plan_withdrawal_received`). `plans.checkout.buy` carries only the words
+ * of ЗЗП чл. 49, ал. 2; with any other label the buyer is not bound (ал. 3). `{name}` marks a value the screen
  * puts in. Money is written by the screen from the API's decimal string.
  */
 export const planMessages = {
@@ -27,7 +29,13 @@ export const planMessages = {
     'plans.withdraw.open': 'Откажете се от договора тук',
     'plans.confirm.title': 'Отказ от договора',
     'plans.confirm.statement':
-      'С това уведомявам, че се отказвам от договора си за платения план „{plan}“, сключен на {date}.',
+      'Аз, {name}, уведомявам, че се отказвам от договора си за платения план „{plan}“, сключен на {date}. Искам потвърждението да бъде изпратено на {email}.',
+    'plans.confirm.name': 'Име и фамилия',
+    'plans.confirm.nameMissing': 'Напиши името си, за да се знае чие е изявлението.',
+    'plans.confirm.nameInvalid': 'Използвай само букви, интервал, точка, апостроф и тире.',
+    'plans.confirm.accountEmail': 'имейл адреса на профила ми',
+    'plans.confirm.emailHint':
+      'Потвърждението отива на имейла на профила ти. Ако той вече не е твой, първо го смени от страницата на профила.',
     'plans.confirm.proRata':
       'Поискал си услугата да започне веднага. Ако се откажеш, плащаш частта от цената за вече изпълненото до уведомлението ти.',
     'plans.confirm.yes': 'Потвърждавам отказа от договора',
@@ -64,7 +72,7 @@ export const planMessages = {
     'plans.checkout.terms': 'Прочети условията (версия {version})',
     'plans.checkout.noPayment':
       'Тук все още не се взема плащане: нищо не се удържа от карта. Поръчката само се записва.',
-    'plans.checkout.buy': 'Потвърди поръчката',
+    'plans.checkout.buy': 'Поръчка със задължение за плащане',
     'plans.checkout.termsChanged':
       'Условията на плана се промениха, откакто ги видя. Заредихме новите: прочети ги и потвърди отново.',
     'plans.checkout.error.invalid':
@@ -82,7 +90,6 @@ export const planMessages = {
     'plans.checkout.done.later': 'Ще платя по-късно',
     'plans.checkout.payNext':
       'След като потвърдиш, плащаш на страницата на доставчика на плащания. Данните на картата се въвеждат само там, не при нас.',
-    'plans.checkout.buyAndPay': 'Потвърди и продължи към плащане',
     'plans.payment.due': 'Плащане: предстои',
     'plans.payment.paid': 'Платено на {date}',
     'plans.payment.pay': 'Плати',
@@ -121,7 +128,13 @@ export const planMessages = {
     'plans.withdraw.open': 'Withdraw from the contract here',
     'plans.confirm.title': 'Withdrawal from the contract',
     'plans.confirm.statement':
-      'I hereby give notice that I withdraw from my contract for the paid plan “{plan}”, made on {date}.',
+      'I, {name}, give notice that I withdraw from my contract for the paid plan “{plan}”, made on {date}. Send the confirmation to {email}.',
+    'plans.confirm.name': 'First and last name',
+    'plans.confirm.nameMissing': 'Write your name, so that it is clear whose statement this is.',
+    'plans.confirm.nameInvalid': 'Use only letters, spaces, dots, apostrophes and hyphens.',
+    'plans.confirm.accountEmail': 'the e-mail address of my account',
+    'plans.confirm.emailHint':
+      'The confirmation goes to the e-mail address of your account. If it is no longer yours, change it first on your account page.',
     'plans.confirm.proRata':
       'You asked for the service to start at once. If you withdraw, you pay the part of the price for what was already performed until you told us.',
     'plans.confirm.yes': 'Confirm withdrawal',
@@ -160,7 +173,7 @@ export const planMessages = {
     'plans.checkout.terms': 'Read the terms (version {version})',
     'plans.checkout.noPayment':
       'No payment is taken here yet: nothing is charged to a card. Your order is only recorded.',
-    'plans.checkout.buy': 'Confirm order',
+    'plans.checkout.buy': 'Order with obligation to pay',
     'plans.checkout.termsChanged':
       'The terms of the plan changed since you saw them. We loaded the new ones: read them and confirm again.',
     'plans.checkout.error.invalid':
@@ -178,7 +191,6 @@ export const planMessages = {
     'plans.checkout.done.later': 'I will pay later',
     'plans.checkout.payNext':
       'After you confirm, you pay on the payment provider’s page. Card details are entered only there, never with us.',
-    'plans.checkout.buyAndPay': 'Confirm and go to payment',
     'plans.payment.due': 'Payment: due',
     'plans.payment.paid': 'Paid on {date}',
     'plans.payment.pay': 'Pay',

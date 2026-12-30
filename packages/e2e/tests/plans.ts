@@ -10,6 +10,8 @@ import { BFF, expect } from './fixtures';
  * `dev-admins.env`) and the rows of "Paid plans". Synthetic data only.
  */
 export const PLAN = 'testplan';
+/** The made-up name given in the withdrawal statement. */
+export const STATEMENT_NAME = 'Проба Примерна';
 export const LOADED = { timeout: 30_000 };
 export const SLOW = 300_000;
 const SNAPSHOT = { timeout: 120_000, intervals: [3_000] };

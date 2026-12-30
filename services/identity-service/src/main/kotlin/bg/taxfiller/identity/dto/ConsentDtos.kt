@@ -34,6 +34,8 @@ data class ConsentPurposeDto(
     val material: Boolean,
     /** V07: what changed in the version in force, per language; empty when none is written. */
     val changes: Map<String, String>,
+    /** The day the version in force applies to this account (its e-mail names the same day); null while it is a draft. */
+    val appliesOn: LocalDate?,
 )
 
 /** One decision of the history. */

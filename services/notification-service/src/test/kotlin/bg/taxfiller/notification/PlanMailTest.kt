@@ -40,6 +40,9 @@ import java.util.UUID
 @Import(TestBeans::class, NoticeTestBeans::class)
 class PlanMailTest {
     companion object {
+        /** What billing-service adds to the event so that the receipt can repeat the statement; the name is made up. */
+        private val STATEMENT = mapOf("consumerName" to "Проба Примерна", "concludedAt" to "2027-01-10T22:30:00Z")
+
         @JvmStatic
         @DynamicPropertySource
         fun database(registry: DynamicPropertyRegistry) {
@@ -122,20 +125,22 @@ class PlanMailTest {
         account: UUID,
         purchase: UUID = UUID.randomUUID(),
         refundDue: Boolean = true,
+        statement: Map<String, String> = STATEMENT,
     ): ByteArray =
         json.writeValueAsBytes(
-            mapOf(
-                "schemaVersion" to 1,
-                "eventId" to UUID.randomUUID().toString(),
-                "occurredAt" to "2027-01-15T10:00:05Z",
-                "accountId" to account.toString(),
-                "actorId" to account.toString(),
-                "purchaseId" to purchase.toString(),
-                "planKey" to "plus",
-                "statementVersion" to "2027-03",
-                "receivedAt" to "2027-01-15T10:00:00Z",
-                "refundDue" to refundDue,
-            ),
+            statement +
+                mapOf(
+                    "schemaVersion" to 1,
+                    "eventId" to UUID.randomUUID().toString(),
+                    "occurredAt" to "2027-01-15T10:00:05Z",
+                    "accountId" to account.toString(),
+                    "actorId" to account.toString(),
+                    "purchaseId" to purchase.toString(),
+                    "planKey" to "plus",
+                    "statementVersion" to "2027-03",
+                    "receivedAt" to "2027-01-15T10:00:00Z",
+                    "refundDue" to refundDue,
+                ),
         )
 
     private fun deliver(
@@ -204,6 +209,37 @@ class PlanMailTest {
     }
 
     @Test
+    fun `the receipt repeats the statement and gives the day and the hour in Sofia`() {
+        val account = account()
+        deliver(PlanMailKind.WITHDRAWN, withdrawn(account))
+        val mail = email.to(addressOf(account)).single()
+        val said =
+            "Аз, Проба Примерна, уведомявам, че се отказвам от договора си за платения план „plus“, сключен на 11.01.2027. " +
+                "Искам потвърждението да бъде изпратено на ${addressOf(account)}."
+        mail.text shouldContain said
+        mail.html shouldContain said
+        mail.text shouldContain "на 15.01.2027 в 12:00 ч. българско време"
+
+        val english = account()
+        preferences.save(PreferenceEntity(english, "en", null, null), Instant.parse("2027-01-10T22:00:00Z"))
+        deliver(PlanMailKind.WITHDRAWN, withdrawn(english))
+        val text = email.to(addressOf(english)).single().text
+        text shouldContain "I, Проба Примерна, give notice that I withdraw from my contract for the paid plan “plus”, " +
+            "made on 11.01.2027. Send the confirmation to ${addressOf(english)}."
+        text shouldContain "on 15.01.2027 at 12:00 Bulgarian time"
+    }
+
+    @Test
+    fun `an event of the text without the name still sends the receipt, without half a statement`() {
+        val account = account()
+        deliver(PlanMailKind.WITHDRAWN, withdrawn(account, statement = emptyMap()))
+        val mail = email.to(addressOf(account)).single()
+        mail.text shouldContain "15.01.2027 в 12:00 ч."
+        mail.text shouldNotContain "Аз,"
+        mail.text shouldNotContain "Съдържание на изявлението"
+    }
+
+    @Test
     fun `every flag off still sends, because the confirmation is a legally required service message`() {
         val account = account()
         deliver(PlanMailKind.PURCHASED, purchased(account))
@@ -242,18 +278,22 @@ class PlanMailTest {
     }
 
     @Test
-    fun `no address appears in the logs`() {
+    fun `no address or name appears in the logs`() {
         val account = account()
         LogCapture().use { captured ->
             deliver(PlanMailKind.PURCHASED, purchased(account))
             deliver(PlanMailKind.WITHDRAWN, withdrawn(account))
             captured.text() shouldNotContain addressOf(account)
+            captured.text() shouldNotContain "Примерна"
         }
         email.to(addressOf(account)) shouldHaveSize 2
     }
 }
 
-/** The two templates: transactional (no unsubscribe), both languages, dates, versions and links only, no amount. */
+/**
+ * The two templates: transactional (no unsubscribe), both languages, no amount. The contract's confirmation takes dates,
+ * versions and links only; the receipt also repeats the withdrawal statement (ЗЗП чл. 52а, ал. 5).
+ */
 class PlanMailTemplatesTest {
     private val linter = TemplateLinter(RealTemplates.repository.layout(), RealTemplates.renderer)
 
@@ -272,7 +312,9 @@ class PlanMailTemplatesTest {
         params: Map<String, String>,
     ) {
         listOf(out.subject, out.html, out.text).forEach { text ->
-            listOf("{{", "}}", "@", "€", "лв", "BGN", "EUR").forEach { text shouldNotContain it }
+            listOf("{{", "}}", "€", "лв", "BGN", "EUR").forEach { text shouldNotContain it }
+            // the one address allowed is the reader's own, inside the statement the receipt repeats
+            params["email"].let { own -> if (own == null) text else text.replace(own, "") } shouldNotContain "@"
         }
         out.html shouldContain "href=\"${params.getValue("link")}\""
         if (params.containsKey("request_version")) out.text shouldContain "2027-02" else out.text shouldNotContain "2027-02"
@@ -289,10 +331,22 @@ class PlanMailTemplatesTest {
     private val early =
         mapOf("request_version" to "2027-01", "request_date" to "2027-01-10", "ack_version" to "2027-02", "ack_date" to "2027-01-10")
     private val withdrawal =
-        mapOf("date" to "2027-01-15", "statement_version" to "2027-03", "link" to "https://app.taxfiller.localhost/account")
+        mapOf(
+            "date" to "2027-01-15",
+            "time" to "23:50",
+            "statement_version" to "2027-03",
+            "link" to "https://app.taxfiller.localhost/account",
+        )
+    private val statement =
+        mapOf(
+            "consumer_name" to "Проба Примерна",
+            "plan" to "plus",
+            "contract_date" to "2027-01-11",
+            "email" to "person@example.test",
+        )
 
     @Test
-    fun `both are transactional, pass the lint and take only dates, versions and links`() {
+    fun `both are transactional, pass the lint and take exactly the params the law needs, no amount`() {
         listOf("plan_purchase_confirmed", "plan_withdrawal_received").forEach { name ->
             val template = RealTemplates.repository.find(name)!!
             template.category.optional shouldBe false
@@ -315,7 +369,7 @@ class PlanMailTemplatesTest {
         RealTemplates.repository
             .find("plan_withdrawal_received")!!
             .params.keys shouldBe
-            setOf("date", "statement_version", "link", "refund_date")
+            setOf("date", "time", "statement_version", "link", "refund_date", "consumer_name", "plan", "contract_date", "email")
     }
 
     @Test
@@ -326,6 +380,8 @@ class PlanMailTemplatesTest {
                 "plan_purchase_confirmed" to purchase + early,
                 "plan_withdrawal_received" to withdrawal,
                 "plan_withdrawal_received" to withdrawal + ("refund_date" to "2027-01-29"),
+                "plan_withdrawal_received" to withdrawal + statement,
+                "plan_withdrawal_received" to withdrawal + statement + ("refund_date" to "2027-01-29"),
             )
         cases.forEach { (name, params) -> TemplateLocale.entries.forEach { locale -> assertClean(render(name, locale, params), params) } }
         render("plan_purchase_confirmed", TemplateLocale.BG, purchase + early).text shouldNotContain "!"

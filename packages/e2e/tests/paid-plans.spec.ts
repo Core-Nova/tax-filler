@@ -6,6 +6,7 @@ import {
   LOADED,
   PLAN,
   SLOW,
+  STATEMENT_NAME,
   plansFlagOn,
   purchaseRow,
   text,
@@ -21,7 +22,7 @@ import {
  *  1. an order with both early-start boxes: choose the plan, see price and term, tick both boxes, confirm; the screen says
  *     the order is recorded and that the price is paid next on the provider's page (left unpaid here); the account page
  *     lists the plan with the early start, the last day to withdraw and the withdraw button; withdrawing asks first
- *     (statement, pro rata line), then the withdrawal is received, the row says "Withdrawn" and the refund is 0.00
+ *     (the person's name, the statement, pro rata line), then the withdrawal is received, the row says "Withdrawn" and the refund is 0.00
  *     (nothing was paid, V31);
  *  2. the negative paths: one box alone is refused (the message, the disabled button); an order without any box carries no
  *     early start; "Keep the contract" in the confirmation sends nothing.
@@ -36,6 +37,7 @@ import {
 test.use({ flags: { ...PINNED_FLAGS, 'billing.withdrawal': true } });
 
 const T = {
+  order: text('Поръчка със задължение за плащане', 'Order with obligation to pay'),
   price: /1[.,]23/,
   term: text('30 дни', '30 days'),
   lastDay: text('Последен ден за отказ', 'Last day to withdraw'),
@@ -96,6 +98,7 @@ test.describe('paid plans', () => {
     await page.getByTestId('consent-acknowledgement').click();
     await expect(page.getByTestId('consent-mixed')).toBeHidden();
     await expect(page.getByTestId('plan-checkout-buy')).toBeEnabled();
+    await expect(page.getByTestId('plan-checkout-buy')).toHaveText(T.order);
     await buyAndReturn(page);
 
     const row = purchaseRow(page);
@@ -108,7 +111,10 @@ test.describe('paid plans', () => {
     // withdrawing asks first, with the statement and, after an early start, what is owed for the part performed
     await withdrawButton(page).click();
     await expect(page.getByTestId('plan-withdrawal-confirm')).toBeVisible();
+    await page.getByTestId('plan-withdrawal-name').fill(STATEMENT_NAME);
     await expect(page.getByTestId('plan-withdrawal-statement')).toContainText(PLAN);
+    await expect(page.getByTestId('plan-withdrawal-statement')).toContainText(STATEMENT_NAME);
+    await expect(page.getByTestId('plan-withdrawal-statement')).toContainText('@');
     await expect(page.getByTestId('plan-withdrawal-prorata')).toBeVisible();
     await expectAccessible(page, 'withdrawal confirmation');
 

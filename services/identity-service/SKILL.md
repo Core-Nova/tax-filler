@@ -417,7 +417,7 @@ Code: `DelegationController` -> `DelegationInvitationService`, `DelegationGrantS
 `accept-path`).
 
 - **Firm grant by a portal contact** (AF57, flag `portal.questionnaire`, off: 404) `POST /v1/delegations/firm {firmId,
-  taxYear, country, scopes, lastDay?}` (`grant.create`, in person; `FirmClientGrantService`): only an active portal contact
+taxYear, country, scopes, lastDay?}` (`grant.create`, in person; `FirmClientGrantService`): only an active portal contact
   of the firm (else 403 `not_a_contact`). Makes a `granteeKind firm` grant for the one year and country, terms checked as an
   invitation's, `lastDay` default the longest a grant may last; `accountantUserId` is the firm's longest-standing active
   partner. A live grant to the firm covering the year, country and scopes is answered with 200 and nothing is written;
@@ -1088,7 +1088,9 @@ the BFF's), no consent screen.
 
 ## Material changes of the legal documents (V07)
 
-- **Which versions are material**: per document in `docs/legal/versions.yaml`, `material` (default true) and, for a
+- **Which versions are material**: `material` decides only whether acceptance is asked again; every new version of `terms`
+  is announced by e-mail whatever it says (`LegalDocument.announced`, ЗЗП чл. 147б, ал. 1), of `privacy` only a material
+  one. Per document in `docs/legal/versions.yaml`: `material` (default true) and, for a
   version that is not material, `still-accepted` (the earlier versions whose acceptance still counts; required then, and
   only then) and `changes` (what changed, one text per language, at most 2000 characters). `LegalVersionsMapper` refuses a
   file where they disagree. `LegalDocument.accepts(version)`: the version itself or one it still accepts.
@@ -1096,13 +1098,14 @@ the BFF's), no consent screen.
   decision is not a consent that counts for the version in force; but until the version's `effective` date an account
   that consented to an earlier version is not asked yet (no consent at all, or a withdrawn one, is asked at once; a draft
   without a date asks at once, as before). `GET /v1/users/me/consents` adds per purpose `document`, `effectiveDate`,
-  `material` and `changes`; the client's gate (flag `account.consent_gate`) sends the person to the re-acceptance screen
+  `appliesOn` (the day it applies to this account, as its e-mail says), `material` and `changes`; the client shows the
+  coming terms version in the app from 14 days before (`TermsChangeNotice`); the client's gate (flag `account.consent_gate`) sends the person to the re-acceptance screen
   at sign-in and when the app comes back to the foreground. Accepting is the ordinary `POST /v1/users/me/consents`
   (version and time in `consent_record`, the log line names user, purpose and version; the owner in person, so the
   `account.manage` decision record is the audit with `act` = `sub`).
 - **The e-mail** (`LegalChangeNoticeService`, `LegalChangeNoticeJob`, `LegalChangeNoticeRepository`,
   `NotifyLegalChangeNotifier`, `LegalNoticeConfig`; flag `email.terms_changed`, off by default): every replica, every
-  `legal-notices.interval` (PT1H), for each required purpose whose document has a material version with a date, from
+  `legal-notices.interval` (PT1H), for each required purpose whose document has a version to announce with a date, from
   `lead-days` (14) before that date up to the date itself, every account with a verified address and no consent to that
   version gets `notify.email.requested` with template `terms_changed` (`date` the day it applies, `link`
   `<web app>/legal/<document>`, V16 `close_link` `<web app>/account`, the page where the account is deleted, which ends
@@ -1111,16 +1114,20 @@ the BFF's), no consent screen.
   the run stops after its batch; the next run tries again), and the message id `terms_changed-<32 hex>` is derived from
   document, version and account, so a publish repeated after a lost commit is dropped by notification-service. Logs
   carry counts and user ids only. `legal-notices.enabled` false (the tests) switches the timer off.
-- **14 days' notice (V16, ЗЗП чл. 147б, terms 1.5)**: `NoticePeriod` (model): a material version applies to an account no
+- **One month to answer new terms (ЗЗП чл. 147б, ал. 2 and 3, terms 1.5)**: an account that accepted earlier `terms` is asked
+  for a new version (`requiresAcceptance`) only from the day after one calendar month from its e-mail, or from the day the
+  version applies if that is later (`NoticePeriod.termsAskedFrom`; told on 31 January, asked from 1 March). Without an e-mail
+  on record the month counts from `effective`. No earlier consent, a withdrawn one, and the privacy notice: as before.
+  Accepting sooner is possible at any time. Nothing else happens by itself after the month (counsel).
+- **14 days' notice (V16, ЗЗП чл. 147б, terms 1.5)**: `NoticePeriod` (model): an announced version applies to an account no
   sooner than 14 days after that account's e-mail (`legal_change_notice.notified_at`, Europe/Sofia). The job puts the
   later of `effective` and the e-mail day plus 14 in `date`, and `ConsentStatus` (with `noticedOn`, read by
   `ConsentService` through `LegalChangeNoticeRepository.noticesOf`) does not ask that account before that day. The
-  model has no separate "affects consumers" mark: `material` is the one that changes what people agreed to (a version
-  that is not material asks nobody again), so the rule covers every material version. An account never told (address
+  rule covers every announced version; one that is not material asks nobody again. An account never told (address
   not verified, or the flag off) is asked from `effective`, as before. The flag is on in the prod overlay
   (`ENVS.prod.flags` in `scripts/k8s-gen-overlays.mjs` → `IDENTITY_FLAGS_ENABLED`); the registry default stays off.
 - Tests: `ConsentMaterialChangeTest` (who is asked when, V16 the notice period), `LegalVersionsMapperTest` (the fields and their checks),
-  `LegalChangeNoticeTest` (the window, once only, who is left out, a failed publish retried, the message id; own clock
+  `LegalChangeNoticeTest` (the window, once only, a terms version that is not material, who is left out, a failed publish retried, the message id; own clock
   per run; V16: a late notice names and enforces the later day, the params with `close_link`), `VerificationEmailTest`
   (V15: the accepted versions in the command, none without consent, through the outbox in the transaction), `ConsentTest` (the new fields in the answer).
 

@@ -73,7 +73,8 @@ a mail goes out only with `email.accountant_network` in `NOTIFICATION_FLAGS_ENAB
 Paid plan confirmations (V14; [SKILL.md](SKILL.md), "Paid plan confirmations"): consumers of `billing.plan.purchased.v1` and
 `billing.plan.withdrawn.v1` on the BILLING stream (`NOTIFICATION_PLAN_MAIL_ENABLED`, default on; the dates' zone and the refund
 period are `taxfiller.notification.plan-mail.zone` and `.refund-days`). Legally required service messages: category `transactional`,
-no flag of their own (billing-service publishes behind `billing.withdrawal`). Code: `service/PlanMailService`,
+no flag of their own (billing-service publishes behind `billing.withdrawal`). The withdrawal receipt repeats the statement
+(name, plan, day of the contract, address) with the day and time received; no amount. Code: `service/PlanMailService`,
 `mapper/PlanMailMapper`, `event/PlanMailListener`, `config/PlanMailConfig`, templates `plan_purchase_confirmed` and `plan_withdrawal_received`.
 
 Notices to a person's own account (O05; [SKILL.md](SKILL.md), "Notices to a person's own account"): consumers of

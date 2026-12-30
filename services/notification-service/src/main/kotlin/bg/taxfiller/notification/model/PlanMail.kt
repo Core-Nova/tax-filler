@@ -24,7 +24,7 @@ enum class PlanMailKind(
     val durable: String get() = "notification-" + subject.replace('.', '-').replace('_', '-')
 }
 
-/** A plan event as this service needs it: ids, versions and times; never an amount, a name or an address. */
+/** A plan event as this service needs it: ids, versions and times, for a withdrawal also the statement; never an amount. */
 sealed interface PlanMailEvent {
     val kind: PlanMailKind
     val accountId: UUID
@@ -54,13 +54,21 @@ data class PlanPurchasedEvent(
     override val kind: PlanMailKind get() = PlanMailKind.PURCHASED
 }
 
-/** `billing.plan.withdrawn.v1`. */
+/** What the withdrawal statement said (ЗЗП чл. 52а, ал. 3): whose it is and which contract it ends. */
+data class StatementContent(
+    val consumerName: String,
+    val planKey: String,
+    val concludedAt: Instant,
+)
+
+/** `billing.plan.withdrawn.v1`. [statement] is null for an event of an older text, which did not carry the name. */
 data class PlanWithdrawnEvent(
     override val accountId: UUID,
     override val purchaseId: UUID,
     val statementVersion: String,
     val receivedAt: Instant,
     val refundDue: Boolean,
+    val statement: StatementContent? = null,
 ) : PlanMailEvent {
     override val kind: PlanMailKind get() = PlanMailKind.WITHDRAWN
 }

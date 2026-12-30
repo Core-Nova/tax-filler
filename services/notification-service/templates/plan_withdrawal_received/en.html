@@ -1,5 +1,8 @@
 <p style="margin:0 0 16px 0;">Hello,</p>
-<p style="margin:0 0 16px 0;">we confirm that on {{date}} we received your statement withdrawing from the paid plan contract (statement text, version {{statement_version}}). Keep this message: it is the confirmation on a durable medium.</p>
+<p style="margin:0 0 16px 0;">we confirm that on {{date}} at {{time}} Bulgarian time we received your statement withdrawing from the paid plan contract (statement text, version {{statement_version}}).</p>
+{{#consumer_name}}<p style="margin:0 0 16px 0;">What the statement says:</p>
+<p style="margin:0 0 16px 0;padding-left:16px;border-left:3px solid #d4d4d8;">“I, {{consumer_name}}, give notice that I withdraw from my contract for the paid plan “{{plan}}”, made on {{contract_date}}. Send the confirmation to {{email}}.”</p>
+{{/consumer_name}}<p style="margin:0 0 16px 0;">Keep this message: it is the confirmation on a durable medium.</p>
 {{#refund_date}}<p style="margin:0 0 16px 0;">We will refund what you paid by {{refund_date}} at the latest, by the same means of payment you used.</p>
 {{/refund_date}}<p style="margin:24px 0;"><a class="btn" href="{{link}}">Go to your account</a></p>
 <p style="margin:0 0 16px 0;font-size:13px;line-height:20px;color:#52525b;">If the button does not work, copy this address into your browser: {{link}}</p>

@@ -12,8 +12,8 @@ import java.time.format.DateTimeParseException
 
 /**
  * Checks request parameters against the template's allowed list and kind, and returns the values
- * to print. Anything outside links, first names, dates, counts and digit codes is refused, which keeps amounts,
- * identifiers and tax data out of email by construction.
+ * to print. Anything outside the [ParamKind]s is refused, which keeps amounts, identifiers and tax data out of email by
+ * construction.
  */
 class ParamValidator(
     private val allowedLinkHosts: Set<String>,
@@ -23,10 +23,14 @@ class ParamValidator(
         params: Map<String, String>,
     ): Map<String, String> {
         if (params.keys.any { it !in template.params }) throw RefusedException(RefusalCode.PARAM_NOT_ALLOWED)
-        val missing = template.params.values.filter { it.name !in params }
-        if (missing.any { !it.optional }) throw RefusedException(RefusalCode.PARAM_MISSING)
-        if (missing.isNotEmpty() && missing.size != template.params.values.count { it.optional }) {
-            // the optional params come together (V15): one without the others would print half a sentence
+        if (template.params.values.any { !it.optional && it.name !in params }) throw RefusedException(RefusalCode.PARAM_MISSING)
+        val groups =
+            template.params.values
+                .filter { it.optional }
+                .groupBy { it.group }
+                .values
+        if (groups.any { group -> group.any { it.name in params } && group.any { it.name !in params } }) {
+            // the optional params of a group come together (V15): one without the others would print half a sentence
             throw RefusedException(RefusalCode.PARAM_MISSING)
         }
         return template.params.filterKeys { it in params }.mapValues { (name, spec) -> normalise(spec, params.getValue(name)) }
@@ -43,6 +47,10 @@ class ParamValidator(
             ParamKind.COUNTS -> value.takeIf(::isCounts)
             ParamKind.CODE -> value.takeIf { CODE.matches(it) }
             ParamKind.VERSION -> value.takeIf { VERSION.matches(it) }
+            ParamKind.TIME -> value.takeIf { TIME.matches(it) }
+            ParamKind.PERSON_NAME -> value.trim().takeIf { PERSON_NAME.matches(it) }
+            ParamKind.PLAN_KEY -> value.takeIf { PLAN_KEY.matches(it) }
+            ParamKind.EMAIL -> value.takeIf { it.length <= MAX_EMAIL && EMAIL.matches(it) }
         } ?: throw RefusedException(RefusalCode.PARAM_INVALID)
 
     private fun isAllowedLink(value: String): Boolean {
@@ -68,6 +76,7 @@ class ParamValidator(
 
     private companion object {
         const val MAX_LINK = 2048
+        const val MAX_EMAIL = 254
         const val MAX_COUNTS = 4000
         const val MAX_COUNT_LINES = 60
         val COUNT_LINE = Regex("^[0-9]{1,4}\t[\\p{L}\\p{N}][\\p{L}\\p{N} ,.'()/:-]{0,79}$")
@@ -75,6 +84,12 @@ class ParamValidator(
         val CODE = Regex("^[0-9]{6,8}$")
         val VERSION = Regex("^[A-Za-z0-9][A-Za-z0-9.\\-]{0,31}$")
         val FIRST_NAME = Regex("^\\p{L}[\\p{L} '.\\-]{0,59}$")
+        val TIME = Regex("^([01][0-9]|2[0-3]):[0-5][0-9]$")
+
+        // what billing-service takes as the name in a withdrawal statement (PlanPurchaseRules), so no receipt is refused
+        val PERSON_NAME = Regex("^\\p{L}[\\p{L}\\p{M} .'’\\-]{0,119}$")
+        val PLAN_KEY = Regex("^[a-z0-9][a-z0-9_\\-]{0,59}$")
+        val EMAIL = Regex("^[^\\s@<>]+@[^\\s@<>]+$")
         val DISPLAY_DATE: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy")
     }
 }

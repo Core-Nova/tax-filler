@@ -40,6 +40,7 @@ data class EarlyStart(
 /**
  * The withdrawal statement as received: its text version, when it arrived, who sent it, the refund it gives and, when
  * that refund is more than 0, where paying it back stands ([refundState], V31; null on a V14 row: read as owed).
+ * [consumerName] is the name the person gave in the statement (ЗЗП чл. 52а, ал. 3, т. 1; null on a row before V13).
  */
 data class PlanWithdrawal(
     val statementVersion: String,
@@ -47,6 +48,13 @@ data class PlanWithdrawal(
     val by: String,
     val refund: BigDecimal,
     val refundState: PlanRefund? = null,
+    val consumerName: String? = null,
+)
+
+/** The withdrawal statement as the person sends it: the version of its text and their name (checked by the service). */
+data class WithdrawalStatement(
+    val version: String,
+    val consumerName: String?,
 )
 
 /** One purchase of a paid plan by an account ([holderId], the token `sub`); `active` or `withdrawn`. */

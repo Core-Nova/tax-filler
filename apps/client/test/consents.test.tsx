@@ -16,6 +16,7 @@ import {
   canWithdraw,
   changesText,
   legalPath,
+  mayKeepOldTerms,
   pendingAcceptance,
   purposeName,
 } from '../src/features/account/model/consents';
@@ -57,6 +58,7 @@ const purpose = (over: Partial<ConsentPurpose>): ConsentPurpose => ({
   effectiveDate: null,
   material: true,
   changes: {},
+  appliesOn: null,
   ...over,
 });
 
@@ -122,6 +124,9 @@ beforeEach(() => {
 });
 
 afterEach(() => setFlagOverride('account.consent_gate', undefined));
+afterEach(() => {
+  setFlagOverride('support.help_center', undefined);
+});
 
 const posts = () => calls.filter((c) => c.method === 'POST' && c.path === URL_);
 
@@ -152,6 +157,7 @@ describe('consent model', () => {
       '/account',
       '/account/security',
       '/account-deleted',
+      '/support',
     ]) {
       expect(gateExempt(open)).toBe(true);
     }
@@ -276,7 +282,7 @@ describe('the updated-terms gate (flag account.consent_gate)', () => {
   it('V07: the legal texts and the account pages stay open while acceptance is due', async () => {
     setFlagOverride('account.consent_gate', true);
     replies[`GET ${URL_}`] = { status: 200, body: OUTDATED };
-    for (const path of ['/legal/terms', '/account']) {
+    for (const path of ['/legal/terms', '/account', '/support']) {
       nav.path = path;
       router.replace.mockClear();
       renderDom(<ConsentGate />);
@@ -353,6 +359,44 @@ describe('the updated-terms gate (flag account.consent_gate)', () => {
     fireEvent.click(screen.getByTestId('updated-terms-continue'));
     await waitFor(() => expect(screen.getByTestId('updated-terms-error')).toBeTruthy());
     expect(router.replace).not.toHaveBeenCalledWith('/');
+  });
+});
+
+describe('the person who does not agree (ЗЗП чл. 147б, ал. 2 and 3)', () => {
+  it('names the three choices: accept, end the contract, or write to us to stay on the old terms', async () => {
+    setFlagOverride('support.help_center', true);
+    replies[`GET ${URL_}`] = { status: 200, body: MATERIAL };
+    renderDom(<UpdatedTermsScreen />);
+    await waitFor(() => {
+      expect(screen.getByTestId('updated-terms-stay')).toBeTruthy();
+    });
+    expect(screen.getByTestId('updated-terms-tick').textContent).toContain('Приемам');
+    const refuse = screen.getByTestId('updated-terms-refuse').textContent;
+    expect(refuse).toContain('прекратиш договора без такса');
+    expect(refuse).toContain('останеш на условията, действали преди промяната');
+    expect(refuse).toContain('един месец от получаването на известието');
+    expect(refuse).toContain('пиши ни оттук');
+    fireEvent.click(screen.getByTestId('updated-terms-write'));
+    expect(router.push).toHaveBeenCalledWith('/support');
+    expect(posts()).toEqual([]);
+  });
+
+  it('while there is no contact page, writing to us leads to the contact address in the terms', async () => {
+    replies[`GET ${URL_}`] = { status: 200, body: MATERIAL };
+    renderDom(<UpdatedTermsScreen />);
+    await waitFor(() => {
+      expect(screen.getByTestId('updated-terms-write')).toBeTruthy();
+    });
+    expect(screen.getByTestId('updated-terms-write').textContent).toContain('раздел 1.1');
+    fireEvent.click(screen.getByTestId('updated-terms-write'));
+    expect(router.push).toHaveBeenCalledWith('/legal/terms');
+  });
+
+  it('offers no old terms to someone who never accepted any, or when only the privacy notice changed', () => {
+    const never = purpose({ status: 'none', version: null, requiresAcceptance: true });
+    const privacy = purpose({ purpose: 'privacy', document: 'privacy', requiresAcceptance: true });
+    expect(mayKeepOldTerms([never, privacy])).toBe(false);
+    expect(mayKeepOldTerms([privacy, purpose({ requiresAcceptance: true })])).toBe(true);
   });
 });
 

@@ -50,6 +50,7 @@ const accountCases: ClientCase<Account>[] = [
     hits: 'POST /v1/users/me/email-change/confirm',
     call: (c) => c.confirmEmailChange(TOKEN, 'link-token'),
   },
+  { method: 'me', hits: 'GET /v1/users/me', call: (c) => c.me(TOKEN) },
   { method: 'phone', hits: 'GET /v1/users/me/phone', call: (c) => c.phone(TOKEN) },
   {
     method: 'setPhone',

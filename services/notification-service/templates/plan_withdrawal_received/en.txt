@@ -1,6 +1,12 @@
 Hello,
 
-we confirm that on {{date}} we received your statement withdrawing from the paid plan contract (statement text, version {{statement_version}}). Keep this message: it is the confirmation on a durable medium.
+we confirm that on {{date}} at {{time}} Bulgarian time we received your statement withdrawing from the paid plan contract (statement text, version {{statement_version}}).
+
+{{#consumer_name}}What the statement says:
+
+“I, {{consumer_name}}, give notice that I withdraw from my contract for the paid plan “{{plan}}”, made on {{contract_date}}. Send the confirmation to {{email}}.”
+
+{{/consumer_name}}Keep this message: it is the confirmation on a durable medium.
 
 {{#refund_date}}We will refund what you paid by {{refund_date}} at the latest, by the same means of payment you used.
 

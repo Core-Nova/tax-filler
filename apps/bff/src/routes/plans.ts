@@ -7,6 +7,7 @@ import {
   PlanPurchaseBody,
   PlanWithdrawalBody,
   purchaseInputOf,
+  withdrawalInputOf,
 } from '../schemas/plans.js';
 import type { PlansService } from '../services/plans.js';
 import { invalid, problem, problemWith } from './problem.js';
@@ -74,6 +75,10 @@ export function registerPlanRoutes(app: FastifyInstance, plans: PlansService): v
     if (!params.success) return problem(req, reply, 404, 'not_found', 'Not found');
     const body = PlanWithdrawalBody.safeParse(req.body);
     if (!body.success) return invalid(req, reply);
-    return send(req, reply, await plans.withdraw(who, params.data.id, body.data));
+    return send(
+      req,
+      reply,
+      await plans.withdraw(who, params.data.id, withdrawalInputOf(body.data)),
+    );
   });
 }

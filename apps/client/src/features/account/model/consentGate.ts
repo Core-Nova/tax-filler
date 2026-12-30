@@ -23,9 +23,10 @@ export function subscribeToConsentGate(listener: () => void): () => void {
 
 /**
  * Pages the gate lets the person open without accepting first (V07): the screen itself, the legal texts it links to, and
- * the account pages, where they can download their data or delete the account instead of accepting.
+ * the account pages, where they can download their data or delete the account instead of accepting, and the page to write to
+ * us, for someone who stays on the terms in force before the change (ЗЗП чл. 147б, ал. 2 and 3).
  */
-const EXEMPT_PREFIXES = ['/updated-terms', '/legal/', '/account', '/account-deleted'];
+const EXEMPT_PREFIXES = ['/updated-terms', '/legal/', '/account', '/account-deleted', '/support'];
 
 export function gateExempt(pathname: string): boolean {
   return EXEMPT_PREFIXES.some(

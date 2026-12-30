@@ -11,7 +11,7 @@ import org.slf4j.LoggerFactory
 
 /**
  * E-mails the account holder the confirmation of a paid plan on a durable medium (V14): the contract with the right of
- * withdrawal, and the receipt of a withdrawal statement. The events carry ids, versions and times only: the address
+ * withdrawal, and the receipt of a withdrawal statement. The events carry no address: it
  * comes from identity-service at send time ([RecipientDirectory], never stored), the language from the account's
  * notification preferences (Bulgarian when it chose none). There is no flag and no preference check here: these are
  * legally required service messages. Sending goes through [EmailDispatchService], so the message log makes a
@@ -44,7 +44,7 @@ class PlanMailService(
                 locale = localeOf(event),
                 userId = event.accountId,
                 email = email,
-                params = mapper.params(event),
+                params = mapper.params(event, email),
                 reason = event.kind.subject,
             ),
         )

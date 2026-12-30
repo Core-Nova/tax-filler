@@ -18,6 +18,7 @@ import {
   isPaymentDue,
   paymentReturnOf,
   lastWithdrawalDay,
+  nameProblem,
   sofiaDay,
   withdrawalBody,
   withdrawalErrorKey,
@@ -56,6 +57,8 @@ interface Call {
 }
 
 const LIST = '/api/v1/plan-purchases';
+const EMAIL = 'person@example.test';
+const NAME = 'Проба Примерна';
 const ID = '0f8fad5b-d9cb-469f-a165-70867728950e';
 const WITHDRAW = `${LIST}/${ID}/withdrawal`;
 const active = {
@@ -92,6 +95,7 @@ beforeEach(() => {
       status: 200,
       body: { id: 'u1', roles: ['TAX_USER'], tier: 'personal', via: 'cookie', csrfToken: 'csrf-1' },
     },
+    'GET /api/v1/account/email': { status: 200, body: { email: EMAIL } },
     [`GET ${LIST}`]: { status: 200, body: { items: [active] } },
   };
   vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
@@ -120,6 +124,9 @@ const bg = planMessages.bg;
 /** A fixture as the BFF type (the fixtures' currency is a plain string). */
 const as = (p: object) => p as PlanPurchase;
 const text = (id: string) => screen.getByTestId(id).textContent;
+const typeName = (value: string) => {
+  fireEvent.change(screen.getByTestId('plan-withdrawal-name'), { target: { value } });
+};
 const shown = (id: string) =>
   waitFor(() => {
     expect(screen.getByTestId(id)).toBeTruthy();
@@ -209,10 +216,14 @@ describe('the withdrawal function', () => {
     expect(bg['plans.withdraw.open']).toBe('Откажете се от договора тук');
   });
 
-  it('opens a confirmation with the statement and sends nothing until it is confirmed', async () => {
+  it('opens a confirmation whose statement names the person, the contract and the address, and sends nothing yet', async () => {
     await ask();
+    await waitFor(() => {
+      expect(text('plan-withdrawal-statement')).toContain(EMAIL);
+    });
+    typeName(NAME);
     expect(text('plan-withdrawal-statement')).toBe(
-      'С това уведомявам, че се отказвам от договора си за платения план „plus“, сключен на 20.12.2026.',
+      `Аз, ${NAME}, уведомявам, че се отказвам от договора си за платения план „plus“, сключен на 20.12.2026. Искам потвърждението да бъде изпратено на ${EMAIL}.`,
     );
     expect(screen.getByRole('button', { name: bg['plans.confirm.yes'] })).toBeTruthy();
     expect(screen.queryByTestId('plan-withdrawal-prorata')).toBeNull();
@@ -243,9 +254,10 @@ describe('the withdrawal function', () => {
     expect(text('plan-withdrawal-prorata')).toBe(bg['plans.confirm.proRata']);
   });
 
-  it('posts the statement version once with the CSRF token, then shows the receipt and the refund', async () => {
+  it('posts the statement version and the name once with the CSRF token, then shows the receipt and the refund', async () => {
     replies[`POST ${WITHDRAW}`] = { status: 200, body: withdrawn };
     await ask();
+    typeName(`  Проба   Примерна `);
     replies[`GET ${LIST}`] = { status: 200, body: { items: [withdrawn] } };
     fireEvent.click(screen.getByTestId('plan-withdrawal-yes'));
     fireEvent.click(screen.getByTestId('plan-withdrawal-yes'));
@@ -255,7 +267,7 @@ describe('the withdrawal function', () => {
         method: 'POST',
         path: WITHDRAW,
         csrf: 'csrf-1',
-        body: { statementVersion: PLAN_TEXT_VERSIONS.statement },
+        body: { statementVersion: PLAN_TEXT_VERSIONS.statement, consumerName: NAME },
       },
     ]);
     const received = within(screen.getByTestId('plan-received'));
@@ -272,6 +284,7 @@ describe('the withdrawal function', () => {
   it('says at the control that the period is over (409) and reads the list again', async () => {
     replies[`POST ${WITHDRAW}`] = { status: 409, body: { code: 'withdrawal_period_over' } };
     await ask();
+    typeName(NAME);
     replies[`GET ${LIST}`] = { status: 200, body: { items: [{ ...active, canWithdraw: false }] } };
     fireEvent.click(screen.getByTestId('plan-withdrawal-yes'));
     await shown('plan-withdraw-error');
@@ -283,10 +296,39 @@ describe('the withdrawal function', () => {
   it('says at the control that there is no connection, and lets the person try again', async () => {
     replies[`POST ${WITHDRAW}`] = 'network';
     await ask();
+    typeName(NAME);
     fireEvent.click(screen.getByTestId('plan-withdrawal-yes'));
     await shown('plan-withdraw-error');
     expect(text('plan-withdraw-error')).toBe(messages.bg['error.network']);
     expect(screen.getByText(bg['plans.withdraw.open'])).toBeTruthy();
+  });
+});
+
+describe('the name and the address in the statement (ЗЗП чл. 52а, ал. 3)', () => {
+  it('asks for the name before it sends anything, and for letters only', async () => {
+    replies[`POST ${WITHDRAW}`] = { status: 200, body: withdrawn };
+    await ask();
+    expect(screen.queryByTestId('field-error')).toBeNull();
+    fireEvent.click(screen.getByTestId('plan-withdrawal-yes'));
+    expect(text('field-error')).toBe(bg['plans.confirm.nameMissing']);
+    typeName('Проба 100');
+    expect(text('field-error')).toBe(bg['plans.confirm.nameInvalid']);
+    expect(posts()).toEqual([]);
+    typeName(NAME);
+    expect(screen.queryByTestId('field-error')).toBeNull();
+    fireEvent.click(screen.getByTestId('plan-withdrawal-yes'));
+    await shown('plan-received');
+    expect(posts()).toHaveLength(1);
+  });
+
+  it('can be sent when the address cannot be read: the statement then says "the address of my account"', async () => {
+    replies['GET /api/v1/account/email'] = 'network';
+    replies[`POST ${WITHDRAW}`] = { status: 200, body: withdrawn };
+    await ask();
+    typeName(NAME);
+    expect(text('plan-withdrawal-statement')).toContain(bg['plans.confirm.accountEmail']);
+    fireEvent.click(screen.getByTestId('plan-withdrawal-yes'));
+    await shown('plan-received');
   });
 });
 
@@ -343,7 +385,12 @@ describe('plan model and text', () => {
   });
 
   it('sends the statement version and knows which half-consents are complete', () => {
-    expect(withdrawalBody()).toEqual({ statementVersion: '2026-12' });
+    expect(withdrawalBody(' Ан  Б ')).toEqual({
+      statementVersion: '2027-01',
+      consumerName: 'Ан Б',
+    });
+    expect(nameProblem("Anne-Marie O'Sample Jr.")).toBeUndefined();
+    expect(nameProblem('а'.repeat(121))).toBe('plans.confirm.nameInvalid');
     expect(consentIsComplete({ request: true, acknowledgement: false })).toBe(false);
     expect(consentIsComplete(NO_CONSENT)).toBe(true);
     expect(withdrawalErrorKey('withdrawal_period_over')).toBe('plans.error.periodOver');

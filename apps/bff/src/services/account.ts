@@ -114,6 +114,19 @@ export class AccountService {
   confirmEmailChange(token: string, linkToken: string): Promise<Outcome<{ ended: string[] }>> {
     return endedSessions(() => this.identity.confirmEmailChange(token, linkToken));
   }
+  /**
+   * The account's e-mail address, for its owner's own screens (the withdrawal statement says where the receipt goes).
+   * Nothing else of identity's answer is passed on; the address is never kept or logged here.
+   */
+  async email(token: string): Promise<Outcome<{ email: string }>> {
+    const outcome = await run(() => this.identity.me(token));
+    if (!outcome.ok) return outcome;
+    const { email } = asObject(outcome.value);
+    if (typeof email !== 'string' || email === '') {
+      return { ok: false, status: 502, code: 'upstream_error' };
+    }
+    return { ok: true, status: 200, value: { email } };
+  }
   /** The phone number and whether it is verified (AF21); only the four known fields are passed on. */
   async phone(token: string): Promise<Outcome<unknown>> {
     return phoneStatusOf(await run(() => this.identity.phone(token)));

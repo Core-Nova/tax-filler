@@ -15,7 +15,7 @@ import java.util.HexFormat
 /**
  * Publishes `notify.email.requested` with template `terms_changed` (V07): `date` the day the version applies from, `link`
  * the text in the web app (`/legal/<document>`) and (V16) `close_link`, the account page (`/account`) where the account
- * is deleted, which ends the contract. The message id is derived from document, version and account, so a
+ * is deleted, which ends the contract. One wording for a material version and one that is not. The message id is derived from document, version and account, so a
  * request sent again (a run that published but could not commit) is dropped by notification-service's message log.
  */
 class NotifyLegalChangeNotifier(
@@ -23,7 +23,7 @@ class NotifyLegalChangeNotifier(
     private val json: ObjectMapper,
     private val props: IdentityProperties,
 ) : LegalChangeNotifier {
-    override fun materialChange(
+    override fun newVersion(
         recipient: NoticeRecipientEntity,
         document: String,
         version: String,

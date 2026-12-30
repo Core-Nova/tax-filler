@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { errorCodeOf } from '../../../api/query/apiError';
 import { queryKeys } from '../../../api/query/keys';
 import { useApiMutation } from '../../../api/query/useApiMutation';
@@ -17,7 +17,8 @@ export interface WithdrawalFlow {
   received: PlanPurchase | undefined;
   ask: (id: string) => void;
   cancel: () => void;
-  confirm: () => void;
+  /** Sends the statement with the name the person gave in it. */
+  confirm: (name: string) => void;
 }
 
 /**
@@ -30,8 +31,11 @@ export function useWithdrawal(): WithdrawalFlow {
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const [error, setError] = useState<WithdrawalFlow['error']>();
   const [received, setReceived] = useState<PlanPurchase>();
+  // a ref, not `isPending`: the second press of a double press comes before the next render
+  const inflight = useRef(false);
   const send = useApiMutation({
-    mutationFn: (id: string) => withdrawFromPlan(api, id, withdrawalBody()),
+    mutationFn: (v: { id: string; name: string }) =>
+      withdrawFromPlan(api, v.id, withdrawalBody(v.name)),
     invalidates: [queryKeys.account.planPurchases()],
   });
 
@@ -44,22 +48,31 @@ export function useWithdrawal(): WithdrawalFlow {
     setConfirmingId(null);
   }, []);
 
-  const confirm = useCallback(() => {
-    if (confirmingId === null || send.isPending) return;
-    const id = confirmingId;
-    setError(undefined);
-    void send.mutateAsync(id).then(
-      (purchase) => {
-        setReceived(purchase);
-        setConfirmingId(null);
-      },
-      (e: unknown) => {
-        setError({ id, code: errorCodeOf(e) });
-        setConfirmingId(null);
-        void client.invalidateQueries({ queryKey: queryKeys.account.planPurchases() });
-      },
-    );
-  }, [confirmingId, send, client]);
+  const confirm = useCallback(
+    (name: string) => {
+      if (confirmingId === null || inflight.current) return;
+      inflight.current = true;
+      const id = confirmingId;
+      setError(undefined);
+      void send
+        .mutateAsync({ id, name })
+        .finally(() => {
+          inflight.current = false;
+        })
+        .then(
+          (purchase) => {
+            setReceived(purchase);
+            setConfirmingId(null);
+          },
+          (e: unknown) => {
+            setError({ id, code: errorCodeOf(e) });
+            setConfirmingId(null);
+            void client.invalidateQueries({ queryKey: queryKeys.account.planPurchases() });
+          },
+        );
+    },
+    [confirmingId, send, client],
+  );
 
   return { confirmingId, busy: send.isPending, error, received, ask, cancel, confirm };
 }

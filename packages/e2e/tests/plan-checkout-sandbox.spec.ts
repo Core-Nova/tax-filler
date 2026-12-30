@@ -11,6 +11,7 @@ import {
   purchaseRow,
   text,
   waitForPlans,
+  STATEMENT_NAME,
   withdrawButton,
 } from './plans';
 
@@ -101,6 +102,7 @@ test.describe('paid plans: paying on the sandbox provider page', () => {
     // within the period and without an early start the whole price comes back, through the provider at once
     await withdrawButton(page).click();
     await expect(page.getByTestId('plan-withdrawal-confirm')).toBeVisible();
+    await page.getByTestId('plan-withdrawal-name').fill(STATEMENT_NAME);
     await page.getByTestId('plan-withdrawal-yes').click();
     await expect(page.getByTestId('plan-received')).toBeVisible(LOADED);
     await expect(row.getByTestId('plan-status')).toContainText(T.withdrawn);

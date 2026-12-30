@@ -145,7 +145,8 @@ const inject = async (method: 'GET' | 'POST', url: string, payload?: object, ext
     ...(payload ? { payload } : {}),
   });
 const checkout = async (id = ID) => await inject('POST', `/api/v1/plan-purchases/${id}/checkout`);
-const withdraw = async (payload: object = { statementVersion: '2026-12' }) =>
+const STATEMENT = { statementVersion: '2027-01', consumerName: 'Проба Примерна' };
+const withdraw = async (payload: object = STATEMENT) =>
   await inject('POST', `/api/v1/plan-purchases/${ID}/withdrawal`, payload);
 
 describe('flag billing.withdrawal', () => {
@@ -326,15 +327,29 @@ describe('the purchase', () => {
 });
 
 describe('the withdrawal', () => {
-  it('passes the statement version on and relays the refund as billing wrote it', async () => {
+  it('passes the statement version and the name on and relays the refund as billing wrote it', async () => {
     billing.answer = { status: 200, body: PURCHASE };
     const res = await withdraw();
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual(PURCHASE);
     expect(res.json<{ withdrawal: { refund: unknown } }>().withdrawal.refund).toEqual(MONEY);
     expect(billing.calls).toEqual([
-      { op: 'withdraw', token: 'access-session', args: [ID, { statementVersion: '2026-12' }] },
+      { op: 'withdraw', token: 'access-session', args: [ID, STATEMENT] },
     ]);
+  });
+
+  it('refuses a name billing would not take, and lets an older app without one reach billing', async () => {
+    for (const consumerName of ['', '  ', 'a@b.test', 'Проба 100', 'а'.repeat(121)]) {
+      const res = await withdraw({ ...STATEMENT, consumerName });
+      expect(res.statusCode).toBe(400);
+      expect(res.json<{ code: string }>().code).toBe('validation_failed');
+    }
+    expect(billing.calls).toEqual([]);
+    billing.answer = { status: 400, body: { code: 'unknown_version' } };
+    expect((await withdraw({ statementVersion: '2026-12' })).json<{ code: string }>().code).toBe(
+      'unknown_version',
+    );
+    expect(billing.calls[0]?.args).toEqual([ID, { statementVersion: '2026-12' }]);
   });
 
   it('keeps the codes of billing: period over, right ended, unknown version, another account', async () => {

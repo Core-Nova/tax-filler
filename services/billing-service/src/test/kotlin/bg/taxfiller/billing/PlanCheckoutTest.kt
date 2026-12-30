@@ -106,7 +106,7 @@ class PlanCheckoutTest : BillingTestBase() {
     private fun withdraw(
         who: Member,
         id: String,
-    ): Answer = post("plan-purchases/$id/withdrawal", who, mapOf("statementVersion" to "2026-12"))
+    ): Answer = post("plan-purchases/$id/withdrawal", who, WITHDRAWAL_STATEMENT)
 
     private fun refundOf(view: PlanPurchaseView): PlanRefund = view.purchase.withdrawal!!.refundState!!
 

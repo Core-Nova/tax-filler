@@ -3522,6 +3522,28 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/account/email:
+    get:
+      tags: [account]
+      operationId: getAccountEmail
+      summary: The e-mail address of my account
+      description: |
+        Read from identity-service `GET /v1/users/me`; only the address is passed on. The online withdrawal statement
+        shows it, so the person confirms where the receipt goes (ЗЗП чл. 52а, ал. 3, т. 3). `no-store`, never logged.
+      security:
+        - sessionCookie: []
+        - bearer: []
+      x-permission: account.manage
+      responses:
+        '200':
+          description: The address
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccountEmail' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
   /api/v1/account/consents:
     get:
       tags: [account]
@@ -3962,7 +3984,7 @@ paths:
       description: |
         billing-service `POST /v1/plan-purchases/{id}/withdrawal` with the caller's own token. The body names the
         version of the withdrawal statement text the person confirmed (`statementVersion`; an unknown one is 400
-        `unknown_version`, relayed). Within the period the purchase is `withdrawn` and `withdrawal` holds the version, the
+        `unknown_version`, relayed) and the person's name in it (`consumerName`). Within the period the purchase is `withdrawn` and `withdrawal` holds the version, the
         time received and the `refund` (a decimal string, never computed here). After the period: 409
         `withdrawal_period_over`; after an early start, once the service was performed in full: 409
         `withdrawal_right_ended` (V31); another account's purchase: 404 `not_found`; sending it again answers the first
@@ -6864,7 +6886,14 @@ components:
       required: [statementVersion]
       additionalProperties: false
       properties:
-        statementVersion: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9.-]{0,31}$', example: '2026-12' }
+        statementVersion: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9.-]{0,31}$', example: '2027-01' }
+        consumerName:
+          type: string
+          maxLength: 120
+          description: >-
+            The name the person gives in the statement (ЗЗП чл. 52а, ал. 3): letters, spaces, dots, apostrophes and hyphens;
+            needed by every statement version taken today, optional here for older apps (they get `unknown_version`)
+          example: Проба Примерна
     PlanMoney:
       type: object
       description: A decimal amount as a string, with its currency; the app never does arithmetic on it
@@ -7259,6 +7288,11 @@ components:
         purpose: { type: string, pattern: '^[a-z][a-z_]{0,39}$' }
         version: { type: string, minLength: 1, maxLength: 40 }
         decision: { type: string, enum: [given, withdrawn] }
+    AccountEmail:
+      type: object
+      required: [email]
+      properties:
+        email: { type: string, format: email, example: person@example.test }
     ConsentPurpose:
       type: object
       required:
@@ -7280,6 +7314,7 @@ components:
           type: object
           additionalProperties: { type: string }
           description: 'V07: what changed, per language (bg, en); empty while none is written'
+        appliesOn: { type: [string, 'null'], format: date, description: 'The day the version in force applies to this account: `effectiveDate`, or 14 days after its e-mail when it was told late; null while a draft' }
     ConsentHistoryEntry:
       type: object
       required: [purpose, version, decision, channel, decidedAt]

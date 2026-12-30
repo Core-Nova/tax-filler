@@ -50,7 +50,8 @@ function Notices({ checkout }: Readonly<{ checkout: PlanCheckout }>) {
 
 /**
  * The form: plans, the right of withdrawal, the terms, the two early-start boxes and the one button. With payments
- * on (V31) it says that the price is paid next on the provider's page; otherwise that nothing is charged.
+ * on (V31) it says that the price is paid next on the provider's page; otherwise that nothing is charged. The button
+ * carries only the words of ЗЗП чл. 49, ал. 2 either way: the press makes the contract and the price owed.
  */
 export function PlanCheckoutForm({
   offers,
@@ -91,7 +92,7 @@ export function PlanCheckoutForm({
       <Notices checkout={checkout} />
       <PrimaryButton
         testID="plan-checkout-buy"
-        label={t(takesPayment ? 'plans.checkout.buyAndPay' : 'plans.checkout.buy')}
+        label={t('plans.checkout.buy')}
         disabled={!checkout.canBuy}
         loading={checkout.busy}
         onPress={checkout.buy}

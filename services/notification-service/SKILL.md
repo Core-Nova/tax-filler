@@ -86,7 +86,7 @@ the change; params `date` and `link` only, so it can never show the new address)
 `two_factor_changed` (identity-service; params `date` and `link`, never a device, place or code), `sign_in_method_changed`
 (identity-service, GS07: sign-in with Google linked or unlinked; params `date` and `link` only, the same wording for both). Reminders from
 filing-service (U08, U09): `document_ready` and `return_unfinished` (param `link` only; no document or return content), and `deadline_reminder` (O07: params `date`, the filing deadline, and `link`; category `reminders`, so an unsubscribe applies; no amounts or return content).
-Legal notice (V07): `terms_changed` (identity-service, 14 days before a material new version of the terms or the privacy notice applies; params `date`, the day it applies, `link`, the text, and (V16) `close_link`, the web app's account page where the account is deleted, which ends the contract ("End the contract" / "Прекрати договора"); category `transactional`). `welcome` has no flow yet. Accountant network (N12, N13): `documents_requested` and `return_awaiting_approval` (param `link`
+Legal notice (V07): `terms_changed` (identity-service, 14 days before any new version of the terms or a material one of the privacy notice applies; one wording for both, with the three choices of ЗЗП чл. 147б, ал. 2 and 3: accept, end the contract free of charge, or write within one month that one stays on the old terms; params `date`, the day it applies, `link`, the text, and (V16) `close_link`, the web app's account page where the account is deleted, which ends the contract ("End the contract" / "Прекрати договора"); category `transactional`). `welcome` has no flow yet. Accountant network (N12, N13): `documents_requested` and `return_awaiting_approval` (param `link`
 only; category `transactional`), sent by this service itself from filing-service's case events (section "Case events to the
 client" below), not through the command.
 
@@ -132,7 +132,7 @@ address in logs), `CaseMailTemplatesTest`.
 
 Confirmation on a durable medium for a paid plan (ЗЗП чл. 50, 52а, 55, 57 `[verify]`; all wording is a draft until a lawyer has read it). Two
 durable consumers on the BILLING stream (`PlanMailKind`, `config/PlanMailConfig`; off with `taxfiller.notification.plan-mail.enabled=false`, as in
-tests), tolerant readers, ids, versions and times only, into `PlanMailService`:
+tests), tolerant readers, never an amount, into `PlanMailService`:
 
 | Event (durable)                                                        | Template                   | Link                             | `messageId`                             |
 | ---------------------------------------------------------------------- | -------------------------- | -------------------------------- | --------------------------------------- |
@@ -147,6 +147,13 @@ tests), tolerant readers, ids, versions and times only, into `PlanMailService`:
 - One mail per purchase and kind (the `messageId` uses the purchase, not the event id), through `EmailDispatchService` and the `message_log` lease; the
   address comes from identity-service at send time and is never stored or logged; no address: nothing sent (warned, event acknowledged);
   identity away: redelivered. Language: the account's notification preference, else `bg`.
+- **The receipt repeats the statement** (ЗЗП чл. 52а, ал. 5): `plan_withdrawal_received` has the day and the time of receipt
+  and, from the event, the name the person gave, the plan's key, the day of the contract and the address the mail goes to
+  (kinds `time`, `person_name`, `plan_key`, `email`, made for this mail only). The law needs them; an amount it does not, so
+  none is there. The four are one `group` of optional params: an event of a text before 2027-01 has no name and gets the
+  receipt without the sentence. `person_name` takes exactly what billing-service takes, so no receipt is refused. The
+  sentence is the client's `plans.confirm.statement`; change both together. Sent at once: billing's outbox relay (2 s), this
+  consumer, no digest, preference or quiet hour in between; a failure is redelivered until it succeeds.
 - Dates are shown as the person saw them, in `taxfiller.notification.plan-mail.zone` (Europe/Sofia). The withdrawal end is exclusive, so
   `withdrawal_date` is the day of `withdrawalEndsAt` minus one nanosecond. The purchase mail names the contract day, the start day, the last day to
   withdraw, the online withdrawal function (account page) and the model withdrawal form (terms), and with `earlyStart` the express request and the

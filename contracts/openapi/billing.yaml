@@ -933,7 +933,8 @@ paths:
       summary: Withdraw from the contract (the online withdrawal statement, V14)
       description: |
         The function to withdraw from the contract (ЗЗП чл. 52а `[verify]`): the account holder confirms the withdrawal
-        statement, naming the version of its text (unknown: 400 `unknown_version`). Within the period the purchase becomes
+        statement, naming the version of its text (unknown: 400 `unknown_version`) and giving their name (`consumerName`;
+        missing: 400 `required`). Within the period the purchase becomes
         `withdrawn` and `withdrawal` records the version, the time received and the refund: the whole price without an
         early start; with one, the price less the part of the plan's term served until the statement arrived (ЗЗП чл. 55,
         ал. 5 `[verify]`), rounded half up to cents. After the period: 409 `withdrawal_period_over`. After an early start,
@@ -941,7 +942,7 @@ paths:
         ended (ЗЗП чл. 57, т. 1 `[verify]`): 409 `withdrawal_right_ended`; without an early start full performance does
         not end it. Sending it again answers the purchase as withdrawn the first time (nothing is recorded twice).
         Another account's purchase: 404. Publishes `billing.plan.withdrawn.v1`, from which notification-service confirms
-        receipt on a durable medium (e-mail). A refund above 0 goes to the refund provider (V31): a price paid through a
+        receipt on a durable medium (e-mail with the statement, the date and the time). A refund above 0 goes to the refund provider (V31): a price paid through a
         payment provider is paid back through it at once (`refundStatus` `paid` with `refundPaidAt`; refused: `failed`;
         the provider unreachable: `owed`); anything else is recorded as `owed` and paid back by hand within 14 days. A
         purchase withdrawn while its payment is still `due` refunds nothing (nothing was paid).
@@ -2059,7 +2060,15 @@ components:
       type: object
       required: [statementVersion]
       properties:
-        statementVersion: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9.-]{0,31}$', description: The version of the withdrawal statement text the person confirmed, example: '2026-12' }
+        statementVersion: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9.-]{0,31}$', description: The version of the withdrawal statement text the person confirmed, example: '2027-01' }
+        consumerName:
+          type: string
+          maxLength: 120
+          description: >-
+            The name the person gives in the statement (ЗЗП чл. 52а, ал. 3, т. 1): letters, spaces, dots, apostrophes and
+            hyphens. Every statement version taken today needs it (400 `required` or `invalid` on the field); optional here
+            so that an older app gets `unknown_version`. Kept with the purchase and repeated in the receipt e-mail
+          example: Проба Примерна
     PlanEarlyStart:
       type: object
       description: The express request and the acknowledgement as recorded

@@ -1,11 +1,19 @@
 Hello,
 
-from {{date}} a new version of the Tax Filler terms of service or privacy notice applies. The changes affect what we agreed, so from that day we will ask you to accept the new version when you sign in.
+from {{date}} a new version of the Tax Filler terms of service or privacy notice applies. If the change affects what we agreed, we will ask you to accept the new version when you sign in. New terms of service we ask you to accept no sooner than one month after this message; until then you use the service without accepting them. When the terms of service change, the app also shows briefly what changes.
 
-Read the new text and what changes:
+Read the new text:
 
 {{link}}
 
-If you do not agree, you can end the contract free of charge before the new version applies: download your data and delete your account here:
+When the terms of service change, you have three choices:
+
+1. Accept the new version, also before the month has passed.
+
+2. Or end the contract free of charge and without giving a reason: download your data and delete your account on your account page:
 
 {{close_link}}
+
+3. Or stay on the terms in force before the change: write and tell us, at the contact address in section 1.1 of the terms of service.
+
+For the second and the third choice you have one month from receiving this message, even if the new version already applies by then.

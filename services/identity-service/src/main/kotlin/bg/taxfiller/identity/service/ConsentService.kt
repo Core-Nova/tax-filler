@@ -10,6 +10,7 @@ import bg.taxfiller.identity.model.ConsentOverview
 import bg.taxfiller.identity.model.ConsentRefusal
 import bg.taxfiller.identity.model.ConsentRefusedException
 import bg.taxfiller.identity.model.ConsentStatus
+import bg.taxfiller.identity.model.LegalDocument
 import bg.taxfiller.identity.model.SignUpConsents
 import bg.taxfiller.identity.repository.AdminUserRepository
 import bg.taxfiller.identity.repository.ConsentRepository
@@ -138,7 +139,7 @@ class ConsentService(
 
     private companion object {
         /** The legal documents the verification e-mail names (V15), as keys in docs/legal/versions.yaml. */
-        const val TERMS = "terms"
+        const val TERMS = LegalDocument.TERMS
         const val PRIVACY = "privacy"
 
         /** The day a legal version applies from is a day in Bulgaria. */

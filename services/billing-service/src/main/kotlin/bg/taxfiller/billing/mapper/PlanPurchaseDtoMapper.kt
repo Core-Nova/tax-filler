@@ -12,6 +12,7 @@ import bg.taxfiller.billing.dto.PlanPurchaseData
 import bg.taxfiller.billing.dto.PlanPurchaseInput
 import bg.taxfiller.billing.dto.PlanPurchaseList
 import bg.taxfiller.billing.dto.PlanWithdrawalData
+import bg.taxfiller.billing.dto.PlanWithdrawalInput
 import bg.taxfiller.billing.dto.PreparedReturnInput
 import bg.taxfiller.billing.dto.StaffPlanPurchaseData
 import bg.taxfiller.billing.dto.StaffPlanPurchasePage
@@ -23,6 +24,7 @@ import bg.taxfiller.billing.model.PlanPurchaseRequest
 import bg.taxfiller.billing.model.PlanPurchaseView
 import bg.taxfiller.billing.model.PreparedReturn
 import bg.taxfiller.billing.model.StaffPurchasePage
+import bg.taxfiller.billing.model.WithdrawalStatement
 import bg.taxfiller.security.Principal
 import bg.taxfiller.web.NotFoundException
 import java.util.UUID
@@ -42,6 +44,8 @@ class PlanPurchaseDtoMapper {
             body.withdrawalAcknowledgement?.textVersion,
             body.termsVersion,
         )
+
+    fun statement(body: PlanWithdrawalInput): WithdrawalStatement = WithdrawalStatement(body.statementVersion!!, body.consumerName)
 
     fun list(views: List<PlanPurchaseView>): PlanPurchaseList = PlanPurchaseList(views.map(::purchase))
 

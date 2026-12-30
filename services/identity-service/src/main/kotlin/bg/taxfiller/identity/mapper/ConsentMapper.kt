@@ -37,6 +37,7 @@ object ConsentMapper {
                 status.purpose.document
                     ?.changes
                     .orEmpty(),
+            appliesOn = status.appliesOn,
         )
 
     private const val NONE = "none"

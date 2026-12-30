@@ -62,6 +62,7 @@ export const queryKeys = {
     all: account.all,
     sessions: () => account.of('sessions'),
     consents: () => account.of('consents'),
+    email: () => account.of('email'),
     signInMethods: () => account.of('sign-in-methods'),
     emailPreferences: () => account.of('email-preferences'),
     phone: () => account.of('phone'),

@@ -100,10 +100,15 @@ async function sendEnded(
 }
 
 /**
- * "Change password" and "Change e-mail" (G17a). Identity asks for a recent sign-in (403 `reauthentication_required`, the app
+ * The account's e-mail address, "Change password" and "Change e-mail" (G17a). Identity asks for a recent sign-in (403 `reauthentication_required`, the app
  * then asks for the password and tries again). Passwords, addresses and link tokens are passed on and never logged.
  */
 function registerChangeRoutes(app: FastifyInstance, { account, endSessionsOf }: AccountDeps): void {
+  app.get('/api/v1/account/email', async (req, reply) => {
+    if (!req.auth) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
+    return send(req, reply, await account.email(req.auth.token));
+  });
+
   app.post('/api/v1/account/password', async (req, reply) => {
     if (!req.auth) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
     const body = ChangePasswordBody.safeParse(req.body);

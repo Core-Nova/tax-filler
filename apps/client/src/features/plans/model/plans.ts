@@ -44,9 +44,23 @@ export function purchaseBody(
   };
 }
 
-/** The body of the withdrawal statement: the version of the text the person confirmed. */
-export const withdrawalBody = (): PlanWithdrawalBody => ({
+/** What billing-service takes as a name, so the receipt can print it: letters, spaces, dots, apostrophes and hyphens. */
+const PERSON_NAME = /^\p{L}[\p{L}\p{M} .'’-]{0,119}$/u;
+
+/** The name as it goes into the statement: trimmed and single-spaced. */
+export const statementName = (typed: string): string => typed.trim().replace(/\s+/g, ' ');
+
+/** The message key of what is wrong with the name in the statement, or `undefined` when it can be sent. */
+export function nameProblem(typed: string) {
+  const name = statementName(typed);
+  if (name === '') return 'plans.confirm.nameMissing' as const;
+  return PERSON_NAME.test(name) ? undefined : ('plans.confirm.nameInvalid' as const);
+}
+
+/** The body of the withdrawal statement: the version of the text the person confirmed and the name they gave in it. */
+export const withdrawalBody = (name: string): PlanWithdrawalBody => ({
   statementVersion: PLAN_TEXT_VERSIONS.statement,
+  consumerName: statementName(name),
 });
 
 export const isWithdrawn = (p: PlanPurchase): boolean =>

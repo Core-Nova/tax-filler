@@ -130,7 +130,7 @@ flags:
     removeBy: '2027-09-30'
 
   email.terms_changed:
-    description: E-mail 14 days before a material new version of the terms or the privacy notice applies (identity-service job, template terms_changed; V07)
+    description: E-mail 14 days before any new version of the terms, or a material one of the privacy notice, applies (identity-service job, template terms_changed; V07)
     owner: identity
     type: boolean
     default: false

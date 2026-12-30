@@ -103,6 +103,12 @@ class EventContractTest {
         plans.withdrawn(
             bought.copy(status = PlanPurchase.WITHDRAWN, withdrawal = PlanWithdrawal("2026-12", now, actor, BigDecimal("30.00"))),
         )
+        plans.withdrawn(
+            bought.copy(
+                status = PlanPurchase.WITHDRAWN,
+                withdrawal = PlanWithdrawal("2027-01", now, actor, BigDecimal("30.00"), consumerName = "Проба Примерна"),
+            ),
+        )
         assertAllValid(PlanEventSubjects.PURCHASED, PlanEventSubjects.WITHDRAWN)
     }
 

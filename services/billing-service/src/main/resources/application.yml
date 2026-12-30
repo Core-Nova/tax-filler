@@ -77,7 +77,9 @@ taxfiller:
         # Any other version is refused, so every record names a text that exists. Add a version when its text changes.
         request-versions: '2026-12'
         acknowledgement-versions: '2026-12'
-        statement-versions: '2026-12'
+        # A statement carries the person's name, the contract and the address for the confirmation (чл. 52а, ал. 3) since
+        # 2027-01; the text 2026-12 lacked them and is no longer taken.
+        statement-versions: '2027-01'
     outbox:
       # publishes billing.* events and audit.decision.v1 records written in the change's transaction
       relay-enabled: ${BILLING_OUTBOX_RELAY_ENABLED:true}

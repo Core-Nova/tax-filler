@@ -10,7 +10,7 @@ import java.time.Instant
 import java.util.UUID
 
 // V14 and V31 schemas of contracts/openapi/billing.yaml: a person's paid plans and the right of withdrawal. Versions and times
-// only: never a name, an address or payment details.
+// only, never an address or payment details; the one name is the person's own in the withdrawal statement (PlanWithdrawalInput).
 
 private const val PLAN_KEY = "^[a-z0-9][a-z0-9_-]{0,59}$"
 private const val TEXT_VERSION = "^[A-Za-z0-9][A-Za-z0-9.-]{0,31}$"
@@ -32,9 +32,14 @@ data class PlanPurchaseInput(
     @field:Pattern(regexp = TEXT_VERSION) val termsVersion: String? = null,
 )
 
-/** `PlanWithdrawalInput`: the version of the withdrawal statement the person confirmed. */
+/**
+ * `PlanWithdrawalInput`: the version of the withdrawal statement the person confirmed and the name they gave in it
+ * (ЗЗП чл. 52а, ал. 3). The name is optional in the contract, so an older app still reaches the version check; the
+ * service refuses a statement without one.
+ */
 data class PlanWithdrawalInput(
     @field:NotNull @field:Pattern(regexp = TEXT_VERSION) val statementVersion: String? = null,
+    val consumerName: String? = null,
 )
 
 /** `PlanEarlyStart`: what was recorded of the express request and the acknowledgement. */

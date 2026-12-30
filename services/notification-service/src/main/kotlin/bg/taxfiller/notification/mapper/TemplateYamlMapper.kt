@@ -53,7 +53,9 @@ class TemplateYamlMapper {
                 is Boolean -> value
                 else -> error("$template/params.yaml: $name has an optional: that is not true or false")
             }
-        return ParamSpec(name, kind, sample, optional)
+        val group = fields["group"]?.toString()
+        if (group != null && !optional) error("$template/params.yaml: $name has a group: but is not optional")
+        return ParamSpec(name, kind, sample, optional, group)
     }
 
     private fun parse(
