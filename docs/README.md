@@ -56,22 +56,22 @@ https://claude.ai/artifact/7AhpjdKWNSHVr8yQk2dksA
 
 ## Main folders
 
-| Folder                  | Index                                           |
-| ----------------------- | ----------------------------------------------- |
-| Apps                    | [apps/README.md](../apps/README.md)             |
-| Services                | [services/README.md](../services/README.md)     |
-| Kotlin libraries        | [libs/README.md](../libs/README.md)             |
-| TypeScript packages     | [packages/README.md](../packages/README.md)     |
-| Contracts               | [contracts/README.md](../contracts/README.md)   |
-| Deployment              | [deploy/README.md](../deploy/README.md)         |
-| Local infrastructure    | [infra/README.md](../infra/README.md)           |
-| Linux VM (Mac, Windows) | [deploy/vm/README.md](../deploy/vm/README.md)   |
-| Scripts                 | [scripts/README.md](../scripts/README.md)       |
-| Skills                  | [skills/README.md](../skills/README.md)         |
-| Build tooling           | [tools/README.md](../tools/README.md)           |
-| Cross-service tests     | [tests/roundtrip](../tests/roundtrip/README.md) |
-| Tool configuration      | [config/README.md](../config/README.md)         |
-| Feature flags           | [flags/README.md](../flags/README.md)           |
+| Folder                  | Index                                                                 |
+| ----------------------- | --------------------------------------------------------------------- |
+| Apps                    | [apps/README.md](../apps/README.md)                                   |
+| Services                | [services/README.md](../services/README.md)                           |
+| Kotlin libraries        | [libs/README.md](../libs/README.md)                                   |
+| TypeScript packages     | [packages/README.md](../packages/README.md)                           |
+| Contracts               | [contracts/README.md](../contracts/README.md)                         |
+| Deployment              | [deploy/README.md](../deploy/README.md) · [SKILL](../deploy/SKILL.md) |
+| Local infrastructure    | [infra/README.md](../infra/README.md)                                 |
+| Linux VM (Mac, Windows) | [deploy/vm/README.md](../deploy/vm/README.md)                         |
+| Scripts                 | [scripts/README.md](../scripts/README.md)                             |
+| Skills                  | [skills/README.md](../skills/README.md)                               |
+| Build tooling           | [tools/README.md](../tools/README.md)                                 |
+| Cross-service tests     | [tests/roundtrip](../tests/roundtrip/README.md)                       |
+| Tool configuration      | [config/README.md](../config/README.md)                               |
+| Feature flags           | [flags/README.md](../flags/README.md)                                 |
 
 ## Apps
 

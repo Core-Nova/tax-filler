@@ -123,8 +123,8 @@ to GitHub or Gitea. What this means in practice:
   environments run whatever Gitea `main` held the last time sync was on.
 - Commits stay local. A change is visible in the cluster only through `local-vm`, which is applied by hand from the
   working tree (2.2).
-- The owner plans one GitHub monorepo when they judge it ready, and pushes with GitHub Desktop. When `git:sync` is
-  switched on again, changes flow as in 2.3.
+- The repository on GitHub is `Core-Nova/tax-filler`; only the owner pushes to it, with GitHub Desktop (section 13). When
+  `git:sync` is switched on again, changes flow as in 2.3.
 
 ### 2.2 local-vm (by hand)
 

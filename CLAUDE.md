@@ -14,8 +14,8 @@ in the "Assumptions" tab; follow the user's edits there. A scheduled routine
 ("Tax filler: continue design and build") works through the list every 6 hours.
 Build items include their tests and end with a local commit (the message has no Co-Authored-By trailer and no
 mention of Claude or AI, whatever a tool suggests); never push: not to GitHub and not to
-the local Gitea (`pnpm git:sync` is off until the owner says otherwise). The owner will set up one
-GitHub monorepo (all services and the UI in their folders) when they judge it ready.
+the local Gitea (`pnpm git:sync` is off until the owner says otherwise). The repository on GitHub is
+`Core-Nova/tax-filler`; only the owner pushes to it, with GitHub Desktop.
 Tick each item in the same run as its commit, and at the end of every run update
 the "Progress & blockers" tab (counts per phase, milestones, running now, blockers).
 
@@ -43,8 +43,9 @@ Windows 11 host with an Ubuntu 24.04 virtual machine under WSL 2 named
 - Web app in development: `pnpm --filter @taxfiller/client web` (port 8082). Do NOT set
   `CI=1` for it: Expo then turns off file watching and keeps serving the old bundle.
   After adding new route files, restart it with `--clear`.
-- Deployment: k3s in the VM, GitOps with a local Gitea and Argo CD (no GitHub, never push
-  there). URLs (TLS from the local CA, `curl --ssl-no-revoke --cacert deploy/k8s/local-ca.crt`):
+- Deployment: k3s in the VM, GitOps with a local Gitea and Argo CD; GitHub Actions builds images and
+  release files but reaches no cluster ([deploy/SKILL.md](deploy/SKILL.md)). Never push to either.
+  URLs (TLS from the local CA, `curl --ssl-no-revoke --cacert deploy/k8s/local-ca.crt`):
   `https://git.taxfiller.localhost`, `https://argocd.taxfiller.localhost`,
   `https://headlamp.taxfiller.localhost`, `https://status.taxfiller.localhost` (status page, OP02, not installed), `https://admin.taxfiller.localhost` (admin panel; per
   environment `admin.<env host>`, address allow list in prod), `https://errors.taxfiller.localhost` (GlitchTip error
@@ -87,11 +88,17 @@ Windows 11 host with an Ubuntu 24.04 virtual machine under WSL 2 named
 ```
 apps/client/      React Native + Expo → iOS, Android, web (one codebase)
 apps/bff/         TypeScript backend-for-frontend
+apps/admin/       admin panel (staff accounts, feature flags)
 jurisdictions/    country adapters (bg; xt, a fictional test country) and their packs
 libs/             shared Kotlin; libs/jurisdiction (adapter interfaces, registry), libs/pdf (PDF tools)
 services/         api-gateway, identity-service, filing-service, tax-engine,
                   document-service, submission-service, notification-service,
-                  billing-service, audit-service
+                  billing-service, audit-service, admin-service; for firms:
+                  practice-, work-, conversation-, compliance-, insights-,
+                  accounting-service
+packages/         shared TypeScript (api-types, authz, flags, test-data) and e2e tests
+contracts/        OpenAPI, AsyncAPI, service calls
+deploy/           Kubernetes, Argo CD, platform tools
 skills/tax-law/   tax law per country (bg/: forms, documents, deadlines)
 skills/design/    business impact, design considerations, testing
 ```
@@ -104,6 +111,7 @@ Each app and service folder has a `SKILL.md` with its contract and rules.
 | ----------------------------------------- | ------------------------------------------------------------------------ |
 | Anything involving tax rules or form rows | `skills/tax-law/bg/tax-overview/SKILL.md`, then the topic skill it links |
 | A service or app                          | the `SKILL.md` in its folder                                             |
+| Deployment, images, releases              | `deploy/SKILL.md`                                                        |
 | A new feature or architectural change     | `skills/design/design-considerations/SKILL.md`                           |
 | Prioritisation or trade-offs              | `skills/design/business-impact/SKILL.md`                                 |
 | Any test                                  | `skills/design/testing/SKILL.md`                                         |
