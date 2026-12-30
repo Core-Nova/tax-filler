@@ -10,6 +10,64 @@ resources:
   - limitrange.yaml
 labels:
   - pairs: { taxfiller.io/env: dev }
+images:
+  - name: localhost:5000/taxfiller/accounting-service # sha-1004475065bf
+    newName: ghcr.io/core-nova/tax-filler/accounting-service
+    digest: sha256:9dd73dccc6a43248c238c112a094ba22b445fe22164fa1eb859f181553302d8b
+  - name: localhost:5000/taxfiller/admin-service # sha-1004475065bf
+    newName: ghcr.io/core-nova/tax-filler/admin-service
+    digest: sha256:aad5f0bec33f2899c61365d1d4466e7e16404c097bc96d4c7604e363715d7a66
+  - name: localhost:5000/taxfiller/admin-web # sha-1004475065bf
+    newName: ghcr.io/core-nova/tax-filler/admin-web
+    digest: sha256:d44f71441f5326ffb619709cb2a719b6815915540347faccf36b4d2e9f7e9f4e
+  - name: localhost:5000/taxfiller/audit-service # sha-1004475065bf
+    newName: ghcr.io/core-nova/tax-filler/audit-service
+    digest: sha256:89663b726366d977413b8f9adf347a4301c5fdd735010d857126aaac50a463ed
+  - name: localhost:5000/taxfiller/bff # sha-1004475065bf
+    newName: ghcr.io/core-nova/tax-filler/bff
+    digest: sha256:e1fa4dccf088202c9cd69feee65f16641d4f67b9ee0a67c6ebd1c859dd707f55
+  - name: localhost:5000/taxfiller/billing-service # sha-1004475065bf
+    newName: ghcr.io/core-nova/tax-filler/billing-service
+    digest: sha256:c10edc64cca33b9b26a5face4b532a3e338f08d1570d8978a4507f3fe645a582
+  - name: localhost:5000/taxfiller/client # sha-1004475065bf
+    newName: ghcr.io/core-nova/tax-filler/client
+    digest: sha256:72fc37c2b10bc92decbe42dd960ba8d116f16c4745fa47823b767546cc847c26
+  - name: localhost:5000/taxfiller/compliance-service # sha-1004475065bf
+    newName: ghcr.io/core-nova/tax-filler/compliance-service
+    digest: sha256:eb2dd9a5e4ab4e0c06004d31f94d88f33897c2735784322a3f0b50a072978fb3
+  - name: localhost:5000/taxfiller/conversation-service # sha-1004475065bf
+    newName: ghcr.io/core-nova/tax-filler/conversation-service
+    digest: sha256:e2cf7ddcbf4afea36df46413578b86348f06c0d1acb6115ba3abf484c50ed88d
+  - name: localhost:5000/taxfiller/document-service # sha-1004475065bf
+    newName: ghcr.io/core-nova/tax-filler/document-service
+    digest: sha256:15387b3df7b4308898be75b099f60d20c66d0734be289246d7239f3502c379c3
+  - name: localhost:5000/taxfiller/document-worker-bg # sha-1004475065bf
+    newName: ghcr.io/core-nova/tax-filler/document-worker-bg
+    digest: sha256:f258f5c987b81fe0911b2fbe8c73efee804186890450df6d465cf6ca083ed0c4
+  - name: localhost:5000/taxfiller/filing-service # sha-1004475065bf
+    newName: ghcr.io/core-nova/tax-filler/filing-service
+    digest: sha256:e614be66e45d4b11a81b4362149c2a787fc9cd888ef07af3995583b6d40377a7
+  - name: localhost:5000/taxfiller/identity-service # sha-1004475065bf
+    newName: ghcr.io/core-nova/tax-filler/identity-service
+    digest: sha256:184ebce0fbb97b91385c2ecdcfe4d2df03a73974bc654c1c72b38949b4ee8a8a
+  - name: localhost:5000/taxfiller/insights-service # sha-1004475065bf
+    newName: ghcr.io/core-nova/tax-filler/insights-service
+    digest: sha256:e98a8adf30000e6d9f1f768afd61bdd7c8371fbf536e0c370c6f451115f6f760
+  - name: localhost:5000/taxfiller/notification-service # sha-1004475065bf
+    newName: ghcr.io/core-nova/tax-filler/notification-service
+    digest: sha256:d855320b0f1d084cb4cb60ce766f728ce84681a62db3ad636e87d6132aa0aad2
+  - name: localhost:5000/taxfiller/practice-service # sha-1004475065bf
+    newName: ghcr.io/core-nova/tax-filler/practice-service
+    digest: sha256:391065de57971ed25cfc786e80f74499e44d7026ba7595ef24fd1c9d01b4583c
+  - name: localhost:5000/taxfiller/submission-service # sha-1004475065bf
+    newName: ghcr.io/core-nova/tax-filler/submission-service
+    digest: sha256:66f42f09c6b7884977add446675234ede9dea4a09942b285092821edc8611eac
+  - name: localhost:5000/taxfiller/tax-engine # sha-1004475065bf
+    newName: ghcr.io/core-nova/tax-filler/tax-engine
+    digest: sha256:bdc62015149a92d795338b60c904097c40213e33ed36f672f2adbb1b399d9182
+  - name: localhost:5000/taxfiller/work-service # sha-1004475065bf
+    newName: ghcr.io/core-nova/tax-filler/work-service
+    digest: sha256:58fda556b841e0eb91e88d45b81047e399cbdb078c4f619dad6792853ccea5c2
 replicas:
   - { name: identity-service, count: 1 }
   - { name: tax-engine, count: 1 }
@@ -759,6 +817,9 @@ patches:
           "value": "admin.dev.taxfiller.localhost"
         }
       ]
+  - target: { kind: Deployment }
+    patch: |-
+      {"apiVersion":"v1","kind":"Deployment","metadata":{"name":"x"},"spec":{"template":{"spec":{"imagePullSecrets":[{"name":"ghcr-pull"}]}}}}
   - target: { kind: ConfigMap, name: filing-service-config }
     patch: |-
       [

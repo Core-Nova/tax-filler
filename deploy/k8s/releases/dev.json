@@ -1,0 +1,81 @@
+{
+  "registry": "ghcr.io/core-nova/tax-filler",
+  "images": {
+    "accounting-service": {
+      "tag": "sha-1004475065bf",
+      "digest": "sha256:9dd73dccc6a43248c238c112a094ba22b445fe22164fa1eb859f181553302d8b"
+    },
+    "admin-service": {
+      "tag": "sha-1004475065bf",
+      "digest": "sha256:aad5f0bec33f2899c61365d1d4466e7e16404c097bc96d4c7604e363715d7a66"
+    },
+    "admin-web": {
+      "tag": "sha-1004475065bf",
+      "digest": "sha256:d44f71441f5326ffb619709cb2a719b6815915540347faccf36b4d2e9f7e9f4e"
+    },
+    "audit-service": {
+      "tag": "sha-1004475065bf",
+      "digest": "sha256:89663b726366d977413b8f9adf347a4301c5fdd735010d857126aaac50a463ed"
+    },
+    "bff": {
+      "tag": "sha-1004475065bf",
+      "digest": "sha256:e1fa4dccf088202c9cd69feee65f16641d4f67b9ee0a67c6ebd1c859dd707f55"
+    },
+    "billing-service": {
+      "tag": "sha-1004475065bf",
+      "digest": "sha256:c10edc64cca33b9b26a5face4b532a3e338f08d1570d8978a4507f3fe645a582"
+    },
+    "client": {
+      "tag": "sha-1004475065bf",
+      "digest": "sha256:72fc37c2b10bc92decbe42dd960ba8d116f16c4745fa47823b767546cc847c26"
+    },
+    "compliance-service": {
+      "tag": "sha-1004475065bf",
+      "digest": "sha256:eb2dd9a5e4ab4e0c06004d31f94d88f33897c2735784322a3f0b50a072978fb3"
+    },
+    "conversation-service": {
+      "tag": "sha-1004475065bf",
+      "digest": "sha256:e2cf7ddcbf4afea36df46413578b86348f06c0d1acb6115ba3abf484c50ed88d"
+    },
+    "document-service": {
+      "tag": "sha-1004475065bf",
+      "digest": "sha256:15387b3df7b4308898be75b099f60d20c66d0734be289246d7239f3502c379c3"
+    },
+    "document-worker-bg": {
+      "tag": "sha-1004475065bf",
+      "digest": "sha256:f258f5c987b81fe0911b2fbe8c73efee804186890450df6d465cf6ca083ed0c4"
+    },
+    "filing-service": {
+      "tag": "sha-1004475065bf",
+      "digest": "sha256:e614be66e45d4b11a81b4362149c2a787fc9cd888ef07af3995583b6d40377a7"
+    },
+    "identity-service": {
+      "tag": "sha-1004475065bf",
+      "digest": "sha256:184ebce0fbb97b91385c2ecdcfe4d2df03a73974bc654c1c72b38949b4ee8a8a"
+    },
+    "insights-service": {
+      "tag": "sha-1004475065bf",
+      "digest": "sha256:e98a8adf30000e6d9f1f768afd61bdd7c8371fbf536e0c370c6f451115f6f760"
+    },
+    "notification-service": {
+      "tag": "sha-1004475065bf",
+      "digest": "sha256:d855320b0f1d084cb4cb60ce766f728ce84681a62db3ad636e87d6132aa0aad2"
+    },
+    "practice-service": {
+      "tag": "sha-1004475065bf",
+      "digest": "sha256:391065de57971ed25cfc786e80f74499e44d7026ba7595ef24fd1c9d01b4583c"
+    },
+    "submission-service": {
+      "tag": "sha-1004475065bf",
+      "digest": "sha256:66f42f09c6b7884977add446675234ede9dea4a09942b285092821edc8611eac"
+    },
+    "tax-engine": {
+      "tag": "sha-1004475065bf",
+      "digest": "sha256:bdc62015149a92d795338b60c904097c40213e33ed36f672f2adbb1b399d9182"
+    },
+    "work-service": {
+      "tag": "sha-1004475065bf",
+      "digest": "sha256:58fda556b841e0eb91e88d45b81047e399cbdb078c4f619dad6792853ccea5c2"
+    }
+  }
+}
