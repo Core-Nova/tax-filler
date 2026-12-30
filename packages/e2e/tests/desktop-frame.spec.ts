@@ -53,6 +53,8 @@ async function reachDoneStage(page: Page): Promise<void> {
   for (const label of steps) {
     if ((await page.locator('[data-testid^="stage-open-"] >> visible=true').count()) > 0) return;
     await pick(page, label);
+    if (label === steps[0] && (await option(page, 'Нито едно от двете', 'checkbox').count()) > 0)
+      await answerNothingAbroad(page); // S7
   }
   await expect(page.locator('[data-testid^="stage-open-"] >> visible=true').first()).toBeVisible();
 }
