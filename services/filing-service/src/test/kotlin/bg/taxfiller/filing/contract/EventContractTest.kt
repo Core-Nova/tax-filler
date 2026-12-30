@@ -4,6 +4,7 @@ import bg.taxfiller.filing.entity.OutboxRow
 import bg.taxfiller.filing.event.NatsCaseUsageEvents
 import bg.taxfiller.filing.event.OutboxCaseEventRecorder
 import bg.taxfiller.filing.event.OutboxErasureEventRecorder
+import bg.taxfiller.filing.event.OutboxHealthErasureEventRecorder
 import bg.taxfiller.filing.model.CaseStatus
 import bg.taxfiller.filing.model.DataCategory
 import bg.taxfiller.filing.model.FieldCounts
@@ -163,6 +164,15 @@ class EventContractTest {
         usage.documentsStarted(case)
         usage.proposalConfirmed(case, "sb_45_1", FieldCounts(total = 3, corrected = 1))
         assertAllValid("case.answered", "case.documents_started", "case.proposal_confirmed")
+    }
+
+    @Test
+    fun `the event of an applied health consent withdrawal matches the catalogue, with and without a version`() {
+        val health = OutboxHealthErasureEventRecorder(outbox, json, clock)
+        health.erased(aCase(), 4, setOf(UUID.randomUUID()))
+        health.erased(aCase(), null, emptySet())
+        assertAllValid("case.health_data_erased")
+        json.readTree(sent.last().second).has("preparedBefore") shouldBe false
     }
 
     @Test

@@ -30,8 +30,8 @@ class ChildrenDetailsTest : CaseApiTestBase() {
         }
     }
 
-    private val child = Synthetic(31).person()
-    private val second = Synthetic(32).person()
+    private val child = Synthetic(31).child()
+    private val second = Synthetic(32).child()
     private val other = Synthetic(33).person()
 
     private fun letters(name: String) = name.filter { it.isLetter() }

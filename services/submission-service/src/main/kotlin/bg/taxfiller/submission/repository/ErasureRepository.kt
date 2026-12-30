@@ -5,7 +5,7 @@ import java.sql.Timestamp
 import java.time.Instant
 import java.util.UUID
 
-/** The only path that may remove preparations: the erasure of a deleted account. */
+/** Removes the preparations of a deleted account; [CaseErasureRepository] those of one return. Nothing else may remove any. */
 interface ErasureRepository {
     /** True the first time the erasure of [userId] is recorded. */
     fun markErased(

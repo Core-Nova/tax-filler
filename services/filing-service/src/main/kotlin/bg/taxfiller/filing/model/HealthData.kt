@@ -7,7 +7,8 @@ import java.util.UUID
  * V13: which answers and computation details of one pack are health data (special category, Art. 9 GDPR), as the pack
  * marks them (V35: `dataCategory: health` in `questions.yaml` and `details.yaml`), each with the values that say "none"
  * (`no`, `0`): those may be stored and used without the consent, so a person who refuses it can still finish the
- * interview [verify]. The children's disability marks of "Your details" (forms 2005 and 2006) are health data in every
+ * interview [verify]. [documentTypes] are the document types of `documents.yaml` marked the same: papers that are health
+ * data as a whole (a disability decision). The children's disability marks of "Your details" (forms 2005 and 2006) are health data in every
  * country and are not marked by packs.
  */
 data class HealthDataKeys(
@@ -15,6 +16,8 @@ data class HealthDataKeys(
     val answers: Map<String, Set<String>> = emptyMap(),
     /** The health computation details (keys of `details`) by key, each with its none values. */
     val details: Map<String, Set<String>> = emptyMap(),
+    /** The document types that are health data as a whole (keys of the pack's `documents`). */
+    val documentTypes: Set<String> = emptySet(),
 ) {
     /** The keys of the health questions. */
     val answerKeys: Set<String> get() = answers.keys

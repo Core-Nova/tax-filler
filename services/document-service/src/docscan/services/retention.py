@@ -1,8 +1,11 @@
-"""Retention: documents of a deleted user or case, and abandoned uploads."""
+"""Retention: documents of a deleted user or case, papers whose consent was withdrawn, and
+abandoned uploads."""
 
 from __future__ import annotations
 
 import logging
+from collections.abc import Collection
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -41,6 +44,40 @@ def delete_case_documents(
     docs = db.documents_of_case(case_id, owner_id)
     _delete_documents(db, storage, docs)
     log.info("case documents deleted", extra=ctx(count=len(docs)))
+    return len(docs)
+
+
+@dataclass(frozen=True)
+class ConsentWithdrawal:
+    """A withdrawn consent applied to one case of ``owner_id``: the papers ``document_ids`` and
+    those of the types kept only with the consent, uploaded up to ``at``."""
+
+    case_id: str
+    owner_id: str
+    at: datetime
+    document_ids: frozenset[str] = frozenset()
+
+
+def delete_consent_documents(
+    db: Database, storage: Storage, withdrawal: ConsentWithdrawal, types: Collection[str]
+) -> int:
+    """Delete the papers of the case that may not be kept without the consent, with everything
+    read from them, by the same steps as a deleted case's. ``types`` are matched against the tile
+    the person added the paper to and the type read. A paper a workspace holds is the firm's, and
+    one uploaded after the withdrawal is under a later consent: both stay. Safe to repeat."""
+    docs = [
+        doc
+        for doc in db.documents_of_case(withdrawal.case_id, withdrawal.owner_id)
+        if doc["workspace_id"] is None
+        and doc["created_at"] <= withdrawal.at
+        and (
+            str(doc["id"]) in withdrawal.document_ids
+            or doc["doc_type_hint"] in types
+            or doc["doc_type"] in types
+        )
+    ]
+    _delete_documents(db, storage, docs)
+    log.info("documents without consent deleted", extra=ctx(count=len(docs)))
     return len(docs)
 
 

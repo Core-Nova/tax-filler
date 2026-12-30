@@ -47,6 +47,12 @@ broker report and the bank certificate (1 January). Where to get a document and 
 in the pack's comments. The year's payment details are a separate pack file, `payment.yaml`, served by
 `GET /v1/{country}/{year}/payment` (AF60; [tax-engine SKILL](../../services/tax-engine/SKILL.md#api)).
 
+**Health mark (additive, no pack uses it yet).** A type of `documents.yaml` may carry `dataCategory: health`: the paper is
+health data as a whole (a disability decision). filing-service reads the mark from the bundled pack; when the person withdraws
+the `health_data` consent it removes such documents from every own return never filed and names them in
+`case.health_data_erased` (`documentIds`), from which document-service deletes the files. document-service also deletes by the
+`consent` mark of its own registry of document types.
+
 Rules live in the rule pack (`rulepacks/BG/2026/documents.yaml`), never in code. Initial rules
 (from the design tab "UI 2 · Questionnaire", section Documents):
 

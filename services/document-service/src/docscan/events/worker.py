@@ -10,6 +10,8 @@ Durable JetStream consumers:
   * ``user.deleted``   - delete every document of that user (originals, page images, rows), then
     publish ``user.erasure_completed`` and ack; a failure naks and the whole step repeats.
   * ``case.deleted`` (V33) - delete the documents of that case (docscan.events.casedeleted).
+  * ``case.health_data_erased`` - delete the papers of that case that prove a disability, after a
+    withdrawn consent (docscan.events.healtherased).
   * firm access (AX11) - ``identity.member.*`` and ``practice.*`` events feed the access projection
     of firm files (docscan.firm.consumer).
 plus a periodic cleanup of ``awaiting_upload`` rows older than one hour.
@@ -53,6 +55,7 @@ from docscan.errortracking import (
 )
 from docscan.events.casedeleted import CaseDeletedConsumer
 from docscan.events.flag_refresh import FlagRefresher, build_flag_refresher
+from docscan.events.healtherased import HealthDataErasedConsumer
 from docscan.events.metrics import record_stop, serve_metrics
 from docscan.events.scan_types import types_to_skip
 from docscan.firm.config import (
@@ -231,12 +234,16 @@ class Worker:
         cases = CaseDeletedConsumer(self.s, self.bus, self.db, self.storage)  # V33
         await cases.setup()
         case_deleted = asyncio.create_task(self._loop(cases.poll))
+        health = HealthDataErasedConsumer(self.s, self.bus, self.db, self.storage)
+        await health.setup()
+        health_erased = asyncio.create_task(self._loop(health.poll))
         firm_access = asyncio.create_task(self._loop(access.poll))
         try:
             await self._loop(self.poll_scan)
         finally:
             firm_access.cancel()
             case_deleted.cancel()
+            health_erased.cancel()
             sweeper.cancel()
             binner.cancel()
             exporter.cancel()

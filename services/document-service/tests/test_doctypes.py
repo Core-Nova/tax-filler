@@ -9,7 +9,13 @@ from pathlib import Path
 import pytest
 import yaml
 
-from docscan.doctypes import DocTypeRegistry, RegistryError, load_registry, parse
+from docscan.doctypes import (
+    DocTypeRegistry,
+    RegistryError,
+    load_registry,
+    parse,
+    types_with_consent,
+)
 from docscan.firm.model import KINDS
 from docscan.firmretention import load_rules
 from docscan.firmsort.rules import rules_path
@@ -105,6 +111,15 @@ def test_what_a_type_feeds_exists_in_the_service_catalogue(registry):
     assert forms <= {f"2001-{n}" for n in range(1, 11)}
 
 
+def test_only_papers_that_prove_a_disability_are_kept_with_the_health_consent(registry):
+    marked = {t.key for t in registry.types if t.consent == "health_data"}
+    assert marked == {"telk_decision", "disability_child_document"}
+    assert {t.consent for t in registry.types} == {None, "health_data"}
+    assert all(registry.get(key).sensitivity == "special" for key in marked)
+    assert types_with_consent("health_data", KINDS) == marked
+    assert types_with_consent("another_purpose", KINDS) == frozenset()
+
+
 def test_health_papers_say_that_the_diagnosis_is_not_read(registry):
     for key in ("sick_note", "telk_decision"):
         t = registry.get(key)
@@ -183,6 +198,7 @@ SECOND = GOOD[GOOD.index("  - docType") :]
         ("kinds: [other]", "kinds: []", "kinds"),
         ("kinds: [other]", "kinds: [other, other]", "repeated"),
         ("state: listed", "state: known", "state must be one of"),
+        ("state: listed", "state: listed\n    consent: cookies", "consent must be one of"),
         ("state: listed", "state: listed\n    aliases: [paper]", "repeated: paper"),
         ("state: listed\n", "state: listed\n" + SECOND, "repeated: paper"),
         ("state: listed", "state: listed\n    feeds: { forms: ['App. 3'] }", "feeds.forms"),

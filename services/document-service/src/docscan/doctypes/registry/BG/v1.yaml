@@ -7,13 +7,15 @@
 #
 #   group        one of `groups`                     use          data (values feed a computation or a record) | evidence
 #   sensitivity  business | personal | third_party (also other people's data) | special (health, criminal data)
+#   consent      the consent a person's own upload of this type is kept with (health_data: a paper that proves a disability);
+#                it is deleted when the consent is withdrawn. Absent = needs none. A firm's files are the firm's (TX21)
 #   retention    a key of `retentions`: years after the end of the document's year; null = no rule modelled
 #   kinds        the folders of a firm file it can land in, the usual one first
 #   feeds        services: keys of skills/tax-law/bg/service-catalogue; forms: form and appendix ("2001-3")
 #   state        scanned (a template reads it) | typed (a person types it) | sorted (the firm sorter knows it) | listed
 #   aliases      other keys of the same document (the sorter's payroll_sheet is the template's payroll)
 country: BG
-version: 1
+version: 2
 
 groups:
   - { key: personal_income, title: { bg: 'Доходи на физическо лице', en: 'Personal income' } }
@@ -809,6 +811,7 @@ types:
     group: health_disability
     use: data
     sensitivity: special
+    consent: health_data
     retention: tax_record
     kinds: [other]
     feeds: { services: [payroll, patent_tax], forms: ['2001-10'] }
@@ -847,6 +850,7 @@ types:
     group: health_disability
     use: data
     sensitivity: special
+    consent: health_data
     retention: tax_record
     kinds: [other]
     feeds: { forms: ['2001-10'] }

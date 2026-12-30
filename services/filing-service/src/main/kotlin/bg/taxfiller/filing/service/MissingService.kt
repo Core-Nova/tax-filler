@@ -2,12 +2,12 @@ package bg.taxfiller.filing.service
 
 import bg.taxfiller.filing.client.EngineClient
 import bg.taxfiller.filing.client.EngineUnavailableException
-import bg.taxfiller.filing.mapper.TaxpayerDetailsMapper
 import bg.taxfiller.filing.model.MissingEntry
 import bg.taxfiller.filing.model.MissingResult
 import bg.taxfiller.filing.model.ReadOnlyCallers
+import bg.taxfiller.filing.model.TaxCase
 import bg.taxfiller.filing.model.TaxpayerDetails
-import bg.taxfiller.filing.repository.TaxpayerDetailsRepository
+import bg.taxfiller.jurisdiction.FieldProblem
 import bg.taxfiller.jurisdiction.LocalText
 import bg.taxfiller.security.Principal
 import bg.taxfiller.security.authz.Permission
@@ -16,15 +16,17 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.stereotype.Service
 import java.util.UUID
 
-/** What is still needed before the return can be finished: the engine's list plus the taxpayer's own details. */
+/**
+ * What is still needed before the return can be finished: the engine's list, the taxpayer's own details, and stored details
+ * to correct ([StoredDetailsCheck]).
+ */
 @Service
 class MissingService(
     private val access: CaseAccessService,
     private val builder: CaseInputBuilder,
     private val engine: EngineClient,
     private val computations: ComputationService,
-    private val details: TaxpayerDetailsRepository,
-    private val detailsMapper: TaxpayerDetailsMapper,
+    private val details: StoredDetailsCheck,
     private val json: ObjectMapper,
 ) {
     fun forCase(
@@ -43,10 +45,14 @@ class MissingService(
             } catch (_: EngineUnavailableException) {
                 throw engineUnavailable()
             }
-        val own = missingDetails(details.find(case.id)?.let(detailsMapper::toModel), refund)
+        val stored = details.find(case)
+        val own = missingDetails(stored, refund) + details.problems(case, stored).map(::entryOf)
         val currency = fromEngine["currency"]?.asText() ?: case.currency
         return MissingResult(case, currency, entries(fromEngine) + own)
     }
+
+    /** The stored details of [case] that have to be corrected first; empty for a filed return. */
+    fun toCorrect(case: TaxCase): List<FieldProblem> = details.problems(case)
 
     private fun entries(fromEngine: JsonNode): List<MissingEntry> =
         fromEngine["missing"].orEmpty().map {
@@ -72,6 +78,10 @@ class MissingService(
             DETAIL_IBAN.takeIf { refund && stored?.iban == null },
         ).map { MissingEntry("DETAIL", it.key, json.valueToTree(it.text.byLanguage), emptyList()) }
 
+    /** A stored detail that is not valid any more: its path as the key, its code as the ref `problem:<code>`. */
+    private fun entryOf(problem: FieldProblem) =
+        MissingEntry("DETAIL", problem.field, json.valueToTree(TO_CORRECT.byLanguage), listOf(MissingEntry.PROBLEM_REF + problem.code))
+
     private fun JsonNode?.orEmpty(): Iterable<JsonNode> = this?.toList() ?: emptyList()
 
     /** A missing detail and its text, a [LocalText] as every reason of `/missing` (CY19). */
@@ -91,5 +101,10 @@ class MissingService(
         val DETAIL_ADDRESS = DetailText("address", LocalText.of("bg" to "Въведи адреса си", "en" to "Enter your address"))
         val DETAIL_IBAN =
             DetailText("iban", LocalText.of("bg" to "Въведи IBAN за връщането на данъка", "en" to "Enter an IBAN for the tax refund"))
+        val TO_CORRECT =
+            LocalText.of(
+                "bg" to "Провери децата в данните си: по дата на раждане за едно от тях облекчението не се полага за тази година",
+                "en" to "Check the children in your details: by the birth date, one of them gives no relief for this year",
+            )
     }
 }

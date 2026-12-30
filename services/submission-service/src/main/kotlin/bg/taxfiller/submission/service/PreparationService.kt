@@ -5,9 +5,6 @@ import bg.taxfiller.submission.mapper.PreparationMapper
 import bg.taxfiller.submission.model.Preparation
 import bg.taxfiller.submission.model.PrepareCommand
 import bg.taxfiller.submission.model.PrepareOutcome
-import bg.taxfiller.submission.model.RenderedForm
-import bg.taxfiller.submission.render.FormPdfRenderer
-import bg.taxfiller.submission.render.RenderFailedException
 import bg.taxfiller.submission.repository.PreparationRepository
 import bg.taxfiller.web.ConflictException
 import org.slf4j.LoggerFactory
@@ -15,18 +12,17 @@ import org.springframework.stereotype.Service
 import java.util.UUID
 
 /**
- * Prepares a return: checks the preconditions, stores the immutable snapshot of what filing-service reported
- * and renders the PDF from it on request. Never calculates or changes a value, never logs snapshot content.
+ * Prepares a return: checks the preconditions and stores the immutable snapshot of what filing-service reported
+ * ([PreparationFormService] renders the PDF from it). Never calculates or changes a value, never logs snapshot content.
  */
 @Service
 class PreparationService(
     private val preconditions: PreconditionService,
     private val repository: PreparationRepository,
+    private val store: PreparationStore,
     private val mapper: PreparationMapper,
     private val access: PreparationAccess,
     private val factory: PreparationFactory,
-    private val renderer: FormPdfRenderer,
-    private val declarationSource: DeclarationSource,
 ) {
     private val log = LoggerFactory.getLogger(PreparationService::class.java)
 
@@ -38,7 +34,7 @@ class PreparationService(
         existing(principal, command)?.let { return PrepareOutcome(it, false) }
         val verified = preconditions.verify(principal, bearerToken, command.caseId, command.caseVersion)
         val preparation = factory.create(principal, verified)
-        if (repository.insert(mapper.toEntity(preparation, command.idempotencyKey))) {
+        if (store.add(mapper.toEntity(preparation, command.idempotencyKey))) {
             // TODO: publish case.prepared once the outbox exists (contracts/asyncapi/events.yaml reserves it).
             log.info("preparation {} stored for case {} version {}", preparation.id, preparation.caseId, preparation.caseVersion)
             return PrepareOutcome(preparation, true)
@@ -68,31 +64,6 @@ class PreparationService(
             return emptyList()
         }
         return all.map { access.check(principal, it, "case_not_found") }
-    }
-
-    /**
-     * The PDF of a preparation, printed by its jurisdiction's adapter from the stored snapshot after checking the
-     * snapshot is intact ([FormPdfRenderer]). The personal details the printout needs (for Bulgaria: the children of
-     * forms 2005 and 2006, the spouse and the repaired home's address of Appendix 10) are read from filing-service with
-     * the caller's own token on each download ([DeclarationSource]). Nothing of them is stored or logged here.
-     */
-    fun form(
-        principal: Principal,
-        bearerToken: String,
-        id: UUID,
-    ): RenderedForm {
-        val preparation = get(principal, id)
-        if (!factory.isIntact(preparation)) {
-            log.error("snapshot of preparation {} does not match its stored hash", preparation.id)
-            throw renderFailed()
-        }
-        try {
-            val details = declarationSource.details(preparation, bearerToken, renderer.detailSources(preparation))
-            return renderer.render(preparation, details)
-        } catch (e: RenderFailedException) {
-            log.error("preparation {} could not be rendered: {}", preparation.id, e.cause?.javaClass?.simpleName)
-            throw renderFailed()
-        }
     }
 
     /** The preparation already stored for this case and version (when the caller may see it), or null. */

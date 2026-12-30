@@ -29,6 +29,7 @@ class PackHealthDataTest {
         val marked = PackHealthData(BundledPacks("/health-marks")).of(EngineJurisdiction("XT", 2026))
         marked.answers shouldBe mapOf("H1" to setOf("0"), "H2" to emptySet())
         marked.details shouldBe mapOf("care.paid" to setOf("0"), "care.needed" to setOf("false"))
+        marked.documentTypes shouldBe setOf("disability_paper")
         marked.isHealthAnswer("H1", "0") shouldBe false
         marked.isHealthAnswer("H2", "no") shouldBe true
         marked.isHealthAnswer("W1", "yes") shouldBe false

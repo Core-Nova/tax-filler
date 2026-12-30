@@ -25,7 +25,15 @@ enum class CaseStatus(
     ABANDONED("abandoned", dataEditable = false),
     ;
 
+    /**
+     * The return was never on its way to the tax office. A withdrawn health consent deletes from these; from `filing` on
+     * the return is the person's record of what was filed (`correcting` keeps a filed return too).
+     */
+    val neverFiled: Boolean get() = this in NEVER_FILED
+
     companion object {
+        private val NEVER_FILED = setOf(IN_PROGRESS, READY_FOR_REVIEW, PREPARED, AWAITING_CLIENT_APPROVAL, APPROVED, ABANDONED)
+
         fun fromWire(value: String?): CaseStatus? = entries.firstOrNull { it.wire == value }
     }
 }

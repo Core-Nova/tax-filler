@@ -5,7 +5,7 @@ import java.util.UUID
 
 /**
  * Storage of preparations. Insert and read only: there is deliberately no update or delete,
- * and the database trigger refuses them as well.
+ * and the database trigger refuses them as well ([ErasureRepository] and [CaseErasureRepository] are the only exceptions).
  */
 interface PreparationRepository {
     /** Stores the row; false when a row for the same case and version, or the same idempotency key, already exists. */

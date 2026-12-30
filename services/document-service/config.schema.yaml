@@ -59,6 +59,8 @@ keys:
   FILING_STREAM: { type: string, default: 'FILING', binding: env, reader: docscan/config.py }
   CASE_DELETED_SUBJECT:
     { type: string, default: 'case.deleted', binding: env, reader: docscan/config.py }
+  HEALTH_DATA_ERASED_SUBJECT:
+    { type: string, default: 'case.health_data_erased', binding: env, reader: docscan/config.py }
   FILING_STREAM_SUBJECTS:
     { type: string, default: 'case.>', binding: env, reader: docscan/config.py }
   CONSUMER_PREFIX: { type: string, default: 'document', binding: env, reader: docscan/config.py }

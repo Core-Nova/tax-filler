@@ -146,7 +146,7 @@ The first slice is the `/preparations` API in the contract (built). The routes b
 ## Events
 
 Publishes `filing.pack_generated`, `filing.recorded`, `filing.outcome_reported`.
-Consumes `case.approved`.
+Consumes `case.approved` (all planned); built: `user.deleted`, `case.deleted`, `case.health_data_erased` (below).
 
 **Erasure (M14).** Consumes `user.deleted {userId}` (durable `submission-user-deleted` on stream
 IDENTITY) and deletes every preparation whose `taxpayer_sub` is that user. Preparations stay immutable
@@ -156,6 +156,18 @@ otherwise: the trigger refuses every update and truncate, and a delete unless th
 the client's. `erased_user(user_id, erased_at)` makes it idempotent; `user.erasure_completed {userId,
 service: "submission-service"}` goes to the outbox (`libs/messaging` `JdbcOutboxStore`, relayed every
 2 s to stream IDENTITY) the first time only. Needs `NATS_URL` (default `nats://localhost:4222`).
+
+**Prepared copies of one return** (`CaseErasureService`, `CaseErasureListener`; two durables on stream FILING). On
+`case.deleted` (`submission-case-deleted`; the draft purge) every copy of the case is deleted. On `case.health_data_erased`
+(`submission-case-health-data-erased`; the person withdrew the health consent) the copies of versions below `preparedBefore`
+are; without that field nothing is. filing-service sends the second only for the person's own return that was never filed,
+so the copy of a filed return and of a workspace's case stays. A `taxpayerId` in the event narrows the deletion to that owner.
+The PDF is rendered from the copy on each download (`PreparationFormService`) and is not stored, so it goes with it: both are
+404 afterwards, and preparing the present version makes a new copy. The delete uses the same `submission.erase` permission.
+`erased_case(case_id, before_version, erased_at)` (V4) keeps a preparation that read the return before the deletion from
+storing it afterwards: `PreparationStore` and the erasure take the same transaction lock per case, and an erased version is
+409 `case_changed`. Idempotent; acknowledged after commit; a malformed event is dropped; a database error retries. Logs: case
+id and count. Test `CaseErasureTest`.
 
 ## Rules
 

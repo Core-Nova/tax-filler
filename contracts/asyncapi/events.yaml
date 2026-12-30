@@ -326,6 +326,19 @@ channels:
       the day only.
     messages:
       expiring: { $ref: '#/components/messages/CaseDraftExpiring' }
+  caseHealthDataErased:
+    address: case.health_data_erased
+    description: |
+      A withdrawn `health_data` consent (V13, Art. 7(3) and 17(1)(b) GDPR) was applied to one of the taxpayer's own
+      returns that was never filed (statuses `in_progress`, `ready_for_review`, `prepared`, `awaiting_client_approval`,
+      `approved`, `abandoned`). Outbox event of filing-service (stream FILING), written in the transaction of the deletion,
+      one per return, also for a return that held no health data itself (document-service may hold a paper of it). Never for
+      a return being filed, filed or closed, and never for one a workspace holds. submission-service deletes the prepared
+      copies older than `preparedBefore`; document-service deletes the papers named in `documentIds` and those whose type
+      its registry keeps only with the consent. A redelivered withdrawal publishes it again without `preparedBefore`;
+      consumers are idempotent. Ids, the year and a version only: no question, no document type, no value.
+    messages:
+      erased: { $ref: '#/components/messages/CaseHealthDataErased' }
   notifyEmailRequested:
     address: notify.email.requested
     description: The only way a service asks for an e-mail to be sent. Details in `contracts/events/notify.md`.
@@ -698,7 +711,7 @@ channels:
   billingPlanWithdrawn:
     address: billing.plan.withdrawn.v1
     description: |
-      The account holder withdrew from a paid plan's contract with the online withdrawal statement (V14, ЗЗП чл. 52а `[verify]`, flag `billing.withdrawal`): the version of the statement text and the time it was received; `refundDue` says whether a refund is owed (never its amount; the account reads it with `GET /v1/plan-purchases`). Meant for notification-service to confirm receipt of the withdrawal on a durable medium without delay (e-mail, `plan_withdrawal_received`; durable `notification-billing-plan-withdrawn-v1`). Published by billing-service through its outbox, once per purchase. Account event (no firm): ids, codes, versions and times only. schemaVersion 1.
+      The account holder withdrew from a paid plan's contract with the online withdrawal statement (V14, ЗЗП чл. 52а `[verify]`, flag `billing.withdrawal`): the version of the statement text and the time it was received; `refundDue` says whether a refund is owed (never its amount; the account reads it with `GET /v1/plan-purchases`). Meant for notification-service to confirm receipt of the withdrawal on a durable medium without delay (e-mail, `plan_withdrawal_received`; durable `notification-billing-plan-withdrawn-v1`). Published by billing-service through its outbox, once per purchase. Account event (no firm): ids, codes, versions and times, and the name the person gave in the statement (`consumerName`), which the receipt must repeat. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/BillingPlanWithdrawn' }
   documentReceived:
@@ -992,6 +1005,22 @@ operations:
     action: receive
     channel: { $ref: '#/channels/caseDeleted' }
     title: document-service worker deletes the documents of a deleted case (V33; durable `document-case-deleted`, stream FILING; originals and page images in S3, document rows with extractions and versions, unfinished upload rows; other cases and firm files stay; a `taxpayerId` in the payload narrows it to that owner; no flag, a deletion that follows another service's deletion is not switchable; idempotent, an unreadable payload is terminated)
+  submissionService_receiveCaseDeleted:
+    action: receive
+    channel: { $ref: '#/channels/caseDeleted' }
+    title: submission-service deletes the prepared copies of a deleted case (durable `submission-case-deleted`, stream FILING; no copy can be stored for the case afterwards)
+  filingService_publishHealthDataErased:
+    action: send
+    channel: { $ref: '#/channels/caseHealthDataErased' }
+    title: filing-service, a withdrawn health consent was applied to an own return never filed (outbox, Nats-Msg-Id = eventId)
+  submissionService_receiveCaseHealthDataErased:
+    action: receive
+    channel: { $ref: '#/channels/caseHealthDataErased' }
+    title: submission-service deletes the prepared copies older than `preparedBefore` (durable `submission-case-health-data-erased`, stream FILING; without `preparedBefore` nothing is deleted)
+  documentService_receiveCaseHealthDataErased:
+    action: receive
+    channel: { $ref: '#/channels/caseHealthDataErased' }
+    title: document-service worker deletes the papers of the case that prove a disability, uploaded before the event (durable `document-case-health-data-erased`, stream FILING; by `documentIds` and by the registry's `consent` mark; originals, page images, recognised text and extractions)
   billing-service_receiveDocumentStatementImported:
     action: receive
     channel: { $ref: '#/channels/documentStatementImported' }
@@ -2363,6 +2392,10 @@ components:
       x-schema-version: 1
       name: case.draft_expiring
       payload: { $ref: '#/components/schemas/CaseDraftExpiring' }
+    CaseHealthDataErased:
+      x-schema-version: 1
+      name: case.health_data_erased
+      payload: { $ref: '#/components/schemas/CaseHealthDataErased' }
     CaseDataAccessed:
       x-schema-version: 1
       name: case.data_accessed
@@ -3024,6 +3057,22 @@ components:
               type: string
               format: date
               description: 'The first day (Europe/Sofia) the return may be deleted: never before the whole period without a change, never sooner than `draft.warning-days` after the warning'
+    CaseHealthDataErased:
+      allOf:
+        - $ref: '#/components/schemas/CaseEvent'
+        - type: object
+          required: [taxpayerId, documentIds]
+          description: '`occurredAt` is the time of the deletion: a paper uploaded later is under a later consent and stays.'
+          properties:
+            taxpayerId: { type: string, format: uuid, description: 'Whose return it is (the token `sub`)' }
+            preparedBefore:
+              type: integer
+              minimum: 0
+              description: 'Prepared copies of case versions below this one are to be deleted. Absent when this deletion removed nothing from the return, now or in its history: then no copy is touched. A removed "no" counts as well, so its presence does not say that a disability was declared'
+            documentIds:
+              type: array
+              items: { type: string, format: uuid }
+              description: 'Documents filing-service removed from the return, because the rule pack marks their type `dataCategory: health`; may be empty, and an id may be of values typed without a file'
     CaseDataAccessed:
       deprecated: true
       allOf:
@@ -4011,7 +4060,7 @@ components:
         acknowledgedAt: { type: string, format: date-time }
     BillingPlanWithdrawn:
       type: object
-      description: "A person withdrew from a paid plan's contract with the online withdrawal statement (V14). Never an amount."
+      description: "A person withdrew from a paid plan's contract with the online withdrawal statement (V14). Never an amount. Carries the name the person gave in the statement, because the receipt must repeat the statement (ЗЗП чл. 52а, ал. 5)."
       required: [eventId, occurredAt, accountId, purchaseId, planKey, statementVersion, receivedAt, refundDue]
       properties:
         schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
@@ -4024,6 +4073,8 @@ components:
         statementVersion: { type: string, description: The version of the withdrawal statement text the person confirmed }
         receivedAt: { type: string, format: date-time, description: When billing-service received the statement }
         refundDue: { type: boolean, description: Whether a refund is owed (its amount is never in an event) }
+        concludedAt: { type: string, format: date-time, description: When the contract was made; absent on events before the statement version 2027-01 }
+        consumerName: { type: string, maxLength: 120, description: 'The name the person gave in the statement, only for the receipt e-mail; personal data: never log it; absent on events before the statement version 2027-01' }
     DocumentReceived:
       type: object
       description: "A firm file arrived for a request item (`documentId` is the firm file's id); extends `document.uploaded` with `requestItemId`. Work-service marks the item received (`work-document-received`: same firm and client group, open request, item not in yet; idempotent). Published by document-service when `POST /v1/files/{id}/complete` accepts a file that names a request item (AX11)."

@@ -353,7 +353,8 @@ purge) is AF11 ("Document store", below). E-mail attachments: see "E-mail attach
 [bg-document-catalogue](../../skills/tax-law/bg/document-catalogue/SKILL.md) that are not retired). The yearly documents of a
 person's return stay in the rule pack's `documents.yaml`. Per type: title and short help (bg, en), `group`, `use` (data or
 evidence), `sensitivity` (business, personal, third_party, special), `retention` (a class: years, basis, verify), `kinds` (the
-firm-file folders, the usual one first), `feeds` (service catalogue keys, form appendices), `state` and `verify`. `payroll_sheet`
+firm-file folders, the usual one first), `feeds` (service catalogue keys, form appendices), `state` and `verify`. `consent` (optional: `health_data`, a paper
+that proves a disability; deleted from a person's return when that consent is withdrawn, "Events"). `payroll_sheet`
 (sorter) is an alias of `payroll` (template).
 
 - `load_registry` runs in `build_components`: a wrong file (`RegistryError`, the entry is named) stops the service at start; a
@@ -557,7 +558,7 @@ once retention has ended. Code: `firmretention/entity.py` (pure: `effective()`),
 
 ### Known gaps in firm data deletion (checked 2026-12-22)
 
-Deletion triggers in this service today: `user.deleted` and `case.deleted` (taxpayer `document` rows only, never firm
+Deletion triggers in this service today: `user.deleted`, `case.deleted` and `case.health_data_erased` (taxpayer `document` rows only, never firm
 tables); the entity run above (HTTP, a partner, one entity); the bin purge (`firm.bin_purge`, one binned file at a time); the
 journal preview expiry (`Worker.expire_journal_previews`, previews only) and `DELETE` of a preview; the expiry of client and
 firm-wide export archives. **Nothing deletes the data of a client group as a whole or of a firm**: no such route, and no
@@ -828,7 +829,7 @@ serves old versions over HTTP yet.
 ## Events
 
 Publishes `document.uploaded`, `document.extracted`, `document.failed`,
-`document.deleted`; for firm files (AX11, AF12) `document.received`, `document.sorted`, `document.to_sort`. Consumes `user.deleted`, `case.deleted` (V33), `case.closed` (retention clock).
+`document.deleted`; for firm files (AX11, AF12) `document.received`, `document.sorted`, `document.to_sort`. Consumes `user.deleted`, `case.deleted` (V33), `case.health_data_erased`, `case.closed` (retention clock).
 On `user.deleted {userId}` the worker deletes the user's originals and page images in S3 (and anything left under
 `taxpayers/<userId>/`), then the rows (extractions cascade), shreds the taxpayer's data key (AC09), then publishes `user.erasure_completed {eventId, occurredAt, userId,
 service: "document-service"}` (`Nats-Msg-Id` `erasure:document-service:<userId>`) and acknowledges.
@@ -849,6 +850,16 @@ an unreadable payload (not JSON, no UUID `caseId`) is terminated. Logs hold the 
 `docscan_case_documents_deleted_total` is on the worker's `/metrics`. Not published: `document.deleted` (as for a deleted
 user). A file the browser puts to a pre-signed URL after its row was deleted leaves one orphan object (the row is gone,
 so it is never completed); a case id written in upper case by a client does not match the canonical one.
+
+**`case.health_data_erased`.** The person withdrew the `health_data` consent; filing-service publishes it per own return that
+was never filed (never for one filed or held by a workspace). The worker (`docscan.events.healtherased`, durable
+`document-case-health-data-erased`) deletes, by the steps above (original, page images, recognised text, extraction and its
+versions), the papers of that case and `taxpayerId` that are (1) named in `documentIds`, or (2) of a type the registry marks
+`consent: health_data` (BG: `telk_decision`, `disability_child_document`), by the tile the person added them to
+(`doc_type_hint`) or the type read. Papers uploaded after `occurredAt` (a later consent), papers a workspace holds and firm
+files stay. No flag; idempotent; a failure naks, an unreadable payload is terminated; the type is never logged.
+**Gap:** no tile of a person's return is a health type today and health papers are never recognised (`types_to_skip`), so a
+disability decision added under `other` is not known as one and stays until the person deletes it.
 
 ## Quality targets (measured on the golden set, per doc type)
 

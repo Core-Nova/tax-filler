@@ -68,6 +68,7 @@ class CaseStatusService(
         val current = requireEndpointTransition(locked.status, to)
         if (current != from) throw caseChanged()
         requireStoredComputationWhenFiled(locked, to)
+        requireValidDetailsWhenPrepared(locked, to)
         if (!cases.setStatus(change.caseId, from, to, note)) throw caseChanged()
         val actor = UUID.fromString(principal.auditActor)
         events.statusChanged(locked, from, to, locked.version, actor)
@@ -97,8 +98,26 @@ class CaseStatusService(
     ): Int? {
         if (to != CaseStatus.READY_FOR_REVIEW && to != CaseStatus.AWAITING_CLIENT_APPROVAL) return null
         val result = missing.forCase(case.id, principal, bearerToken)
-        if (result.missing.isNotEmpty()) throw ConflictException("case_not_complete", "The return still has missing items")
+        if (result.missing.isNotEmpty()) throw notComplete(result.missing.firstNotNullOfOrNull { it.problemCode })
         return result.case.version
+    }
+
+    /**
+     * A return reviewed before its stored details were checked again must not become prepared: 409 `case_not_complete`
+     * with the problem's code as `reason`.
+     */
+    private fun requireValidDetailsWhenPrepared(
+        case: TaxCase,
+        to: CaseStatus,
+    ) {
+        if (to != CaseStatus.PREPARED) return
+        missing.toCorrect(case).firstOrNull()?.let { throw notComplete(it.code) }
+    }
+
+    private fun notComplete(reason: String?): ProblemException {
+        val title = "The return still has missing items"
+        if (reason == null) return ConflictException("case_not_complete", title)
+        return ProblemException(HttpStatus.CONFLICT, "case_not_complete", title, extensions = mapOf("reason" to reason))
     }
 
     /**

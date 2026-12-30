@@ -212,7 +212,9 @@ paths:
       description: |
         Moves the case along the status machine. Reachable today:
         - `in_progress` to `ready_for_review` (only when `GET /v1/cases/{id}/missing` is empty, else 409 `case_not_complete`);
-        - `ready_for_review` to `prepared`;
+        - `ready_for_review` to `prepared`, unless a stored detail has to be corrected (`/missing` lists it with the ref
+          `problem:<code>`): 409 `case_not_complete` with the code as `reason` (also on the two moves that need an empty
+          missing list), e.g. `child_age_not_eligible`;
         - `ready_for_review` or `prepared` to `awaiting_client_approval` ("send to the client", PV11): also needs
           `filing.prepare` (a delegate with scope `filing:prepare`, or the owner) and an empty missing list
           (409 `case_not_complete`); records `case.awaiting_approval`;
@@ -940,7 +942,8 @@ paths:
             Codes: invalid_name, invalid_egn, invalid_iban, iban_not_bulgarian, invalid_address, invalid_phone,
             invalid_email, invalid_count, invalid_money, unknown_detail, exceeds_children_count, children_count_mismatch,
             invalid_residence, invalid_role, invalid_date, invalid_text, required, child_in_state_care, too_many_children,
-            invalid_choice, invalid_postcode. Values are never echoed.
+            invalid_choice, invalid_postcode, child_age_not_eligible (the birth date gives no relief in the tax year). Values
+            are never echoed.
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
@@ -1108,8 +1111,10 @@ paths:
       description: |
         tax-engine's `missing` list for the current case (QUESTION, DOCUMENT and DETAIL entries, see
         contracts/computation/README.md) followed by filing's own DETAIL entries: `name` (first and last name),
-        `egn`, `address`, and `iban` only when the computation result is a refund. The client opens a question by
-        `/interview/<key>`, a document tile, or the details field named by `key`. Uses the stored computation of the
+        `egn`, `address`, and `iban` only when the computation result is a refund; then stored details that the country's
+        check refuses today though it accepted them when saved (only `child_age_not_eligible`): `key` is the field's path
+        (`children[0].personalId`), `refs` holds `problem:<code>`. Never for a return being filed, filed or over.
+        The client opens a question by `/interview/<key>`, a document tile, or the details field named by `key`. Uses the stored computation of the
         current version (computing it when needed).
       x-permission: case.read
       parameters: [{ $ref: '#/components/parameters/CaseId' }]
@@ -2529,7 +2534,7 @@ components:
       required: [kind, key, reason, refs]
       properties:
         kind: { type: string, enum: [QUESTION, DOCUMENT, DETAIL] }
-        key: { type: string, description: "A question key, a document type, or a details field (name, egn, address, iban, or an engine key such as children.count)" }
+        key: { type: string, description: "A question key, a document type, or a details field (name, egn, address, iban, an engine key such as children.count, or the path of a stored detail to correct such as children[0].personalId)" }
         reason:
           type: object
           required: [bg, en]

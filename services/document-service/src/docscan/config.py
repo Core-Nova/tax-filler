@@ -60,10 +60,14 @@ class Settings:
     identity_stream_subjects: str = field(
         default_factory=lambda: _env("IDENTITY_STREAM_SUBJECTS", "user.>")
     )
-    # V33: filing-service's FILING stream; the worker follows ``case.deleted`` on it
+    # V33: filing-service's FILING stream; the worker follows ``case.deleted`` and
+    # ``case.health_data_erased`` on it
     filing_stream: str = field(default_factory=lambda: _env("FILING_STREAM", "FILING"))
     case_deleted_subject: str = field(
         default_factory=lambda: _env("CASE_DELETED_SUBJECT", "case.deleted")
+    )
+    health_data_erased_subject: str = field(
+        default_factory=lambda: _env("HEALTH_DATA_ERASED_SUBJECT", "case.health_data_erased")
     )
     filing_stream_subjects: str = field(
         default_factory=lambda: _env("FILING_STREAM_SUBJECTS", "case.>")

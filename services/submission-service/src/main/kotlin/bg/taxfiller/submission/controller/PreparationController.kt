@@ -7,6 +7,7 @@ import bg.taxfiller.submission.dto.PreparationResponse
 import bg.taxfiller.submission.dto.PrepareRequest
 import bg.taxfiller.submission.mapper.PreparationMapper
 import bg.taxfiller.submission.model.PrepareCommand
+import bg.taxfiller.submission.service.PreparationFormService
 import bg.taxfiller.submission.service.PreparationService
 import bg.taxfiller.web.ProblemException
 import jakarta.servlet.http.HttpServletRequest
@@ -31,6 +32,7 @@ import java.util.UUID
 @RequestMapping("/preparations")
 class PreparationController(
     private val service: PreparationService,
+    private val forms: PreparationFormService,
     private val mapper: PreparationMapper,
 ) {
     @PostMapping
@@ -72,7 +74,7 @@ class PreparationController(
         principal: Principal,
         request: HttpServletRequest,
     ): ResponseEntity<ByteArray> {
-        val form = service.form(principal, request.bearer(), id)
+        val form = forms.form(principal, request.bearer(), id)
         return ResponseEntity
             .ok()
             .contentType(MediaType.APPLICATION_PDF)

@@ -239,6 +239,20 @@ class CaseRepository(
         return version
     }
 
+    /**
+     * Moves the version of an abandoned case whose health data were deleted (its data cannot be edited, [bumpVersion]
+     * refuses it). Status and `updated_at` stay: the draft purge counts from the person's own last change. Null when the
+     * case is not abandoned.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    fun bumpAbandonedVersion(caseId: UUID): Int? =
+        jdbc
+            .sql("update tax_case set version = version + 1 where id = ? and status = ? returning version")
+            .params(caseId, CaseStatus.ABANDONED.wire)
+            .query(Int::class.java)
+            .optional()
+            .orElse(null)
+
     /** Writes a history entry (PV18) in the caller's transaction, for changes whose data this repository does not store itself. */
     fun recordHistory(change: HistoryChange) = history.record(change)
 

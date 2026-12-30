@@ -22,6 +22,9 @@ object CaseEventSubjects {
     /** V17: an unfinished return of the owner will be deleted from a day on unless it changes (notification-service mails the owner). */
     const val DRAFT_EXPIRING = "case.draft_expiring"
 
+    /** A withdrawn health consent was applied to an own return never filed: other services delete their copies of it. */
+    const val HEALTH_DATA_ERASED = "case.health_data_erased"
+
     /** AC08, V17: a case was deleted (today only by the draft purge); billing-service frees a workspace slot from it. */
     const val DELETED = "case.deleted"
 
@@ -107,6 +110,21 @@ data class FirmCaseCreated(
     val taxpayerId: UUID,
     val firmId: UUID,
     val firmClientId: UUID,
+)
+
+/**
+ * Payload of `case.health_data_erased`: prepared copies of versions below [preparedBefore] are to be deleted (left out
+ * when the return held no health data), and so are the papers [documentIds]. Ids and a version only, never what was held.
+ */
+data class CaseHealthDataErased(
+    val eventId: UUID,
+    val occurredAt: Instant,
+    val caseId: UUID,
+    val taxYear: Int,
+    val taxpayerId: UUID,
+    @get:JsonInclude(JsonInclude.Include.NON_NULL)
+    val preparedBefore: Int?,
+    val documentIds: List<UUID>,
 )
 
 /** What a delegate looked at. The wire value is the category in `case.data_accessed`. */

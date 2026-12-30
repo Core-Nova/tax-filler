@@ -8,6 +8,7 @@ import bg.taxfiller.filing.mapper.TaxpayerDetailsMapper
 import bg.taxfiller.filing.migration.DetailsDocumentMigration
 import bg.taxfiller.filing.model.DetailsDocument
 import bg.taxfiller.filing.repository.TaxpayerDetailsRepository
+import bg.taxfiller.jurisdictions.bg.testing.Synthetic
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
@@ -53,11 +54,13 @@ class DetailsDocumentTest : CaseApiTestBase() {
 
     @Autowired lateinit var detailsRepository: TaxpayerDetailsRepository
 
+    private val child = Synthetic(35).child()
+
     private val withChildren =
         "," +
             """
             "taxResidence":"BG",
-            "children":[{"firstName":"Дете","lastName":"Тестово","personalId":"${person.egn}","residence":"BG","role":"parent",
+            "children":[{"firstName":"Дете","lastName":"Тестово","personalId":"${child.egn}","residence":"BG","role":"parent",
                          "notInStateCare":true}],
             "repairedHome":{"settlement":"Примерград","street":"ул. Тестова 1","postcode":"1000"}
             """.trimIndent()
@@ -75,7 +78,7 @@ class DetailsDocumentTest : CaseApiTestBase() {
         val opened = json.readTree(cipher.decrypt(sealed, case.id, "details_enc"))
         opened["schemaVersion"].asInt() shouldBe 1
         opened["egn"].asText() shouldBe person.egn
-        opened["children"][0]["personalId"].asText() shouldBe person.egn
+        opened["children"][0]["personalId"].asText() shouldBe child.egn
         opened["repairedHome"]["postcode"].asText() shouldBe "1000"
         opened.has("firstName") shouldBe false
         shouldThrow<FieldCipherException> { cipher.decrypt(sealed, case.id, "egn_enc") }

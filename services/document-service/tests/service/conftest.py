@@ -91,6 +91,7 @@ def settings() -> Settings:
         identity_stream_subjects=f"t{u}.user.>",
         filing_stream=f"FIL_{u}",
         case_deleted_subject=f"t{u}.case.deleted",
+        health_data_erased_subject=f"t{u}.case.health_data_erased",
         filing_stream_subjects=f"t{u}.case.>",
         consumer_prefix=f"c{u}",
         audit_stream=f"AUD_{u}",

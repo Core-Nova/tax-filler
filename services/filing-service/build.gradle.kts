@@ -28,13 +28,14 @@ dependencies {
 
 // The details schema of each pack (CY11): header, details.yaml and release manifest bundled from tax-engine's resources,
 // as submission-service bundles its texts, until the pack registry (CY07) serves published bundles; questions.yaml for
-// the questions the pack marks as health data (V35).
+// the questions and documents.yaml for the document types the pack marks as health data (V35).
 tasks.processResources {
     from(rootProject.file("services/tax-engine/src/main/resources")) {
         include(
             "rulepacks/*/*/pack.yaml",
             "rulepacks/*/*/details.yaml",
             "rulepacks/*/*/questions.yaml",
+            "rulepacks/*/*/documents.yaml",
             "rulepacks/*/*/history/manifest.json",
         )
     }

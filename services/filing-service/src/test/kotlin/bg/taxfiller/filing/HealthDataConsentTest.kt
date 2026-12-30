@@ -60,7 +60,7 @@ class HealthDataConsentTest : CaseApiTestBase() {
 
     @Autowired lateinit var erasure: UserErasureService
 
-    private val child = Synthetic(41).person()
+    private val child = Synthetic(41).child()
     private val otherParent = Synthetic(42).person()
 
     private fun decide(
@@ -236,13 +236,16 @@ class HealthDataConsentTest : CaseApiTestBase() {
     }
 }
 
-/** The pack's own health marks (V35) plus the stand-in engine's Q2, whose "none" answer is `no`. */
+/** The pack's own health marks (V35) plus the stand-in engine's Q2, whose "none" answer is `no`, and a marked document type. */
 @TestConfiguration
 class HealthMarksWithQ2 {
     @Bean
     @Primary
     fun packMarksAndQ2(): HealthDataCatalogue {
         val packs = PackHealthData(BundledPacks())
-        return HealthDataCatalogue { j -> packs.of(j).let { it.copy(answers = it.answers + ("Q2" to setOf("no"))) } }
+        return HealthDataCatalogue { j ->
+            val marks = packs.of(j)
+            marks.copy(answers = marks.answers + ("Q2" to setOf("no")), documentTypes = setOf("test_disability_paper"))
+        }
     }
 }

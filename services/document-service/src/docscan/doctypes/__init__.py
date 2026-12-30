@@ -11,6 +11,7 @@ from .registry import (
     Retention,
     load_registry,
     parse,
+    types_with_consent,
 )
 
 __all__ = [
@@ -22,4 +23,5 @@ __all__ = [
     "Retention",
     "load_registry",
     "parse",
+    "types_with_consent",
 ]

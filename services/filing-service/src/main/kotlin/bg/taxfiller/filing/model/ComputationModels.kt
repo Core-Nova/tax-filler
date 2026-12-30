@@ -69,7 +69,14 @@ data class MissingEntry(
     val key: String,
     val reason: JsonNode,
     val refs: List<String>,
-)
+) {
+    /** The code of a stored detail to correct; null for something that is simply not there yet. */
+    val problemCode: String? get() = refs.firstOrNull { it.startsWith(PROBLEM_REF) }?.removePrefix(PROBLEM_REF)
+
+    companion object {
+        const val PROBLEM_REF = "problem:"
+    }
+}
 
 data class MissingResult(
     val case: TaxCase,

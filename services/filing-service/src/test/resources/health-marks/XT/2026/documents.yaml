@@ -1,0 +1,5 @@
+# V35 test fixture (see pack.yaml): one document type that is health data as a whole; only the attributes
+# PackHealthData reads.
+documents:
+  - { docType: disability_paper, dataCategory: health }
+  - { docType: wage_slip }

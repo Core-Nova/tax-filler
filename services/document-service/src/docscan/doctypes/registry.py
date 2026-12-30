@@ -22,6 +22,7 @@ LANGUAGES = ("bg", "en")
 USES = ("data", "evidence")
 SENSITIVITIES = ("business", "personal", "third_party", "special")
 STATES = ("scanned", "typed", "sorted", "listed")
+CONSENTS = ("health_data",)  # consent purposes of identity-service
 MAX_HELP = 200  # characters: the help is one or two short sentences
 _KEY = re.compile(r"^[a-z][a-z0-9_]*$")
 
@@ -68,6 +69,7 @@ class DocType:
     feeds: Feeds = field(default_factory=Feeds)
     verify: bool = False
     aliases: tuple[str, ...] = ()
+    consent: str | None = None  # kept on a person's return only with this consent
 
 
 @dataclass(frozen=True)
@@ -173,6 +175,7 @@ def _doc_type(vocabulary: _Vocabulary, raw: Any) -> DocType:
         ),
         verify=bool(raw.get("verify", False)),
         aliases=_keys(raw.get("aliases"), f"{key}.aliases"),
+        consent=_choice(raw, "consent", CONSENTS, key) if "consent" in raw else None,
     )
 
 
@@ -203,3 +206,11 @@ def load_registry(country: str, kinds: Collection[str]) -> DocTypeRegistry:
     if not files:
         return DocTypeRegistry(code, 0)
     return parse(files[-1].read_text(encoding="utf-8"), code, kinds)
+
+
+def types_with_consent(consent: str, kinds: Collection[str]) -> frozenset[str]:
+    """The keys and aliases of the types kept only with ``consent``, in the registries of every
+    country: a worker of one country also handles the events of another country's returns."""
+    countries = [d.name for d in REGISTRY_DIR.iterdir() if d.is_dir()]
+    types = [t for country in countries for t in load_registry(country, kinds).types]
+    return frozenset(name for t in types if t.consent == consent for name in (t.key, *t.aliases))

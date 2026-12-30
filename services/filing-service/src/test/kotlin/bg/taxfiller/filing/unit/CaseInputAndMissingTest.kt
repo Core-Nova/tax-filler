@@ -4,6 +4,7 @@ import bg.taxfiller.filing.client.EngineUnavailableException
 import bg.taxfiller.filing.entity.TaxpayerDetailsRow
 import bg.taxfiller.filing.mapper.TaxpayerDetailsMapper
 import bg.taxfiller.filing.model.CaseStatus
+import bg.taxfiller.filing.model.CountryRules
 import bg.taxfiller.filing.model.Item
 import bg.taxfiller.filing.model.StoredComputation
 import bg.taxfiller.filing.model.TaxpayerDetails
@@ -14,6 +15,7 @@ import bg.taxfiller.filing.service.CaseAccessService
 import bg.taxfiller.filing.service.CaseInputBuilder
 import bg.taxfiller.filing.service.ComputationService
 import bg.taxfiller.filing.service.MissingService
+import bg.taxfiller.filing.service.StoredDetailsCheck
 import bg.taxfiller.security.authz.Permission
 import bg.taxfiller.web.ProblemException
 import io.kotest.assertions.throwables.shouldThrow
@@ -75,7 +77,8 @@ class CaseInputAndMissingTest {
     private val engine = StubEngineClient()
     private val computations = mock(ComputationService::class.java)
     private val detailsMapper = mock(TaxpayerDetailsMapper::class.java)
-    private val missing = MissingService(access, builder, engine, computations, detailsRepo, detailsMapper, Json.mapper)
+    private val storedDetails = StoredDetailsCheck(detailsRepo, detailsMapper, mock(CountryRules::class.java))
+    private val missing = MissingService(access, builder, engine, computations, storedDetails, Json.mapper)
     private val owner = ownerOf(case)
 
     private fun prepare(

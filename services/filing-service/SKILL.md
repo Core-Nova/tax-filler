@@ -239,7 +239,8 @@ filed → correcting → filed            (not used: a correction is a new case,
 - `POST /v1/cases/{id}/transitions` `{ "to": "<status>" }`, `If-Match: "<version>"` (stale: 409 `case_changed`):
   - `in_progress` to `ready_for_review` only when `GET /v1/cases/{id}/missing` is empty, else 409 `case_not_complete`
     (the delegate then also needs `case:read`);
-  - `ready_for_review` to `prepared` (V40: with `billing.plan_performance` on, recorded for billing's paid plans in the
+  - `ready_for_review` to `prepared`, refused while a stored detail has to be corrected (409 `case_not_complete`, `reason` its
+    code; the two moves that need an empty list name it too) (V40: with `billing.plan_performance` on, recorded for billing's paid plans in the
     same transaction, see "Paid plans: full performance");
   - **client approval (PV11):** `ready_for_review` or `prepared` to `awaiting_client_approval` ("send to the client"):
     `filing.prepare` (delegate scope `filing:prepare`) and an empty missing list (409 `case_not_complete`; the delegate
@@ -418,7 +419,7 @@ the accountant may have the same case open.
 
 Consumes: `document.extracted`, `practice.portal.access_changed.v1` (AF57, durable `filing-practice-portal-access`), `filing.recorded` (planned), `identity.grant.revoked.v1` (PV11, see below),
 `user.deleted`, `user.consent_decided` (V13, "Health data consent" below).
-Publishes (outbox, I15): `case.created` (with `workspaceId` and `taxpayerId` for a workspace's case, AC06), `case.draft_expiring` and `case.deleted` (V17, the draft purge), `case.status_changed`, `case.data_accessed` (for audit; deprecated since PV08,
+Publishes (outbox, I15): `case.created` (with `workspaceId` and `taxpayerId` for a workspace's case, AC06), `case.draft_expiring` and `case.deleted` (V17, the draft purge), `case.health_data_erased` ("Health data consent" below), `case.status_changed`, `case.data_accessed` (for audit; deprecated since PV08,
 still written), `user.erasure_completed`, and `audit.decision.v1` (PV08: every access decision, written by libs/web's
 `PermissionGuard` through `OutboxDecisionRecorder` on this outbox; a missing case is recorded as `not_found` by
 `CaseAccessService`; the relay's publisher also makes sure of the `AUDIT` stream; see
@@ -467,12 +468,26 @@ no question of its own) needs the consent too [verify].
   same (`TaxpayerDetailsService.save`), and `CaseInputBuilder` leaves the health answers and details out of the engine
   input, so tax-engine applies no disability relief (rule packs unchanged). A case held by an accountant workspace is
   left to the firm, a controller with its own Art. 9(2) basis (DPA 3.3) [verify].
-- **Withdrawal** (`HealthDataErasureService`, whether the flag is on or not): in every own case whose data is editable,
-  the health answers and their `answer_*` history entries are deleted, the children's marks and the health details are
-  cleared in the stored details and in every sealed `details_changed` snapshot (opened and sealed again), the stored
-  computations are deleted, and a changed case moves to a new version (back to `in_progress`, as any change) with one
-  `answer_cleared` entry `health_data` without values. Frozen cases (filing, filed, closed, abandoned) are left as filed
-  [verify: owner decision]. Idempotent; acknowledged after commit. Tests `HealthDataConsentTest`, `unit/HealthDataTest`.
+- **Withdrawal** (`HealthDataErasureService`, `HealthDetailsRedactor`, whether the flag is on or not): in every own case that
+  was **never filed** (`CaseStatus.neverFiled`: `in_progress`, `ready_for_review`, `prepared`, `awaiting_client_approval`,
+  `approved`, `abandoned`; each case is locked and looked at again first), the health answers and their `answer_*` history
+  entries are deleted, the children's marks and the health details are cleared in the stored details and in every sealed
+  `details_changed` snapshot (opened and sealed again), documents kept under a type the pack marks `dataCategory: health` in
+  `documents.yaml` lose their values, proposal and history (the person's placement counts before the type read), and the
+  stored computations of older versions are deleted. A case that held any of it moves to a new version (back to
+  `in_progress`, as any change) with one `answer_cleared` entry `health_data` without values; an abandoned one stays
+  `abandoned` and keeps `updated_at`, so the draft purge does not wait longer. Health data found in the history only leaves
+  the present version and status as they are. **No BG pack marks a document type yet**: the mark is read, and does nothing
+  until a pack has it.
+- **Other services** (outbox, same transaction, one event per such case): `case.health_data_erased {taxpayerId,
+preparedBefore?, documentIds}`. submission-service deletes the prepared copies of versions below `preparedBefore` (left out
+  when the case held nothing), document-service the papers that prove a disability. Ids and a version only: never a question,
+  a type or a value.
+- **Left alone**: `filing`, `filed` and `closed` cases (the return as filed is the person's record) and cases a workspace
+  holds [verify: owner decision]; no event for them. Values of an employer certificate are not touched (V36). A withdrawal
+  applied before this event existed is not applied again: the prepared copies of that time stay. Idempotent; acknowledged
+  after commit. Tests `HealthDataWithdrawalTest` (per status),
+  Tests `HealthDataConsentTest`, `unit/HealthDataTest`.
 
 ## Questionnaire of a firm's client (AF57, AF60)
 
@@ -773,7 +788,13 @@ link and the e-mailed code. Flag `accountant.client_approval_link`, targeted on 
   current version, so a changed answer, item or detail always recomputes. Engine failure: 503 `engine_unavailable`,
   nothing stored. Past results stay in the table (history); a result is not re-run when only the pack changes.
 - `GET /v1/cases/{id}/missing` = engine `missing` entries, then own `DETAIL` entries `name` (first and last name),
-  `egn`, `address`, and `iban` when the stored computation is a refund (`tax.result` below zero).
+  `egn`, `address`, and `iban` when the stored computation is a refund (`tax.result` below zero), then stored details to
+  correct: `StoredDetailsCheck` runs the country adapter's own details check on what is stored, since details saved before
+  an adapter rule were never held to it and the engine reads only counts. Entry: `DETAIL`, `key` the path
+  (`children[0].personalId`), `refs` `problem:<code>`. **Only `child_age_not_eligible` counts**: checking everything again
+  would block returns for formats and missing fields that never blocked them. Not for a frozen case. The estimate
+  (`/computation`) is still shown; submission-service refuses to prepare while the list is not empty. Test
+  `StoredDetailsCheckTest`.
 
 ## Usage events
 
@@ -826,8 +847,8 @@ Test: `DraftPurgeTest` (own clock per run, in the year 2000, so other tests' cas
 - **Deletion**: a warned return whose day has come is locked again (`for update ... skip locked`, all conditions checked
   again) and deleted (`tax_case` row; answers, proposals, items, details, computations, history, requests and the warning
   go by `on delete cascade`, its `reminder_log` rows too), with `case.deleted` (the `case.created` payload) in the same
-  transaction. **Not built**: document-service does not follow `case.deleted` yet, so the uploaded files of a purged draft
-  stay until the account is deleted (the privacy notice says so); submission-service keeps nothing for a draft.
+  transaction. document-service (V33) deletes the uploaded files of the draft from it, submission-service the copies
+  prepared before the return was reopened or given up.
 - **Metrics**: counter `taxfiller.filing.draft.purge` (tag `outcome`: warned, cancelled, deleted, skipped, failed). Logs
   carry counts and ids only.
 

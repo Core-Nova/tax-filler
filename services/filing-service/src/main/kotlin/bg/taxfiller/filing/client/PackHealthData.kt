@@ -14,7 +14,8 @@ import java.util.concurrent.ConcurrentHashMap
  * [HealthDataCatalogue] from the packs' own marks (V35), read from the bundled pack of the case's jurisdiction
  * ([BundledPacks]): the questions of `questions.yaml` with `dataCategory: health` and their `noneValues`, and the fields
  * of the `details` group of `details.yaml` with `dataCategory: health` and the none values of their type (a pack without
- * `details.yaml` has no health details). A jurisdiction without a bundled pack has none (no case of it can be served).
+ * `details.yaml` has no health details), and the document types of `documents.yaml` with `dataCategory: health` (a pack
+ * without the file or a mark has none). A jurisdiction without a bundled pack has none (no case of it can be served).
  * Read once per pack checksum: a pack is immutable.
  */
 class PackHealthData(
@@ -24,7 +25,7 @@ class PackHealthData(
 
     override fun of(jurisdiction: EngineJurisdiction): HealthDataKeys {
         val pack = pack(jurisdiction) ?: return HealthDataKeys()
-        return byChecksum.computeIfAbsent(pack.checksum) { HealthDataKeys(answers(pack), details(pack)) }
+        return byChecksum.computeIfAbsent(pack.checksum) { HealthDataKeys(answers(pack), details(pack), documentTypes(pack)) }
     }
 
     private fun pack(jurisdiction: EngineJurisdiction): JurisdictionPack? =
@@ -54,6 +55,17 @@ class PackHealthData(
             .associate { it.key to it.noneValues }
     }
 
+    /** The document types of `documents.yaml` that are health data as a whole. */
+    private fun documentTypes(pack: JurisdictionPack): Set<String> {
+        val root = load(pack, DOCUMENTS) ?: return emptySet()
+        return (root["documents"] as? List<*>)
+            .orEmpty()
+            .filterIsInstance<Map<*, *>>()
+            .filter { isHealth(it["dataCategory"]) }
+            .map { it["docType"].toString() }
+            .toSet()
+    }
+
     private fun isHealth(category: Any?): Boolean = category?.toString() == DataCategory.HEALTH.id
 
     private fun load(
@@ -68,6 +80,7 @@ class PackHealthData(
 
     private companion object {
         const val QUESTIONS = "questions.yaml"
+        const val DOCUMENTS = "documents.yaml"
 
         /** The group of `details.yaml` that holds the computation details (keys of the details API's `details`). */
         const val DETAILS_GROUP = "details"
