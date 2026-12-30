@@ -14,7 +14,7 @@ Drafting notes: this is an engineering draft (V04), not legal advice. It describ
 
 1.2 These terms apply, in addition to the [terms of service](terms-of-service.en.md), to (a) an individual accountant who works in the accountant network for taxpayers by delegation ("accountant"), and (b) an accounting firm that uses the firm workspace and the client portal ("firm"). Where a term says "you", it means the accountant or the firm that accepted these terms. If the two documents conflict, these terms prevail for accountant mode.
 
-1.3 You accept these terms when you create the account or the firm. We record which version was accepted and when. We may change these terms for a change in the law or in tax rules, an authority's decision, a change of the service, or security. A change that affects you is announced at least 30 days before it applies, by e-mail to the firm's partner or the accountant and in the service. If you do not agree, you may end the agreement before the change applies, and we refund prepaid fees for the period after it ends. A change required by law or by an authority applies as required.
+1.3 You accept these terms when you create the account or the firm. We record which version was accepted and when. [not built yet: a firm today neither sees nor accepts these terms and the data processing addendum when it is created; needed before the first firm; review L1-15] We may change these terms for a change in the law or in tax rules, an authority's decision, a change of the service, or security. A change that affects you is announced at least 30 days before it applies, by e-mail to the firm's partner or the accountant and in the service. If you do not agree, you may end the agreement before the change applies, and we refund prepaid fees for the period after it ends. A change required by law or by an authority applies as required.
 
 1.4 You act in a professional capacity, so the consumer rules do not apply to you. This includes a sole practitioner and a small firm: a consumer is only a natural person who uses a service for purposes outside a trade or profession (§ 13, item 1, of the Additional Provisions of the Consumer Protection Act).
 
@@ -58,7 +58,7 @@ Drafting notes: this is an engineering draft (V04), not legal advice. It describ
 
 5.4 The relationship between the firm and its client is a separate agreement. We are not a party to it and are not responsible for the firm's advice, fees or deadlines.
 
-5.5 The firm's anti-money-laundering files, powers of attorney, invoices and other records kept in the service are the firm's records. The firm decides how long to keep them, within the legal minimum for it: for example anti-money-laundering files five years from the end of the client relationship, longer if the Financial Intelligence Directorate orders it (Art. 67 ЗМИП), and documents relevant to tax control as Art. 38 ДОПК provides.
+5.5 The firm's anti-money-laundering files, powers of attorney, invoices and other records kept in the service are the firm's records. The firm decides how long to keep them, within the legal minimum for it: for example anti-money-laundering files five years from the end of the client relationship, longer if the Financial Intelligence Directorate orders it (by at most two years; where information was disclosed, the five years run from the start of the next calendar year; Art. 67 ЗМИП), and documents relevant to tax control as Art. 38 ДОПК provides.
 
 5.6 An accountant who works for a taxpayer by delegation acts under the grant the taxpayer made. The accountant does not go beyond it, does not export the taxpayer's data or delete the account (those the taxpayer does in person), and stops when the grant ends.
 
@@ -66,7 +66,7 @@ Drafting notes: this is an engineering draft (V04), not legal advice. It describ
 
 ## 6. Plans, client slots and fees
 
-6.1 Access is offered in plans. A plan may limit the number of clients an accountant or a firm may work on in a season (a "client slot": the right to work on one client for one season; all returns of that client in that season share one slot). [Plans, slot numbers, season dates, what is free, prices, VAT, billing period and invoicing terms: placeholders. The billing module for plans and checkout is not built in the repository; slot counting is behind a feature flag.]
+6.1 Access is offered in plans. A plan may limit the number of clients an accountant or a firm may work on in a season (a "client slot": the right to work on one client for one season; all returns of that client in that season share one slot). [Plans, slot numbers, season dates, what is free, prices, VAT, billing period and invoicing terms: placeholders. Plans for firms are not built; slot counting is behind a feature flag.]
 
 6.2 If the plan has no free slot, the service tells you before you take a new client; work on clients already holding a slot continues [verify: behaviour at the limit and during the season].
 

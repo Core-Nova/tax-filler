@@ -12,13 +12,13 @@ Drafting notes: everything below describes what the platform does today, taken f
 
 1.1 The service is provided by [company name, legal form, UIC/EIK, registered seat and address of management, address where the business is carried on if different, telephone, e-mail, commercial register entry, VAT registration if any] ("we"). Contact for these terms: [e-mail]. The authority that supervises compliance with consumer law and the Electronic Commerce Act is the Consumer Protection Commission (Комисия за защита на потребителите); for personal data it is the Commission for Personal Data Protection (Комисия за защита на личните данни).
 
-1.2 These terms govern your use of the tax-filler web app, the mobile apps (iOS, Android) and the related interfaces ("the service") by an individual ("you") who prepares a personal annual income tax return, and by the staff of an accounting firm who use the accountant mode. Section 11 adds terms for accounting firms.
+1.2 These terms govern your use of the tax-filler web app, the mobile apps (iOS, Android) and the related interfaces ("the service") by an individual ("you") who prepares a personal annual income tax return, by a person who uses the client portal of an accounting firm, and by the staff of an accounting firm who use the accountant mode. Section 11 adds terms for accounting firms.
 
 1.3 **How the contract is made.** You create an account by (1) entering your e-mail address and a password, (2) reading these terms and the privacy notice, which are shown before you confirm and which you can save or print, (3) confirming with the button to create the account, and (4) confirming your e-mail address. Before step 3 you can see and correct everything you entered. The contract is made in Bulgarian or in English, as you choose. We confirm by e-mail without undue delay that we received your registration. We keep the version of the terms you accepted and the time of acceptance; you can read the version in force at any time in the app. [to check before launch: the sign-up screen shows both texts with save or print before the button, and the confirmation e-mail names the accepted versions; review TOS6]
 
 1.4 Your confirmation in step 3 is an electronic statement. You and we agree that it has the force of a handwritten signature for the acceptance of these terms (Art. 13(4) of the Electronic Documents and Electronic Trust Services Act).
 
-1.5 **Changes to these terms.** We may change these terms only for one of these reasons: a change in the law or in tax rules, a decision or instruction of an authority, a new or changed feature of the service, a security need, or to make the text clearer without changing your rights. We tell you of a change by e-mail and in the app at least 14 days before it applies and say what changes. If you do not agree, you can end the contract free of charge before the change applies or within one month of our notice (Art. 147b of the Consumer Protection Act); we refund any unused prepaid amount. A change ordered by an authority applies as the authority orders. [the e-mail on a change of terms is behind the flag `email.terms_changed`, off today: needed before the first change after launch; review TOS2]
+1.5 **Changes to these terms.** We may change these terms only for one of these reasons: a change in the law or in tax rules, a decision or instruction of an authority, a new or changed feature of the service, a security need, or to make the text clearer without changing your rights. We tell you of a change by e-mail and in the app at least 14 days before it applies and say what changes. If you do not agree, within one month of receiving our notice you may, by written message (for example by e-mail), either end the contract without giving a reason and without owing compensation or a penalty, or continue it under the terms in force before the change (Art. 147b(2) and (3) of the Consumer Protection Act). Until that month has passed you can use the service without accepting the new terms. If you end the contract, we refund the unused prepaid amount. A change ordered by an authority applies as the authority orders. [the flag `email.terms_changed` is on in the prod settings; verify: how long the contract continues under the old terms and whether we may then end it under 12.2, a decision with counsel; review L1-06]
 
 ## 2. What the service does
 
@@ -33,7 +33,7 @@ Drafting notes: everything below describes what the platform does today, taken f
 
 2.2 **We do not file your return for you.** Submission to the NRA is done by you (or the accountant you authorise) in the NRA's own channels, with your own electronic signature or other means the NRA accepts. The service has no function that submits a return to the NRA. If we add one, these terms change first (section 1.5).
 
-2.3 Amounts follow the currency of the tax year: Bulgarian lev (BGN) up to tax year 2025 and euro (EUR) from tax year 2026, at the fixed rate of 1.95583 BGN per EUR. [verify: tax-law item, outside this review: the currency in which a 2025 return filed in 2026 is completed]
+2.3 Amounts follow the currency of the tax year: Bulgarian lev (BGN) up to tax year 2025 and euro (EUR) from tax year 2026, at the fixed rate of 1.95583 BGN per EUR. The return for 2025 is completed in lev, and its tax is paid in euro.
 
 ## 3. What the service is not
 
@@ -41,7 +41,7 @@ Drafting notes: everything below describes what the platform does today, taken f
 
 3.2 The result depends on your answers and documents and on the rules for your tax year. You check the data, the figures and the completed return before you file it, and you file on time (by 30 April of the year after the income year, Art. 53(1) of the Personal Income Tax Act, unless a different deadline applies to you). If your situation is complicated or you are in doubt, ask a qualified accountant or the NRA.
 
-3.3 Some situations the service cannot handle. When it reaches one, it stops and tells you so rather than giving a figure.
+3.3 Some situations the service cannot handle. When it reaches one, it tells you so: it either gives no figure, or shows what is missing from the prepared return and has to be added by you.
 
 ## 4. Your account
 
@@ -59,7 +59,7 @@ Drafting notes: everything below describes what the platform does today, taken f
 
 5.2 You may upload documents that contain data of other people (for example the other parent, a tenant or an employer's staff) only where you need those data for your own tax return. We process them only to prepare your return.
 
-5.3 You can download everything we hold about you as one JSON file ("Download my data") and delete your account yourself. When you delete the account, your tax cases and documents are deleted too and we keep no copy of them (privacy notice, section 6). The law may require you to keep the documents behind your return (Art. 38 of the Tax and Social Insurance Procedure Code), so download what you need before you delete the account.
+5.3 You can download your data as one JSON file ("Download my data") and delete your account yourself. The file does not contain everything yet: section 8 of the privacy notice says what is missing and how to get it from us. When you delete the account, your tax cases and documents are deleted too and we keep no copy of them (privacy notice, section 6). We keep the records of paid plans, payments and refunds after the account is deleted, for the period stated in the privacy notice. The law may require you to keep the documents behind your return (Art. 38 of the Tax and Social Insurance Procedure Code), so download what you need before you delete the account.
 
 ## 6. Accountants acting for you
 
@@ -71,19 +71,19 @@ Drafting notes: everything below describes what the platform does today, taken f
 
 ## 7. Fees, payment and your right of withdrawal
 
-7.1 [Describe the plans, prices with VAT and all taxes and fees, what is free, the payment terms and the term of the contract: not yet defined in the repository. The billing module for plans and checkout is not built; the repository has invoicing for firms and a hosted-checkout adapter with only a test provider.]
+7.1 [Describe the plans, prices with VAT and all taxes and fees, what is free, the payment terms and the term of the contract: not yet defined in the repository. Plans, checkout and withdrawal are built behind a flag; no plan or price is set and there is no real payment provider. Before switching on: a description, the final price with VAT and the term next to the order button, review L1-02 and L1-03.]
 
 7.2 Payments are made on the payment provider's page: [payment provider, placeholder]. We do not receive or store your card number.
 
-7.3 **Right of withdrawal.** As a consumer you may withdraw from a contract made at a distance within 14 days of the day it was made, without giving a reason and without any cost except those stated below (Art. 50 of the Consumer Protection Act). To withdraw, use the function "Withdraw from the contract here" in your account settings, or send us a clear statement (for example by e-mail to [e-mail]); you may use the model form in Annex 1 [the withdrawal function, Art. 52a of the Consumer Protection Act, is not built yet: needed before the first paid plan]. We confirm receipt on a durable medium. We refund every payment within 14 days of receiving your withdrawal, by the means you paid with.
+7.3 **Right of withdrawal.** As a consumer you may withdraw from a contract made at a distance within 14 days of the day it was made, without giving a reason and without any cost except those stated below (Art. 50 of the Consumer Protection Act). To withdraw, use the function "Withdraw from the contract here" in your account settings, or send us a clear statement (for example by e-mail to [e-mail]); you may use the model form in Annex 1 [the function is built, behind the flag `billing.withdrawal`, off today; see review L1-05 before switching it on]. We confirm receipt on a durable medium. We refund every payment within 14 days of receiving your withdrawal, by the means you paid with.
 
-7.4 **When paid work starts at once.** If you ask us to start a paid service (for example preparing the return of a paid plan) during the withdrawal period, we ask before payment for (a) your express request that we start at once and (b) your confirmation that you lose the right of withdrawal once we have performed the service in full. If you withdraw after asking us to start, you pay the part of the price that matches what we performed until you told us (Art. 55(5) of the Consumer Protection Act). Once the service has been performed in full with your request and confirmation, the right of withdrawal ends (Art. 57, item 1, of the Consumer Protection Act). We confirm your request and confirmation on a durable medium.
+7.4 **When paid work starts at once.** If you ask us to start a paid service (for example preparing the return of a paid plan) during the withdrawal period, we ask before payment for (a) your express request that we start at once and (b) your confirmation that you lose the right of withdrawal once we have performed the service in full. If you withdraw after asking us to start, you pay the part of the price that matches what we performed until you told us (Art. 55(5) of the Consumer Protection Act). Once the service has been performed in full with your request and confirmation, the right of withdrawal ends (Art. 57, item 1, of the Consumer Protection Act). The service has been performed in full when everything the plan includes has been provided: for a plan for one return, when the return for the chosen year is prepared and available to download; for a plan for a period, when the period ends [the code today takes any prepared return as full performance of every plan: to be fixed before switching it on; review L1-05]. We confirm your request and confirmation on a durable medium.
 
 7.5 The service as delivered must match these terms and the description in the app. You have the statutory rights for digital services that are not in conformity (the Act on the Supply of Digital Content and Digital Services and on the Sale of Goods), which these terms do not limit.
 
 ## 8. Acceptable use
 
-You may not: use the service for anything other than preparing a tax return for yourself or someone you are entitled to act for; try to get into other people's accounts or data; upload malware or unlawful content; overload or probe the service (rate limits apply, for example three data exports per hour); copy or resell the service; use automated means to bypass limits.
+You may not: use the service for anything other than preparing a tax return for yourself or someone you are entitled to act for, or using your firm's portal as intended; try to get into other people's accounts or data; upload malware or unlawful content; overload or probe the service (rate limits apply, for example three data exports per hour); copy or resell the service; use automated means to bypass limits.
 
 ## 9. Availability and changes to the service
 
@@ -111,7 +111,7 @@ You may not: use the service for anything other than preparing a tax return for 
 
 12.1 You can stop at any time and delete your account (privacy notice, "Your rights"). We delete your data as described there, except what the law makes us keep.
 
-12.2 We may suspend or close an account at once for a serious breach of these terms, or where needed for security or to comply with law or an order of an authority, and we tell you why unless the law forbids it. In other cases we give you at least 30 days' notice. We refund the unused part of any prepaid amount, unless the account was closed for your serious breach.
+12.2 We may suspend or close an account at once for a serious breach of these terms, or where needed for security or to comply with law or an order of an authority, and we tell you why unless the law forbids it. In other cases we give you at least 30 days' notice. We refund the unused part of any prepaid amount. This does not affect our right to claim compensation for damage actually caused under the general rules.
 
 ## 13. Intellectual property
 
@@ -136,8 +136,12 @@ The service, its software, texts, rule packs and design belong to us or our lice
 (Fill in and send this form only if you want to withdraw from the contract.)
 
 - To: [company name, address, e-mail]
-- I hereby give notice that I withdraw from my contract for the following service: [ ]
-- Ordered on / made on: [ ]
-- Name of the consumer: [ ]
-- E-mail address of the account: [ ]
+- I/We(1) hereby give notice that I/we(1) withdraw from my/our(1) contract for the provision of the following service(1): [ ]
+- Ordered on(1)/received on(1): [ ]
+- Name of the consumer(s): [ ]
+- Address of the consumer(s): [ ]
+- Signature of the consumer(s) (only if this form is on paper): [ ]
 - Date: [ ]
+- Optional: e-mail address of the account [ ]
+
+(1) Delete as appropriate.

@@ -28,11 +28,11 @@ Drafting notes: this is an engineering draft (V04), not legal advice. The intern
 
 ## 3. Categories of data and data subjects
 
-3.1 Data subjects: (a) the controller's clients who are taxpayers; (b) other persons named in clients' documents (for example a spouse, children, a tenant, an employer's staff); (c) clients' contacts and portal users (directors, owners, accounting contacts, payroll and billing contacts); (d) the controller's members and staff; (e) beneficial owners and other persons in anti-money-laundering files.
+3.1 Data subjects: (a) the controller's clients who are taxpayers; (b) other persons named in clients' documents (for example a spouse, children, a tenant, an employer's staff); (c) clients' contacts and portal users (directors, owners, accounting contacts, payroll and billing contacts); (d) the controller's members and staff; (e) beneficial owners and other persons in anti-money-laundering files; (f) employees and civil contractors of the clients; (g) prospective clients and persons related to clients; (h) counterparties in accounting records and bank statements.
 
-3.2 Categories of data: identification and contact data (name, e-mail, phone, address); personal identification numbers (ЕГН/ЛНЧ); tax data (income, reliefs, answers in the interview, computations, returns); bank data (IBAN, statements); documents and their extracted values; messages and conversations between the firm and clients; anti-money-laundering risk answers and ownership data; engagement, fee, invoice and payment data; account, role and access-log data of members; device push tokens.
+3.2 Categories of data: identification and contact data (name, e-mail, phone, address); personal identification numbers (ЕГН/ЛНЧ); tax data (income, reliefs, answers in the interview, computations, returns); bank data (IBAN, statements); documents and their extracted values; messages and conversations between the firm and clients; anti-money-laundering risk answers and ownership data; engagement, fee, invoice and payment data; account, role and access-log data of members; device push tokens; employment and civil contracts, pay, deductions, absences, payslips and social security declarations; accounting records and bank movements; powers of attorney, a typed name as signature and a hash of the IP address; working time, workload and absences of the firm's members.
 
-3.3 Special categories: tax documents may reveal health data (for example a disability decision), and family or other special-category data. The controller must not ask for more than it needs and needs its own basis under Art. 9(2) GDPR for special-category data (for example the client's explicit consent for a disability decision). Anti-money-laundering files are not meant to hold data on criminal convictions or offences; where the controller must record such data, it does so only as Art. 10 GDPR and the Anti-Money Laundering Measures Act allow.
+3.3 Special categories: tax documents may reveal health data (for example a disability decision), and family or other special-category data. The controller must not ask for more than it needs and needs its own basis under Art. 9(2) GDPR for special-category data (for example the client's explicit consent for a disability decision). Payroll data show absence through illness and reduced working capacity. The basis is normally the employer's duties under employment and social security law (Art. 9(2)(b) GDPR); no diagnosis is entered. Anti-money-laundering files are not meant to hold data on criminal convictions or offences; where the controller must record such data, it does so only as Art. 10 GDPR and the Anti-Money Laundering Measures Act allow.
 
 ## 4. Processor's obligations
 
@@ -60,13 +60,13 @@ The controller guarantees that it has a lawful basis for the processing, informe
 
 5.1 The controller gives a general written authorisation (Art. 28(2) GDPR) for the sub-processors in the list below, with the right to object to changes under 5.3. Our own database, object storage, message bus, cache, page statistics and error tracking are software we run in our own hosting environment and are not separate vendors.
 
-| Sub-processor                                             | What for                                 | Data                                              | Location and safeguard                                  |
-| --------------------------------------------------------- | ---------------------------------------- | ------------------------------------------------- | ------------------------------------------------------- |
-| [Hosting / cloud provider, placeholder; none chosen]      | Servers, storage, backups                | All data                                          | [EU region; processing agreement: to be filled in]      |
-| [E-mail delivery provider, placeholder; SMTP]             | Invitations, reminders and firm messages | Recipient address and the message                 | [EU region; agreement: to be filled in]                 |
-| Expo push notification service                            | Push messages to the mobile app          | Device push token and a short message with a link | United States; EU-US Data Privacy Framework (section 9) |
-| [Payment provider, placeholder; only a test provider yet] | Checkout and payment of invoices         | Payment reference and amount                      | [location; agreement: to be filled in]                  |
-| [SMS and Viber provider, placeholder; not chosen]         | Codes and reminders, if introduced       | Phone number and short text                       | [location; agreement: to be filled in]                  |
+| Sub-processor                                             | What for                                                | Data                                              | Location and safeguard                                  |
+| --------------------------------------------------------- | ------------------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------- |
+| [Hosting / cloud provider, placeholder; none chosen]      | Servers, storage, backups                               | All data                                          | [EU region; processing agreement: to be filled in]      |
+| [E-mail delivery provider, placeholder; SMTP]             | Invitations, reminders, incoming and outgoing firm mail | Recipient address and the message                 | [EU region; agreement: to be filled in]                 |
+| Expo push notification service                            | Push messages to the mobile app                         | Device push token and a short message with a link | United States; EU-US Data Privacy Framework (section 9) |
+| [Payment provider, placeholder; only a test provider yet] | Checkout and payment of invoices                        | Payment reference and amount                      | [location; agreement: to be filled in]                  |
+| [SMS and Viber provider, placeholder; not chosen]         | Codes and reminders, if introduced                      | Phone number and short text                       | [location; agreement: to be filled in]                  |
 
 5.2 We bind each sub-processor by a contract with the same data protection duties as this addendum, and remain liable to the controller for its performance (Art. 28(4)).
 
@@ -116,7 +116,7 @@ The controller guarantees that it has a lawful basis for the processing, informe
 
 10.1 At the end of the agreement, or on the controller's request for a client that leaves, the controller chooses within [30] days to receive its data in a machine-readable format (a JSON export and the original documents) or to have them deleted. The service's offboarding and hand-over functions are the normal way to do this for a client.
 
-10.2 After that period we delete the data from the live systems and, as far as the system allows, from backups within [period; verify]. A copy of the data is kept only where Union or Member State law requires it, for that period, and protected. [verify: how long backups keep deleted data; the repository has no way to erase one person from existing backups]
+10.2 After that period we delete the data from the live systems and, as far as the system allows, from backups within [period; verify]. A copy of the data is kept only where Union or Member State law requires it, for that period, and protected. [verify: how long backups keep deleted data; the repository has no way to erase one person from existing backups] [before the first firm signs: the service cannot yet delete a whole firm or client group; until then the deletion is done by hand under a recorded procedure for every service, or the function is built; review L2-01]
 
 10.3 On request we confirm the deletion in writing.
 
