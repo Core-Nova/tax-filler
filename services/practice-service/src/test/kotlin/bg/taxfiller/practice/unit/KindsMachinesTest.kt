@@ -129,7 +129,13 @@ class KindsMachinesTest {
         m.targetOf("active", "revoke") shouldBe "revoked"
         m.targetOf("revoked", "prepare") shouldBe "draft"
         m.targetOf("draft", "register") shouldBe null
-        m.targetOf("signed", "revoke") shouldBe null
+        m.targetOf("draft", "revoke") shouldBe null
+        listOf("signing", "signed", "active", "renewing").forEach {
+            m.targetOf(it, "revoke") shouldBe "revoked"
+            m.targetOf(it, "withdraw") shouldBe null
+            PoaKind.clientMoves.targetOf(it, "withdraw") shouldBe "revoked"
+        }
+        PoaKind.clientMoves.targetOf("draft", "withdraw") shouldBe null
     }
 
     @Test
@@ -137,11 +143,11 @@ class KindsMachinesTest {
         val ctx = contextOf(member(roles = arrayOf("partner")), aRecord("signing"))
         PoaKind.machine
             .actions("signing", ctx) { true }
-            .single()
+            .first { it.key == "sign" }
             .input shouldBe listOf("signedOn")
         PoaKind.machine
             .actions("renewing", ctx) { true }
-            .single()
+            .first { it.key == "renewed" }
             .input shouldBe listOf("signedOn", "expiresOn")
         PoaKind.extraSortKeys shouldBe setOf("expiresOn")
     }

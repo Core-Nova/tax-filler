@@ -17,7 +17,6 @@ import bg.taxfiller.practice.service.IndividualProposalService
 import bg.taxfiller.practice.service.NewsConsentParts
 import bg.taxfiller.practice.service.NewsConsentService
 import bg.taxfiller.practice.service.PortalAccessAnnouncer
-import bg.taxfiller.practice.service.PortalPoaService
 import bg.taxfiller.practice.service.PublicPageParts
 import bg.taxfiller.practice.service.PublicPageService
 import bg.taxfiller.practice.service.RecordCommandService
@@ -43,8 +42,8 @@ private val SIGNUP_READ_TIMEOUT: Duration = Duration.ofSeconds(5)
 
 /**
  * The individual client journey in practice-service: the firm's public page and the individual proposal (AF56, AF62,
- * `portal.public_page`), the self sign-up consumer and its identity read (AF56, `portal.self_signup`), and the portal's
- * powers of attorney with the notices to sign (AF59, `portal.journey`).
+ * `portal.public_page`), the self sign-up consumer and its identity read (AF56, `portal.self_signup`), and the notices to
+ * sign (AF59, `portal.journey`; the powers of attorney themselves are in [PoaTextConfig]).
  */
 @Configuration
 class PublicPageConfig {
@@ -89,15 +88,6 @@ class PublicPageConfig {
         events: PracticeEventRecorder,
         flags: FeatureFlags,
     ): SigningNotices = SigningNotices(signers, events, flags)
-
-    @Bean
-    fun portalPoaService(
-        core: RecordCore,
-        signers: JdbcPortalSigners,
-        events: PracticeEventRecorder,
-        flags: FeatureFlags,
-        guard: PermissionGuard,
-    ): PortalPoaService = PortalPoaService(core, signers, events, flags, guard)
 
     @Bean
     @Suppress("LongParameterList") // wiring: every collaborator is a bean

@@ -454,7 +454,7 @@ channels:
   practiceProposalSigned:
     address: practice.proposal.signed.v1
     description: |
-      A client signed a proposal; work-service makes one job per engagement listed in `engagements` (AX07). Published by practice-service through its outbox (AX06). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+      A client signed a proposal; work-service makes one job per engagement listed in `engagements` (AX07). When the client is a private person who did not ask for an early start, it is published once the withdrawal period has ended, not at the signature, and never when they withdrew before that (V44). Published by practice-service through its outbox (AX06). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/PracticeProposalSigned' }
   practicePoaSigned:

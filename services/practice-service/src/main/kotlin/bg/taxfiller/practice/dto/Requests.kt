@@ -1,6 +1,7 @@
 package bg.taxfiller.practice.dto
 
 import com.fasterxml.jackson.annotation.JsonInclude
+import jakarta.validation.Valid
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.NotEmpty
 import jakarta.validation.constraints.Pattern
@@ -193,6 +194,10 @@ data class AcceptProposalRequest(
     @field:Size(max = 120) val signerName: String? = null,
     @field:Size(max = 64) val contentHash: String? = null,
     @field:Size(max = 64) val ipHash: String? = null,
+    /** V44, a private person only: the hash of the consumer information shown, and the early-start statements (both or none). */
+    @field:Size(max = 64) val consumerInformationHash: String? = null,
+    @field:Valid val expressRequest: ConsumerTextConsent? = null,
+    @field:Valid val withdrawalAcknowledgement: ConsumerTextConsent? = null,
 )
 
 /** `DeclineProposalRequest` (AF32): why the client says no (required, at most 500 characters). */

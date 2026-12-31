@@ -11,4 +11,7 @@ data class AcceptProposalRequest(
     val signerName: String,
     val contentHash: String,
     val ipHash: String? = null,
+    val consumerInformationHash: String? = null,
+    val expressRequest: ConsumerTextConsent? = null,
+    val withdrawalAcknowledgement: ConsumerTextConsent? = null,
 )

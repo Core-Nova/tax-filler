@@ -34,6 +34,9 @@ object FeeTerms {
     private val VARIABLE = setOf(PER_HOUR, "per_employee", "per_return", PERCENTAGE)
     private val FIELDS = listOf(FEE_UNIT, MINIMUM_FEE, PERCENT, PERCENT_OF, DOCUMENT_BANDS)
 
+    /** Whether the price of [line] depends on a quantity nobody knows yet. */
+    fun isVariable(line: JsonNode): Boolean = unitOf(line) in VARIABLE
+
     /** Whether a minimum may stand beside the unit: only where the sum depends on a quantity. */
     fun takesMinimum(unit: String): Boolean = unit in WIDER || unit == PER_HOUR
 

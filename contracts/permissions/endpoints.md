@@ -1361,11 +1361,18 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/v1/portal/clients/{id}/proposals` | `portal.read` | @Requires |
 | GET | `/v1/portal/proposals/{id}` | `portal.read` | @Requires |
 | POST | `/v1/portal/proposals/{id}/accept` | `portal.sign` | @Requires |
+| GET | `/v1/portal/proposals/{id}/contract` | `portal.read` | @Requires |
+| POST | `/v1/portal/proposals/{id}/withdrawal` | `portal.sign` | @Requires |
+| GET | `/v1/proposals/{id}/consumer-contract` | `client.read` | @Requires |
+| POST | `/v1/proposals/{id}/consumer-contract/settlement` | `proposal.write` | @Requires |
 | POST | `/v1/portal/proposals/{id}/decline` | `portal.sign` | @Requires |
 | GET | `/v1/portal/news-consent` | `portal.read`; decided in the service (the client group is a query parameter) | @DecidedInService |
 | PUT | `/v1/portal/news-consent` | `portal.read`; decided in the service (the client group is a query parameter); the consent is her own | @DecidedInService |
 | GET | `/v1/portal/poas` | `portal.read`; decided in the service (the client group is a query parameter) | @DecidedInService |
-| POST | `/v1/portal/poas/{id}/sign` | `portal.sign` | @Requires |
+| POST | `/v1/portal/poas/{id}/approve` | `portal.sign` | @Requires |
+| GET | `/v1/portal/poas/{id}/copy` | `portal.read` | @Requires |
+| POST | `/v1/portal/poas/{id}/withdraw` | `portal.sign` | @Requires |
+| GET | `/v1/poas/{id}/text` | `client.read` | @Requires |
 | POST | `/v1/proposals/{id}/sign-callback` | none (provider callback, signature checked) | @NoPermission |
 | GET | `/v1/poas` | `client.read` | @Requires |
 | POST | `/v1/poas` | `poa.write` | @Requires |
@@ -1410,6 +1417,8 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | PATCH | `/v1/related-people/{id}` | `client.write` | @Requires |
 | POST | `/v1/related-people/{id}/transitions` | `client.write` | @Requires |
 | GET | `/v1/related-people/{id}/history` | `client.read` | @Requires |
+| GET | `/v1/firm-legal-details` | `firm.read` | @Requires |
+| PUT | `/v1/firm-legal-details` | `firm.manage` | @Requires |
 | GET | `/v1/firm-branding` | `firm.read` | @Requires |
 | PUT | `/v1/firm-branding` | `firm.manage` | @Requires |
 | PUT | `/v1/firm-branding/logo` | `firm.manage` | @Requires |

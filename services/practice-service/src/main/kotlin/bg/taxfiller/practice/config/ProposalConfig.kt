@@ -10,6 +10,8 @@ import bg.taxfiller.practice.model.RecordDataShape
 import bg.taxfiller.practice.repository.JdbcSignatureRepository
 import bg.taxfiller.practice.repository.SignatureStore
 import bg.taxfiller.practice.service.ClientActivation
+import bg.taxfiller.practice.service.ConsumerContractService
+import bg.taxfiller.practice.service.ConsumerInformationService
 import bg.taxfiller.practice.service.EngagementEvents
 import bg.taxfiller.practice.service.EngagementFactory
 import bg.taxfiller.practice.service.FeeLetterIssuing
@@ -48,7 +50,8 @@ class ProposalConfig {
         flags: FeatureFlags,
         letters: FeeLetterIssuing,
         notices: SigningNotices,
-    ): ProposalSendService = ProposalSendService(core, provider, signatures, events, flags, SendFollowUps(letters, notices))
+        consumers: ConsumerInformationService,
+    ): ProposalSendService = ProposalSendService(core, provider, signatures, events, flags, SendFollowUps(letters, notices, consumers))
 
     @Bean
     fun engagementFactory(
@@ -85,5 +88,6 @@ class ProposalConfig {
         inbox: SignatureInbox,
         flags: FeatureFlags,
         effects: SigningEffects,
-    ): ProposalSigningService = ProposalSigningService(core, inbox, flags, effects)
+        consumers: ConsumerContractService,
+    ): ProposalSigningService = ProposalSigningService(core, inbox, flags, effects, consumers)
 }

@@ -25,4 +25,5 @@ data class PortalProposal(
     val open: Boolean,
     val signerName: String? = null,
     val acceptedAt: Instant? = null,
+    val consumer: ConsumerBlock? = null,
 )

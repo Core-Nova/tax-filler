@@ -193,6 +193,9 @@ data class ProposalData(
     val contentHash: String? = null,
     val viewedAt: Instant? = null,
     val declineReason: String? = null,
+    /** V44, set by the server: the consumer information it was sent with (a private person), and when the person withdrew. */
+    val consumerInformationId: UUID? = null,
+    val consumerWithdrawnAt: Instant? = null,
 )
 
 /** `PoaData`: a power of attorney of an entity, with its dates and the scanned original in document-service. */
@@ -212,6 +215,12 @@ data class PoaData(
     @field:Size(max = 3) val capabilities: List<String>? = null,
     /** AF59: the proposal it was drafted with (the individual proposal), set by the server; the notice to sign links it. */
     val proposalId: UUID? = null,
+    /** V45: the full name of the member who holds it, for the text the client reads; only with [holderKind] member. */
+    @field:Size(max = 120) @field:Pattern(regexp = ONE_LINE) val holderName: String? = null,
+    /** V45, set by the server: when the client approved the full text online, withdrew the power, and when it was prepared again. */
+    val approvedAt: Instant? = null,
+    val withdrawnAt: Instant? = null,
+    val preparedAt: Instant? = null,
 )
 
 /** `KepData`: a KEP certificate of a member (account id) or a contact, with its expiry. `holderKind` defaults to member. */
@@ -326,6 +335,8 @@ data class PortalProposalData(
     val open: Boolean,
     val signerName: String?,
     val acceptedAt: Instant?,
+    /** V44: only for a client group that is a private person. */
+    val consumer: ConsumerBlockBody? = null,
 )
 
 /** `PortalProposalPage`: the proposals of one client group for the portal, newest first. */

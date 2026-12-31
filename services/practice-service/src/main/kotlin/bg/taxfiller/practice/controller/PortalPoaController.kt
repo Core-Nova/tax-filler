@@ -1,10 +1,11 @@
 package bg.taxfiller.practice.controller
 
+import bg.taxfiller.practice.dto.ApprovePoaRequest
+import bg.taxfiller.practice.dto.PoaCopyBody
+import bg.taxfiller.practice.dto.PoaTextViewBody
 import bg.taxfiller.practice.dto.PortalPoaBody
 import bg.taxfiller.practice.dto.PortalPoaPage
-import bg.taxfiller.practice.dto.SignPoaRequest
-import bg.taxfiller.practice.mapper.PublicPageMapper
-import bg.taxfiller.practice.model.PoaSignCommand
+import bg.taxfiller.practice.mapper.PoaMapper
 import bg.taxfiller.practice.service.PortalPoaService
 import bg.taxfiller.security.Principal
 import bg.taxfiller.security.authz.DecidedInService
@@ -19,8 +20,8 @@ import org.springframework.web.bind.annotation.RestController
 import java.util.UUID
 
 /**
- * The client's side of a power of attorney (AF59, flag `portal.journey`; off: 404): the list for one client group and
- * the acceptance with a simple e-signature by a portal contact with `sign`.
+ * The full text of a power of attorney (AF59, V45; flag `portal.journey`; off: 404): the client reads, approves (not a
+ * signature), keeps a copy and withdraws; a member of the firm reads the same text and its approval.
  */
 @RestController
 class PortalPoaController(
@@ -32,16 +33,34 @@ class PortalPoaController(
     fun list(
         principal: Principal,
         @RequestParam("client") client: UUID,
-    ): PortalPoaPage = PortalPoaPage(poas.list(records.mapper.caller(principal), client).map(PublicPageMapper::poa))
+    ): PortalPoaPage = PortalPoaPage(poas.list(records.mapper.caller(principal), client).map(PoaMapper::portal))
 
-    @PostMapping("/portal/poas/{id}/sign")
+    @PostMapping("/portal/poas/{id}/approve")
     @Requires("portal.sign", resource = "poa")
-    fun sign(
+    fun approve(
         principal: Principal,
         @PathVariable id: UUID,
-        @Valid @RequestBody body: SignPoaRequest,
-    ): PortalPoaBody {
-        val command = PoaSignCommand(body.signerName, body.consent, body.contentHash, body.ipHash)
-        return PublicPageMapper.poa(poas.sign(records.mapper.caller(principal), id, command))
-    }
+        @Valid @RequestBody body: ApprovePoaRequest,
+    ): PortalPoaBody = PoaMapper.portal(poas.approve(records.mapper.caller(principal), id, PoaMapper.command(body)))
+
+    @GetMapping("/portal/poas/{id}/copy")
+    @Requires("portal.read", resource = "poa")
+    fun copy(
+        principal: Principal,
+        @PathVariable id: UUID,
+    ): PoaCopyBody = PoaMapper.copy(poas.copy(records.mapper.caller(principal), id))
+
+    @PostMapping("/portal/poas/{id}/withdraw")
+    @Requires("portal.sign", resource = "poa")
+    fun withdraw(
+        principal: Principal,
+        @PathVariable id: UUID,
+    ): PortalPoaBody = PoaMapper.portal(poas.withdraw(records.mapper.caller(principal), id))
+
+    @GetMapping("/poas/{id}/text")
+    @Requires("client.read", resource = "poa")
+    fun text(
+        principal: Principal,
+        @PathVariable id: UUID,
+    ): PoaTextViewBody = PoaMapper.view(poas.textFor(records.mapper.caller(principal), id))
 }

@@ -15,6 +15,7 @@ import bg.taxfiller.records.HistoryKind
 import bg.taxfiller.records.HistoryLine
 import bg.taxfiller.records.RecordRef
 import bg.taxfiller.web.NotFoundException
+import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
 
@@ -37,7 +38,20 @@ data class SigningEffects(
     val engagements: EngagementFactory,
     val activation: ClientActivation,
     val events: PracticeEventRecorder,
-)
+) {
+    /**
+     * Starts the work of a signed [proposal]: its engagements and `practice.proposal.signed.v1`, from which work-service
+     * makes the jobs. For a consumer's contract that waited (V44) nothing starts before [notBefore].
+     */
+    fun begin(
+        proposal: StoredRecord,
+        signedOn: LocalDate,
+        notBefore: LocalDate? = null,
+    ) {
+        val made = engagements.fromProposal(proposal, signedOn, notBefore)
+        events.proposalSigned(proposal.firmId, null, proposal.id, proposal.clientId, made)
+    }
+}
 
 /**
  * The e-signature provider's callback (no firm token). The signature is verified before anything is read (401
@@ -45,13 +59,15 @@ data class SigningEffects(
  * decides like everywhere else (404 when off). In the firm's transaction: a repeated event id changes nothing; the
  * proposal moves (`viewed`, `signed`, `declined`, else 409 `transition_not_allowed`), a history line names the
  * signer (the recipient contact). A signature locks the proposal (`proposal_signed`), makes its engagements, makes a
- * prospect a client and announces `practice.proposal.signed.v1`, which work-service turns into jobs.
+ * prospect a client and announces `practice.proposal.signed.v1`, which work-service turns into jobs. V44: for a private
+ * person who did not ask for an early start, the engagements and that event wait until the withdrawal period has ended.
  */
 class ProposalSigningService(
     core: RecordCore,
     inbox: SignatureInbox,
     private val flags: FeatureFlags,
     private val effects: SigningEffects,
+    private val consumers: ConsumerContractService,
 ) {
     private val provider = inbox.provider
     private val callbacks = inbox.reader
@@ -94,16 +110,16 @@ class ProposalSigningService(
             HistoryLine(now, signer, HistoryKind.TRANSITION, from = current.status, to = move.to),
         )
         signatures.addEvent(SignatureEventRow(firmId, outcome.eventId, proposalId, outcome.outcome, outcome.documentRef, now))
-        if (move.to == ProposalKind.SIGNED) signed(updated, LocalDate.ofInstant(signedAt, clock.zone))
+        if (move.to == ProposalKind.SIGNED) signed(updated, signedAt)
     }
 
     private fun signed(
         proposal: StoredRecord,
-        signedOn: LocalDate,
+        signedAt: Instant,
     ) {
-        val engagements = effects.engagements.fromProposal(proposal, signedOn)
+        val waits = consumers.waitsAfterSigning(proposal, signedAt)
+        if (!waits) effects.begin(proposal, LocalDate.ofInstant(signedAt, clock.zone))
         effects.activation.activate(proposal.firmId, proposal.clientId, Actor.SYSTEM)
-        effects.events.proposalSigned(proposal.firmId, null, proposal.id, proposal.clientId, engagements)
     }
 
     private fun targetOf(outcome: String): String =

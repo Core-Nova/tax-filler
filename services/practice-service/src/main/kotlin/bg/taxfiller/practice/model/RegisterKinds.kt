@@ -7,7 +7,8 @@ import java.util.UUID
 
 /**
  * Power of attorney (demo `LIFE.poa`): prepared (`draft`), with the client to sign (`signing`), signed, registered with
- * the authority (`active`), renewal with the client (`renewing`), revoked. Signing and registering take their date as
+ * the authority (`active`), renewal with the client (`renewing`), revoked (V45: from every status after `draft`). V45: the
+ * client's online approval of the full text is not a signature, so the power stays `signing` with [APPROVED_AT]. Signing and registering take their date as
  * input (default today); a renewal takes the new expiry. Whether a power of attorney must carry a qualified electronic
  * signature (or a notary's certification) for the authority it is given to is `[verify]`: the firm records what was
  * done, the service decides nothing about it.
@@ -31,29 +32,56 @@ object PoaKind : RecordKind {
 
     /** AF59: the proposal it was drafted with, set by the server. */
     const val PROPOSAL_ID = "proposalId"
-    override val readOnlyFields = setOf(PROPOSAL_ID)
+
+    /** V45, set by the server: the client approved the full text; withdrew the power; it was prepared again. */
+    const val APPROVED_AT = "approvedAt"
+    const val WITHDRAWN_AT = "withdrawnAt"
+    const val PREPARED_AT = "preparedAt"
+    override val readOnlyFields = setOf(PROPOSAL_ID, APPROVED_AT, WITHDRAWN_AT, PREPARED_AT)
+
+    /** The key of the client's own move ([clientMoves]). */
+    const val WITHDRAW = "withdraw"
+
+    private val tones =
+        mapOf(
+            DRAFT to Tone.NEUTRAL,
+            SIGNING to Tone.WARNING,
+            SIGNED to Tone.INFO,
+            ACTIVE to Tone.SUCCESS,
+            RENEWING to Tone.WARNING,
+            REVOKED to Tone.NEUTRAL,
+        )
+
+    /** V45: a power the client may still withdraw, or the firm revoke because the client told it so. */
+    private val GIVEN = setOf(SIGNING, SIGNED, ACTIVE, RENEWING)
 
     override val machine =
         StateMachine<TransitionContext>(
             type,
-            mapOf(
-                DRAFT to Tone.NEUTRAL,
-                SIGNING to Tone.WARNING,
-                SIGNED to Tone.INFO,
-                ACTIVE to Tone.SUCCESS,
-                RENEWING to Tone.WARNING,
-                REVOKED to Tone.NEUTRAL,
-            ),
+            tones,
             listOf(
                 Transition("send", setOf(DRAFT), SIGNING, PracticePermissions.POA_WRITE),
                 Transition("sign", setOf(SIGNING), SIGNED, PracticePermissions.POA_WRITE, listOf(SIGNED_ON)),
                 Transition("register", setOf(SIGNED), ACTIVE, PracticePermissions.POA_WRITE, listOf(REGISTERED_ON)),
                 Transition("renew", setOf(ACTIVE), RENEWING, PracticePermissions.POA_WRITE),
                 Transition("renewed", setOf(RENEWING), ACTIVE, PracticePermissions.POA_WRITE, listOf(SIGNED_ON, EXPIRES_ON)),
-                Transition("revoke", setOf(ACTIVE), REVOKED, PracticePermissions.POA_WRITE),
+                Transition("revoke", GIVEN, REVOKED, PracticePermissions.POA_WRITE),
                 Transition("prepare", setOf(REVOKED), DRAFT, PracticePermissions.POA_WRITE),
             ),
         )
+
+    private const val CLIENT_WITHDRAWAL = "the client's withdrawal in the portal"
+
+    /** V45: the client withdraws in the portal, at any time (`PortalPoaService`); no member makes this move. */
+    val clientMoves =
+        StateMachine<Unit>(
+            type,
+            tones,
+            listOf(Transition(WITHDRAW, GIVEN, REVOKED, PracticePermissions.PORTAL_SIGN, automatic = CLIENT_WITHDRAWAL)),
+            isSystem = { true },
+        )
+
+    override val otherMoves get() = listOf(clientMoves)
 }
 
 /**

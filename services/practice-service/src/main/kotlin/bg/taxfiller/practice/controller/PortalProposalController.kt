@@ -8,6 +8,7 @@ import bg.taxfiller.practice.dto.PortalProposalPage
 import bg.taxfiller.practice.dto.ProposalData
 import bg.taxfiller.practice.mapper.PortalProposalMapper
 import bg.taxfiller.practice.model.AcceptCommand
+import bg.taxfiller.practice.model.ConsumerAcceptance
 import bg.taxfiller.practice.service.ProposalAcceptanceService
 import bg.taxfiller.practice.service.ProposalFeeChangeService
 import bg.taxfiller.records.RecordEnvelope
@@ -59,7 +60,13 @@ class PortalProposalController(
         @PathVariable id: UUID,
         @Valid @RequestBody body: AcceptProposalRequest,
     ): PortalProposalData {
-        val command = AcceptCommand(body.signerName, body.consent, body.contentHash, body.ipHash)
+        val consumer =
+            ConsumerAcceptance(
+                body.consumerInformationHash,
+                body.expressRequest?.textVersion,
+                body.withdrawalAcknowledgement?.textVersion,
+            )
+        val command = AcceptCommand(body.signerName, body.consent, body.contentHash, body.ipHash, consumer)
         return mapper.map(acceptance.accept(records.mapper.caller(principal), id, command))
     }
 

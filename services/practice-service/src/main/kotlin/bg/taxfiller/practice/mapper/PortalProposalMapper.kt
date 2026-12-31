@@ -27,6 +27,7 @@ class PortalProposalMapper(
             open = proposal.open,
             signerName = proposal.signerName,
             acceptedAt = proposal.acceptedAt,
+            consumer = proposal.consumer?.let(ConsumerMapper::block),
         )
     }
 }

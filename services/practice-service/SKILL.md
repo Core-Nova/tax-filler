@@ -30,7 +30,7 @@ springdoc sees with it). Events: `practice.*` and the identity member events in
 | engagement (`engagement`) | active → ended `end` (input `endDate`, default `to` or today). Entity and service immutable; service must be `live`; fee in the currency of `from`'s year (`wrong_currency`); `proposalId` set by the server; from a proposal not deleted (`from_proposal`) | `client.write` |
 | proposal (`proposal`) | draft → sent (`/send`, a command), sent → viewed / signed / declined (provider callback); `withdraw`, `decline` (sent, viewed), `reopen` (declined, withdrawn → draft). Sent and viewed lock with `proposal_sent` (moves still work), signed with `proposal_signed` for good | `proposal.write` |
 
-| power of attorney (`poa`) | draft → signing `send`, signing → signed `sign` (input `signedOn`, default today; `practice.poa.signed.v1`), signed → active `register` (input `registeredOn`), active → renewing `renew`, renewing → active `renewed` (inputs `signedOn`, `expiresOn`), active → revoked `revoke`, revoked → draft `prepare`. Of an entity of the client; `expiresOn` after `signedOn` (`before_signed`); only a draft is deleted (`not_draft`) | `poa.write` |
+| power of attorney (`poa`) | draft → signing `send`, signing → signed `sign` (input `signedOn`, default today; `practice.poa.signed.v1`), signed → active `register` (input `registeredOn`), active → renewing `renew`, renewing → active `renewed` (inputs `signedOn`, `expiresOn`), signing, signed, active or renewing → revoked `revoke` (V45; the client withdraws in the portal by `clientMoves`), revoked → draft `prepare`. Of an entity of the client; `expiresOn` after `signedOn` (`before_signed`); only a draft is deleted (`not_draft`) | `poa.write` |
 | KEP certificate (`kep`) | valid → ordered `order`, ordered → valid `install` (input `expiresOn`, required and later than the old one: `not_later`). One per holder (409 `duplicate`); holder and `holderKind` (default `member`) immutable. A member's certificate is firm-wide (`client_id = id`, no `client` in the resource; the member id is not checked here, the service keeps no member list); a contact's belongs to the contact's client group (restricted clients hide it) | `poa.write` |
 | intake form (`intake_form`, table `intake_form`) | draft → sent `send` (`sentAt`), sent → draft `recall`, sent → submitted `submit` (`submittedAt`), submitted → sent `reopen`. Answers in `data.answers`: text (≤ 2 000), number, yes/no or empty, else 400 on `answers[i].answer`; never logged | `client.write` |
 | portal access (`portal_access`, table `client_portal_access`) | invited/active → removed `remove`, removed → invited `reinvite` (`invitedAt` again, the account forgotten). No member moves it to `active`: command `invite` mails the contact, their acceptance activates it (see "Portal access"). One per contact (409 `duplicate`); the contact is of the same group, active when invited, immutable; `entityIds` of the group (empty: all); `rights` from sign, pay, upload, approve (sorted, no repeats); `accountId`, `invitationId` and `invitedAt` set by the server | `client.write` |
@@ -111,7 +111,7 @@ expired included; 0 to 3650) and `sort=expiresOn`; the KEP list filters by `hold
   `portalAccess` for the record's client: `portal.read` and `portal.message` plus `portal.<right>` per right, so a
   contact who joined may sign or pay for that client group at once and loses it when removed. Entity narrowing
   (`entityIds`) is carried for the portal routes; the decision function decides per client group only.
-- **Powers of attorney and KEP.** The service records what the firm did and when; it decides no legal question.
+- **Powers of attorney and KEP** (the client's side: "The full text of a power of attorney" below). The service records what the firm did and when; it decides no legal question.
   Whether a power of attorney needs a qualified electronic signature or a notary's certification for the authority
   it is given to is `[verify]` (check against primary sources before any rule depends on it).
 - **Events** go through the outbox (`outbox_event`, relay every 2 s, stream `PRACTICE`); access decision records
@@ -247,6 +247,80 @@ Off, the new routes are 404, sending freezes nothing and the sweep skips the fir
   (`HttpEngagementFees`), so a signed proposal reaches billing through its engagements. A scheduled-invoice generator is a
   separate item.
 - Tests: `ProposalFlowTest`, `ProposalFlowOffTest`.
+
+## The firm's legal details (V45)
+
+`GET|PUT /v1/firm-legal-details` (`firm.read` / `firm.manage`, `If-Match` once set; table `firm_legal_details`, V14): name,
+seat, address, phone, e-mail, register entry, VAT registration and number, **once per firm**. They may be saved incomplete;
+`missing` names what is left. What names the firm in law refuses until they are complete: 409 `firm_details_incomplete`
+(`FirmDetailsIncompleteException`, `missing`): a power of attorney sent to the portal and a proposal to a private person (V44). The routes answer while `portal.journey`, `firm.proposals` or
+`portal.public_page` is on, else 404. A firm's public page is to use the same record (V47). Values are one line each, so
+none can add a line to a legal text. Code: `LegalDetailsService`, `JdbcLegalDetailsStore`; test `LegalDetailsTest`.
+
+## A private person's contract (V44, inside `firm.proposals`)
+
+A client group of kind `person` that accepts a proposal online is a consumer in a distance contract with the firm (ЗЗП чл. 47,
+49, 50, 52а, 55; all legal constants and wording `[verify]`, the wording is a draft). Nothing changes for other kinds. It is a
+safeguard, so it has no flag of its own; it follows `firm.proposals`.
+
+- **Before.** `/send` needs the firm's complete legal details (409 `firm_details_incomplete`) and freezes the information with
+  the proposal (`ConsumerInformationService`, table `consumer_information`, V16, never changed): trader, services, price **with
+  VAT**, term, right of withdrawal, start of the work, model form, in Bulgarian and English (`ConsumerTexts`; raise `VERSION`
+  with any change of words). Fees are net, as billing-service invoices them: a firm registered for VAT has the standard rate
+  of the year (`vat-rate-since`) added, line by line, half up (`ConsumerPrices`). The portal reads it as `consumer`.
+- **Accepting** quotes `consumerInformationHash` (409 `content_changed`) and may carry the express request and the
+  acknowledgement, **both or neither**, in the versions shown. A proposal sent to a person before V44 is 409
+  `consumer_information_missing`: withdraw it and send it again.
+- **No early start without both.** `consumer_contract.starts_at` is then the end of the period (a database check says so) and
+  `ProposalSigningService` makes **no engagement and publishes no `practice.proposal.signed.v1`**, so no job, reminder or
+  invoice line exists. `ConsumerStartService` (hourly) does both once the period has ended, with no engagement starting
+  earlier. A signature through the provider makes no statements, so it waits too. An engagement by hand for the same entity and
+  service is 400 `within_withdrawal_period`. What this service cannot stop: a member who makes a job by hand in work-service;
+  the lead is told to wait (`practice.proposal.consumer_accepted`).
+- **Withdrawal** `POST /v1/portal/proposals/{id}/withdrawal` (`portal.sign`) within 14 calendar days after the contract day in
+  Sofia (`ConsumerMath`, the reading of billing-service's `WithdrawalMath`); 409 `withdrawal_period_over` after. The first
+  statement stands. The contract's engagements end, the proposal stays `signed` with `consumerWithdrawnAt`.
+- **What is owed** `[verify]` (`ConsumerSettlement`): nothing when the work waited. After an early start: a recurring service by
+  the time served of its first period; a single piece of work (`by_work`: a named period or a one-off) by the percentage the
+  firm states **once** (`POST /v1/proposals/{id}/consumer-contract/settlement`, `proposal.write`), 100 when all was done; a metered price
+  has no amount here. No money moves: billing-service holds invoices and payments, so the firm credits or pays back by hand by
+  `refundBy`. The right is never cut short for full performance; the percentage gives the same result.
+- **Confirmation** `GET /v1/portal/proposals/{id}/contract` (`portal.read`): the accepted proposal, the information, the
+  statements and any receipt as plain text. The e-mails (`practice.proposal.contract_confirmed`, `.withdrawal_received`,
+  locked) carry no content, by the notice rules, only the link to it. Whether a link is a durable medium is `[verify]`.
+- The withdrawal, the confirmation and the late start work **whatever `firm.proposals` says later**: a right given with a
+  contract does not end with a flag.
+- Configuration `taxfiller.practice.consumer`: `withdrawal-days`, `refund-days`, `zone`, `vat-rate-since`.
+- Tests: `ConsumerContractTest`, `ConsumerMathTest`.
+
+## The full text of a power of attorney (AF59, V45, flag `portal.journey`)
+
+The client reads the whole power before deciding, and the evidence covers exactly what was read.
+
+- **Text.** `PoaTextRenderer` writes it in Bulgarian (governs) and English from the record, its entity and the firm's legal
+  details: parties, authority, each capability in plain words, term, the right to withdraw at any time (ЗЗД чл. 38). The
+  wording has a `VERSION`: raise it with **any** change of words. A person's identifier is never printed. The wording is a
+  draft until a lawyer has read it.
+- **Hash.** `contentHash` = SHA-256 (hex) of the UTF-8 of the Bulgarian text, an empty line and the English text.
+- **Sending** (`draft` → `signing`) with the flag on needs a text that can be shown: 400 `required` on `capabilities`, or
+  `holderName` for a member's power, 409 `firm_details_incomplete`.
+- **Approval, not signature.** `POST /v1/portal/poas/{id}/approve` (`portal.sign`) takes the tick, a typed name and the hash
+  shown (409 `content_changed` when the text differs now). What form the NRA and the NSSI ask for is `[verify]`, so the power
+  **stays `signing`** with `approvedAt`; `practice.poa.signed.v1` is published only when the firm records the real signature
+  (`sign`). The text itself says that approval is not a signature.
+- **Kept unchangeable.** `poa_approval` (V15) holds both texts, version, hash, name, time; a trigger refuses any update. After
+  the approval the fields in `PoaContent.FIELDS` cannot be edited (400 `approved`), and the power is never deleted
+  (`delete_not_allowed`, `approved`). To change it: `revoke`, `prepare`, edit, send; `preparedAt` makes earlier approvals
+  no longer count. A renewal with another expiry leaves the approval readable with `current: false`.
+- **Copy.** `GET /v1/portal/poas/{id}/copy` (`portal.read`): the approved text with name, time and hash as plain text.
+- **Withdrawal.** `POST /v1/portal/poas/{id}/withdraw` (`portal.sign`): an approved, signed, active or renewing power becomes
+  `revoked` at once, so the filing-authority view stops counting it; it works for a former client group too and is idempotent.
+- **Told** (`notify.requested`, ids only): `practice.poa.approved` and `practice.poa.withdrawn` to the lead, else the partners
+  (`MemberNotices`); `practice.poa.approval_copy` to the contact who approved.
+- **Older approvals** (`poa_acceptance`, V10, read only now) show `approval.withFullText: false`; they have no copy.
+- A contact whose accesses name entities sees and decides on the powers of those only. The firm reads text and approval at
+  `GET /v1/poas/{id}/text` (`client.read`).
+- Tests: `PortalPoaTest`, `PoaTextRendererTest`, `PortalJourneyTest` (the notice to sign).
 
 ## Entities of a portal contact (AF27, AF59)
 

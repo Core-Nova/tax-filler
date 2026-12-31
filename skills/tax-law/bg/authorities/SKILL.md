@@ -65,7 +65,9 @@ route with the member's token before a filing task is started and treats an answ
 ## E-signature (phase 2, nothing integrated)
 
 Letters, approvals and contracts today: proposals sign through the `SignatureProvider` port (`SimpleSignatureProvider`);
-approvals by e-mail link (AC07 approval links) stay the way to "approve". For a qualified signature the options are
+approvals by e-mail link (AC07 approval links) stay the way to "approve".
+A power of attorney approved in the portal (V45) is an approval of its full text, not a signature: the firm still takes the
+signature the authority wants and records it. For a qualified signature the options are
 `[verify]` against the CRC trusted list and each provider's API terms: Evrotrust (remote QES, mobile app, API), B-Trust
 (BORICA; remote QES `B-Trust Remote QES` and smart card), InfoNotary (remote QES and card), StampIT (Information Services;
 card and remote). In eIDAS terms (Regulation 910/2014) a qualified electronic signature equals a handwritten one; an

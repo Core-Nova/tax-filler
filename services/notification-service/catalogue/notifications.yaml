@@ -6,7 +6,7 @@
 #             account, O05: no firm, so no firm defaults, mutes or "urgent only"; sent with the nil firm id)
 #   label     the name on the settings screen
 #   channels  allowed channels with their default: email, push, sms, viber, in_app. A channel not listed is never used.
-#   locked    true: the person cannot switch the channels off (none of the keys below; kept for security notices)
+#   locked    true: the person cannot switch the channels off (V44: the confirmation of a consumer contract and the receipt of a withdrawal; else kept for security notices)
 #   urgent    true: urgent notice (AF20). It still goes out by push, SMS, Viber and e-mail under "urgent only", is never held for the daily digest and
 #             comes through a mute. A locked key counts as urgent too (security).
 #   mention   true: the notice is about the person themselves (a mention). It comes through a mute, but is not urgent.
@@ -497,6 +497,59 @@ notices:
 
   # AF33: the daily expiry sweep of practice-service (powers of attorney, KEP certificates); to the client's lead and the holder. No names, no dates.
 
+  # V45: the client approved (not a signature) or withdrew a power of attorney in the portal: to the client's lead, else the
+  # partners; the copy of the approval to the contact who gave it. Refs: poaId, clientId.
+
+  practice.poa.approved:
+    audience: member
+    updates: clients
+    label: { bg: 'Клиент одобри пълномощно', en: 'Client approved a power of attorney' }
+    channels: { in_app: true, push: false, email: true }
+    link: /firm/clients/{clientId}
+    bg:
+      {
+        title: 'Клиент одобри текста на пълномощно',
+        body: 'Одобрението още не е подпис. Отворете клиента и уредете подписването на пълномощното.',
+      }
+    en:
+      {
+        title: 'A client approved the text of a power of attorney',
+        body: 'The approval is not yet a signature. Open the client and arrange the signing.',
+      }
+
+  practice.poa.withdrawn:
+    audience: member
+    updates: clients
+    label: { bg: 'Клиент оттегли пълномощно', en: 'Client withdrew a power of attorney' }
+    channels: { in_app: true, push: true, email: true }
+    link: /firm/clients/{clientId}
+    bg:
+      {
+        title: 'Клиент оттегли пълномощно',
+        body: 'Не действайте повече по него. Отворете клиента и заявете прекратяването, където е регистрирано.',
+      }
+    en:
+      {
+        title: 'A client withdrew a power of attorney',
+        body: 'Do not act under it any more. Open the client and have it ended where it is registered.',
+      }
+
+  practice.poa.approval_copy:
+    audience: contact
+    label: { bg: 'Копие на одобрено пълномощно', en: 'Copy of an approved power of attorney' }
+    channels: { in_app: true, push: false, email: true }
+    link: /portal/poas/{poaId}
+    bg:
+      {
+        title: 'Одобрихте текста на пълномощно',
+        body: 'Копие от него ви чака в портала. Това още не е подпис. Можете да го оттеглите там по всяко време.',
+      }
+    en:
+      {
+        title: 'You approved the text of a power of attorney',
+        body: 'Your copy is in the portal. This is not yet a signature. You can withdraw it there at any time.',
+      }
+
   practice.poa.expiring_30:
     audience: member
     updates: clients
@@ -757,6 +810,115 @@ notices:
         body: 'The proposal passed its validity date. Open it to reopen and send it again.',
       }
 
+  # V44: a private person's contract made from a proposal (a consumer). To the person: the confirmation and the receipts; to
+  # the firm: what it has to do. The content waits in the portal: no amounts, no names. Refs: proposalId, clientId. The two the
+  # law asks for (contract_confirmed, withdrawal_received) are locked: nobody switches off the confirmation of a contract.
+
+  practice.proposal.contract_confirmed:
+    audience: contact
+    locked: true
+    label: { bg: 'Потвърждение на договор', en: 'Confirmation of a contract' }
+    channels: { in_app: true, push: false, email: true }
+    link: /portal/proposals/{proposalId}
+    bg:
+      {
+        title: 'Потвърждение на договора ви',
+        body: 'Приехте предложението на счетоводната кантора. Влезте, за да запазите потвърждението с условията и да видите до кога можете да се откажете.',
+      }
+    en:
+      {
+        title: 'Confirmation of your contract',
+        body: 'You accepted the proposal of the accounting firm. Sign in to save the confirmation with the terms and to see until when you can withdraw.',
+      }
+
+  practice.proposal.withdrawal_received:
+    audience: contact
+    locked: true
+    label: { bg: 'Получен отказ от договор', en: 'Withdrawal received' }
+    channels: { in_app: true, push: false, email: true }
+    link: /portal/proposals/{proposalId}
+    bg:
+      {
+        title: 'Отказът ви от договора е получен',
+        body: 'Влезте, за да запазите потвърждението с деня и часа, в който го получихме.',
+      }
+    en:
+      {
+        title: 'Your withdrawal from the contract was received',
+        body: 'Sign in to save the receipt with the day and time we received it.',
+      }
+
+  practice.proposal.withdrawal_settled:
+    audience: contact
+    label: { bg: 'Уредени сметки след отказ', en: 'Accounts settled after a withdrawal' }
+    channels: { in_app: true, push: false, email: true }
+    link: /portal/proposals/{proposalId}
+    bg:
+      {
+        title: 'Кантората посочи какво е свършила до отказа ви',
+        body: 'Влезте, за да видите какво дължите и какво ви се връща.',
+      }
+    en:
+      {
+        title: 'The firm said what it had done before you withdrew',
+        body: 'Sign in to see what you owe and what comes back to you.',
+      }
+
+  practice.proposal.consumer_accepted:
+    audience: member
+    updates: clients
+    label:
+      {
+        bg: 'Договор с потребител чака срока за отказ',
+        en: 'Consumer contract waits for the withdrawal period',
+      }
+    channels: { in_app: true, push: false, email: true }
+    link: /firm/proposals/{proposalId}
+    bg:
+      {
+        title: 'Клиент прие предложение; работата още не започва',
+        body: 'Клиентът не поиска ранно начало. Ангажиментите и задачите се създават, когато срокът за отказ изтече.',
+      }
+    en:
+      {
+        title: 'A client accepted a proposal; work does not start yet',
+        body: 'The client did not ask for an early start. The engagements and jobs are made when the withdrawal period ends.',
+      }
+
+  practice.proposal.consumer_withdrawn:
+    audience: member
+    updates: clients
+    label: { bg: 'Потребител се отказа от договор', en: 'Consumer withdrew from a contract' }
+    channels: { in_app: true, push: true, email: true }
+    link: /firm/proposals/{proposalId}
+    bg:
+      {
+        title: 'Клиент се отказа от договора',
+        body: 'Спрете работата. Отворете предложението, за да видите какво и до кога се връща.',
+      }
+    en:
+      {
+        title: 'A client withdrew from the contract',
+        body: 'Stop the work. Open the proposal to see what is paid back and by when.',
+      }
+
+  practice.proposal.consumer_withdrawn_settle:
+    audience: member
+    updates: clients
+    label: { bg: 'Отказ от договор чака данни от вас', en: 'Withdrawal waits for your figures' }
+    channels: { in_app: true, push: true, email: true }
+    link: /firm/proposals/{proposalId}
+    bg:
+      {
+        title: 'Клиент се отказа: посочете какво е свършено',
+        body: 'Спрете работата. Отворете предложението и посочете каква част е изпълнена, за да се изчисли какво се връща и до кога.',
+      }
+    en:
+      {
+        title: 'A client withdrew: say what was done',
+        body: 'Stop the work. Open the proposal and say how much was done, so that what is paid back and by when can be worked out.',
+      }
+
   practice.proposal.renewal_ready:
     audience: member
     updates: clients
@@ -799,18 +961,18 @@ notices:
   # practice-service: a fee agreement or a power of attorney was sent to the client's contact.
   practice.proposal.to_sign:
     audience: contact
-    label: { bg: 'Документ за подпис', en: 'Document to sign' }
+    label: { bg: 'Документ за одобрение или подпис', en: 'Document to approve or sign' }
     channels: { in_app: true, push: true, email: true }
     link: /portal/poas/{poaId} | /portal/proposals/{proposalId}
     bg:
       {
-        title: 'Имате документ за подпис',
-        body: 'Счетоводната кантора ви изпрати документ. Влезте, за да го прегледате и подпишете.',
+        title: 'Имате документ за преглед',
+        body: 'Счетоводната кантора ви изпрати документ. Влезте, за да го прочетете и да решите.',
       }
     en:
       {
-        title: 'You have a document to sign',
-        body: 'Your accounting firm sent you a document. Sign in to review and sign it.',
+        title: 'You have a document to review',
+        body: 'Your accounting firm sent you a document. Sign in to read it and decide.',
       }
 
   # work-service: the firm rejected a file that was uploaded for a line of a request.

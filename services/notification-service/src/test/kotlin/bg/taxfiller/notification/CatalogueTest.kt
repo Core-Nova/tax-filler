@@ -143,7 +143,14 @@ class CatalogueTest {
                 "delegation.granted_delegate",
                 "delegation.revoked",
                 "delegation.revoked_delegate",
+                // V44: the confirmation of a consumer's contract and the receipt of a withdrawal are locked, so nobody loses them
+                "practice.proposal.contract_confirmed",
+                "practice.proposal.withdrawal_received",
             )
+        catalogue.entries.values
+            .filter { it.locked }
+            .map { it.key }
+            .toSet() shouldBe setOf("practice.proposal.contract_confirmed", "practice.proposal.withdrawal_received")
         catalogue.entries.values
             .filter { it.mention }
             .map { it.key } shouldBe listOf("conversation.mention")

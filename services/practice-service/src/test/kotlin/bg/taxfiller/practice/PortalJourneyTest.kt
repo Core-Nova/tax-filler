@@ -1,6 +1,5 @@
 package bg.taxfiller.practice
 
-import bg.taxfiller.messaging.PracticeEvents
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
@@ -9,8 +8,8 @@ import org.springframework.test.web.servlet.post
 
 /**
  * AF62 and AF59 (flags `portal.public_page` and `portal.journey`, on here): the individual proposal drafted from the
- * page's services with its power of attorney, the notice to the contacts who sign when either is sent, and the power of
- * attorney signed in the portal. Made-up names, random ids.
+ * page's services with its power of attorney, and the notice to the contacts who sign when either is sent. The power of
+ * attorney in the portal itself is `PortalPoaTest`. Made-up names, random ids.
  */
 class PortalJourneyTest : JourneyTestBase() {
     private inner class Person {
@@ -22,6 +21,7 @@ class PortalJourneyTest : JourneyTestBase() {
         val contactId: String
 
         init {
+            putDetails(partner, details()).status shouldBe 200
             val service = pricedService(partner, "annual_return", "180.00")
             openPage(partner, listOf(service.id), mapOf("poaWithProposal" to true))
             val signup = knownSignup(firm, account)
@@ -95,74 +95,4 @@ class PortalJourneyTest : JourneyTestBase() {
             it["recipientAudience"].asText() shouldBe "contact"
         }
     }
-
-    @Test
-    fun `the contact reads the power of attorney with its hash and accepts it once`() {
-        val p = Person()
-        p.proposal().status shouldBe 201
-        val draft = get("poas/${p.poaId()}", p.partner)
-        portalGet("poas?client=${p.clientId}", p.contactToken).body!!["items"].size() shouldBe 0
-        move("poas/${draft.id}", p.partner, draft.ifMatch(), "signing").status shouldBe 200
-
-        val item = portalGet("poas?client=${p.clientId}", p.contactToken).body!!["items"].single()
-        item["status"].asText() shouldBe "signing"
-        val hash = item["contentHash"].asText()
-        sign(p, draft.id, mapOf("consent" to false, "signerName" to "Example Person", "contentHash" to hash)).status shouldBe 400
-        sign(p, draft.id, body("0".repeat(64))).code shouldBe "content_changed"
-
-        val signed = sign(p, draft.id, body(hash))
-        signed.status shouldBe 200
-        signed.body!!["status"].asText() shouldBe "signed"
-        signed.body!!["signerName"].asText() shouldBe "Example Person"
-        sign(p, draft.id, body(hash)).body!!["status"].asText() shouldBe "signed"
-        get("poas/${draft.id}", p.partner).body!!["data"]["signedOn"].isTextual shouldBe true
-        outboxEvents(PracticeEvents.POA_SIGNED, p.clientId).size shouldBe 1
-    }
-
-    @Test
-    fun `only a contact of the client with sign accepts, and only a contact of it lists`() {
-        val p = Person()
-        p.proposal().status shouldBe 201
-        val draft = get("poas/${p.poaId()}", p.partner)
-        move("poas/${draft.id}", p.partner, draft.ifMatch(), "signing").status shouldBe 200
-        val hash = portalGet("poas?client=${p.clientId}", p.contactToken).body!!["items"][0]["contentHash"].asText()
-
-        val uploader = contactOf(p.partner, p.clientId)
-        val access =
-            create(
-                "portal-access",
-                p.partner,
-                mapOf(
-                    "clientId" to p.clientId,
-                    "contactId" to uploader.id,
-                    "rights" to listOf("upload"),
-                ),
-            )
-        val uploaderAccount = someone()
-        joinPortal(access, p.partner, uploaderAccount).status shouldBe 200
-        val uploaderToken = tokens.member(uploaderAccount, p.firm, listOf("contact"))
-        portalGet("poas?client=${p.clientId}", uploaderToken).status shouldBe 200
-        portalPost("poas/${draft.id}/sign", uploaderToken, body(hash)).status shouldBe 403
-
-        val stranger = tokens.member(someone(), p.firm, listOf("contact"))
-        portalGet("poas?client=${p.clientId}", stranger).status shouldBe 404
-        portalPost("poas/${draft.id}/sign", stranger, body(hash)).status shouldBe 404
-        portalPost("poas/${draft.id}/sign", p.partner.token, body(hash)).status shouldBe 403
-        portalPost("poas/${draft.id}/sign", null, body(hash)).status shouldBe 401
-        portalGet("poas?client=${p.clientId}", tokens.member(p.account, newFirm(), listOf("contact"))).status shouldBe 404
-    }
-
-    private fun body(hash: String) =
-        mapOf(
-            "consent" to true,
-            "signerName" to "Example Person",
-            "contentHash" to hash,
-            "ipHash" to "b".repeat(64),
-        )
-
-    private fun sign(
-        p: Person,
-        id: String,
-        body: Map<String, Any?>,
-    ) = portalPost("poas/$id/sign", p.contactToken, body)
 }

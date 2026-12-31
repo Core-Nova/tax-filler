@@ -67,33 +67,6 @@ data class IndividualProposalRequest(
     @field:NotNull @field:Min(2000) @field:Max(2100) val year: Int? = null,
 )
 
-/** `PortalPoa` (AF59): a power of attorney as the client's portal contact sees it. */
-data class PortalPoaBody(
-    val id: UUID,
-    val clientId: UUID,
-    val entityId: UUID?,
-    val scope: String,
-    val holderKind: String,
-    val status: String,
-    val documentId: UUID?,
-    val contentHash: String,
-    val signerName: String?,
-    val acceptedAt: Instant?,
-)
-
-/** `PortalPoaPage`: the powers of attorney of one client group sent to it, newest first. */
-data class PortalPoaPage(
-    val items: List<PortalPoaBody>,
-)
-
-/** `SignPoaRequest` (AF59): the tick, the name typed as the signature, the text version seen and a hash of the address. */
-data class SignPoaRequest(
-    val consent: Boolean? = null,
-    @field:Size(max = 120) val signerName: String? = null,
-    @field:Size(max = 64) val contentHash: String? = null,
-    @field:Size(max = 64) val ipHash: String? = null,
-)
-
 /**
  * `NewsConsent` (AF56): the portal contact's last decision on the firm's news, the version of the text it applied to and
  * when; all null when she never decided.

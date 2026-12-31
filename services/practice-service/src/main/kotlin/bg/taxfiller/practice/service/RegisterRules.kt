@@ -2,6 +2,7 @@ package bg.taxfiller.practice.service
 
 import bg.taxfiller.practice.event.PracticeEventRecorder
 import bg.taxfiller.practice.model.Authorities
+import bg.taxfiller.practice.model.FieldProblem
 import bg.taxfiller.practice.model.KepKind
 import bg.taxfiller.practice.model.PoaKind
 import bg.taxfiller.practice.model.PracticePermissions
@@ -33,6 +34,12 @@ internal fun dateInput(
     }
 }
 
+/** What a power of attorney has to do with the client's portal: its full text (V45) and the notice to the contacts (AF59). */
+data class PoaPortalSide(
+    val texts: PoaTexts,
+    val notices: SigningNotices,
+)
+
 /**
  * Powers of attorney: of an entity of a client group the caller may record them for (`poa.write`). The expiry is after
  * the signing date. Signing (`signedOn`) and registering (`registeredOn`) take their date from the move's input, or
@@ -45,7 +52,7 @@ class PoaRules(
     private val events: PracticeEventRecorder,
     private val clock: Clock,
     private val projection: AccessProjection,
-    private val notices: SigningNotices,
+    private val portal: PoaPortalSide,
 ) : NoRules(PoaKind.type) {
     override fun prepare(draft: Draft): ObjectNode {
         val clientId = clientIdIn(draft.data)
@@ -53,7 +60,19 @@ class PoaRules(
         val client = clients.requireClient(draft.caller, clientId, PracticePermissions.POA_WRITE)
         clients.requireEntity(draft.caller, client.id, uuidIn(draft.data, ENTITY_ID), ENTITY_ID)
         requireExpiryAfterSigning(draft.data)
-        return holderAndCapabilities(draft)
+        val data = holderAndCapabilities(draft)
+        requireApprovedUnchanged(draft.before, data)
+        return data
+    }
+
+    /** V45: what the client approved stays as approved (400 `approved`); to change it, revoke and prepare the power again. */
+    private fun requireApprovedUnchanged(
+        before: StoredRecord?,
+        data: ObjectNode,
+    ) {
+        if (before == null || !before.data.path(PoaKind.APPROVED_AT).isTextual) return
+        val changed = PoaContent.FIELDS.filter { PoaContent.value(before.data, it) != PoaContent.value(data, it) }
+        if (changed.isNotEmpty()) throw ValidationFailedException(changed.map { FieldProblem(it, "approved") })
     }
 
     /**
@@ -66,6 +85,7 @@ class PoaRules(
         data.put(HOLDER_KIND, kind)
         val holder = uuidIn(data, HOLDER_ID)
         if (kind == Authorities.HOLDER_FIRM && data.has(HOLDER_ID)) throw ValidationFailedException(HOLDER_ID, "not_allowed")
+        if (kind == Authorities.HOLDER_FIRM && data.has(HOLDER_NAME)) throw ValidationFailedException(HOLDER_NAME, "not_allowed")
         if (kind == Authorities.HOLDER_MEMBER) {
             if (holder == null) throw ValidationFailedException(HOLDER_ID, "required")
             val unchanged =
@@ -97,6 +117,8 @@ class PoaRules(
         when (move.to) {
             PoaKind.SIGNED -> data.put(PoaKind.SIGNED_ON, (dateInput(context.input, PoaKind.SIGNED_ON) ?: today).toString())
             PoaKind.ACTIVE -> activated(context, data, today)
+            PoaKind.SIGNING -> portal.texts.requireReady(context.record)
+            PoaKind.DRAFT -> preparedAgain(data)
         }
         requireExpiryAfterSigning(data)
         return data
@@ -111,11 +133,23 @@ class PoaRules(
         if (after.status == PoaKind.SIGNING &&
             change.before?.status == PoaKind.DRAFT
         ) {
-            notices.poaSent(after.firmId, after.clientId, after.id, uuidIn(after.data, PoaKind.PROPOSAL_ID))
+            portal.notices.poaSent(after.firmId, after.clientId, after.id, uuidIn(after.data, PoaKind.PROPOSAL_ID))
         }
     }
 
-    override fun deleteBlocker(record: StoredRecord): String? = if (record.status == PoaKind.DRAFT) null else "not_draft"
+    /** Only a draft, and never one whose text the client once approved: that approval is evidence and is kept (V45). */
+    override fun deleteBlocker(record: StoredRecord): String? =
+        when {
+            record.status != PoaKind.DRAFT -> "not_draft"
+            portal.texts.everApproved(record) -> "approved"
+            else -> null
+        }
+
+    /** V45: a revoked power prepared again starts anew: the earlier approval no longer counts for it. */
+    private fun preparedAgain(data: ObjectNode) {
+        data.remove(listOf(PoaKind.APPROVED_AT, PoaKind.WITHDRAWN_AT))
+        data.put(PoaKind.PREPARED_AT, clock.instant().toString())
+    }
 
     /** Registered (from signed) or renewed (from renewing): the registration date, or the renewal's dates. */
     private fun activated(
@@ -141,6 +175,7 @@ class PoaRules(
         const val ENTITY_ID = "entityId"
         const val HOLDER_KIND = "holderKind"
         const val HOLDER_ID = "holderId"
+        const val HOLDER_NAME = "holderName"
         const val CAPABILITIES = "capabilities"
     }
 }

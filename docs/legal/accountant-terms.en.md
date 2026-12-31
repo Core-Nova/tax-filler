@@ -64,6 +64,8 @@ Drafting notes: this is an engineering draft (V04), not legal advice. It describ
 
 5.7 A firm that provides accounting or tax services is an obliged entity under the Anti-Money Laundering Measures Act (Art. 4, item 13, ЗМИП). The service gives tools for the firm's anti-money-laundering files; the firm remains responsible for its own measures, and it does not use the portal, messages or any other function of the service to tell a client or a third party that information was disclosed to the authorities (Art. 80 ЗМИП).
 
+5.8 Where your client is a consumer and accepts a proposal online, you are the trader in that distance contract. You are responsible for the information under Art. 47 of the Consumer Protection Act, for the right of withdrawal and the withdrawal function (Art. 50 and 52a), and for refunds. The service gives you tools for this; your details in it must be complete and correct.
+
 ## 6. Plans, client slots and fees
 
 6.1 Access is offered in plans. A plan may limit the number of clients an accountant or a firm may work on in a season (a "client slot": the right to work on one client for one season; all returns of that client in that season share one slot). [Plans, slot numbers, season dates, what is free, prices, VAT, billing period and invoicing terms: placeholders. Plans for firms are not built; slot counting is behind a feature flag.]

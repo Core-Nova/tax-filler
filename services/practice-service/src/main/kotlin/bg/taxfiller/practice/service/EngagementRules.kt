@@ -3,6 +3,7 @@ package bg.taxfiller.practice.service
 import bg.taxfiller.practice.event.EngagementFacts
 import bg.taxfiller.practice.event.EngagementScope
 import bg.taxfiller.practice.event.PracticeEventRecorder
+import bg.taxfiller.practice.model.ConsumerHolds
 import bg.taxfiller.practice.model.EngagementKind
 import bg.taxfiller.practice.model.PracticePermissions
 import bg.taxfiller.practice.model.RecordChange
@@ -90,10 +91,11 @@ class EngagementEvents(
     ) = events.engagementEnded(engagement.firmId, actorId, periods.facts(engagement, date, date))
 }
 
-/** What starting and ending an engagement sets off: its events and, for a prospect, becoming a client. */
+/** What starting and ending an engagement sets off (its events and, for a prospect, becoming a client), and what holds one back (V44). */
 data class EngagementEffects(
     val events: EngagementEvents,
     val activation: ClientActivation,
+    val holds: ConsumerHolds = ConsumerHolds.NONE,
 )
 
 /** The engagement's own dates, checked together. */
@@ -124,6 +126,7 @@ class EngagementRules(
 
     private val events = effects.events
     private val activation = effects.activation
+    private val holds = effects.holds
 
     override fun prepare(draft: Draft): ObjectNode {
         val data = draft.data
@@ -143,6 +146,10 @@ class EngagementRules(
         val entity = entityId?.let { reader.find(RecordTables.ENTITY, draft.caller.firmId, it) }
         clients.requireClient(draft.caller, entity?.clientId, PracticePermissions.CLIENT_WRITE, EngagementPeriods.ENTITY_ID)
         if (before == null) catalogue.requireLive(draft.caller.firmId, serviceKey, EngagementPeriods.SERVICE_KEY)
+        // V44: what a private person ordered online does not start by hand either before the withdrawal period has ended
+        if (before == null && holds.held(draft.caller.firmId, entityId!!, serviceKey)) {
+            throw ValidationFailedException(FROM, "within_withdrawal_period")
+        }
         requireOrderedDates(data)
         terms.check(draft.caller, data, before?.data, dateIn(data, FROM))
         return data

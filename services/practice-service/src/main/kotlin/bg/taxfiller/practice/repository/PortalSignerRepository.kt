@@ -1,11 +1,10 @@
 package bg.taxfiller.practice.repository
 
 import org.springframework.jdbc.core.simple.JdbcClient
-import java.sql.Timestamp
 import java.time.Instant
 import java.util.UUID
 
-/** What a portal contact typed and confirmed when accepting a power of attorney (AF59), and the text it applied to. */
+/** What a portal contact typed and confirmed when accepting a power of attorney before its full text was shown (AF59). */
 data class PoaAcceptanceRow(
     val firmId: UUID,
     val poaId: UUID,
@@ -33,10 +32,8 @@ fun interface PortalContacts {
     ): UUID?
 }
 
-/** `poa_acceptance`; in a transaction bound to the firm. */
-interface PoaAcceptances {
-    fun add(row: PoaAcceptanceRow)
-
+/** `poa_acceptance`, read only since V45 (approvals go to `poa_approval`); in a transaction bound to the firm. */
+fun interface PoaAcceptances {
     fun of(poaId: UUID): PoaAcceptanceRow?
 }
 
@@ -71,15 +68,6 @@ class JdbcPortalSigners(
             .optional()
             .map(UUID::fromString)
             .orElse(null)
-
-    override fun add(row: PoaAcceptanceRow) {
-        jdbc
-            .sql(
-                "insert into poa_acceptance (firm_id, poa_id, signer_id, signer_name, consent, content_hash, ip_hash, accepted_at) " +
-                    "values (?, ?, ?, ?, true, ?, ?, ?)",
-            ).params(row.firmId, row.poaId, row.signerId, row.signerName, row.contentHash, row.ipHash, Timestamp.from(row.acceptedAt))
-            .update()
-    }
 
     override fun of(poaId: UUID): PoaAcceptanceRow? =
         jdbc

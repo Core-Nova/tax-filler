@@ -16,7 +16,10 @@ data class PortalPoa(
     val holderKind: String,
     val status: String,
     val documentId: UUID? = null,
-    val contentHash: String,
-    val signerName: String? = null,
-    val acceptedAt: Instant? = null,
+    val text: PoaText?,
+    val contentHash: String?,
+    val approval: PoaApproval?,
+    val withdrawnAt: Instant?,
+    val canApprove: Boolean,
+    val canWithdraw: Boolean,
 )

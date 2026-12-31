@@ -347,6 +347,14 @@ interface GetClientGroupEndpoint {
     ): ResponseEntity<ClientGroup>
 }
 
+/** `GET /v1/proposals/{id}/consumer-contract` of practice-service (`getConsumerContract`). */
+interface GetConsumerContractEndpoint {
+    @GetMapping("/proposals/{id}/consumer-contract")
+    fun getConsumerContract(
+        @PathVariable("id") id: UUID,
+    ): ConsumerBlock
+}
+
 /** `GET /v1/contacts/{id}` of practice-service (`getContact`). */
 interface GetContactEndpoint {
     @GetMapping("/contacts/{id}")
@@ -404,6 +412,12 @@ interface GetFirmBrandingEndpoint {
     fun getFirmBranding(): Branding
 }
 
+/** `GET /v1/firm-legal-details` of practice-service (`getFirmLegalDetails`). */
+interface GetFirmLegalDetailsEndpoint {
+    @GetMapping("/firm-legal-details")
+    fun getFirmLegalDetails(): ResponseEntity<FirmLegalDetails>
+}
+
 /** `GET /v1/intake-forms/{id}` of practice-service (`getIntakeForm`). */
 interface GetIntakeFormEndpoint {
     @GetMapping("/intake-forms/{id}")
@@ -434,6 +448,14 @@ interface GetPoaEndpoint {
     fun getPoa(
         @PathVariable("id") id: UUID,
     ): ResponseEntity<Poa>
+}
+
+/** `GET /v1/poas/{id}/text` of practice-service (`getPoaText`). */
+interface GetPoaTextEndpoint {
+    @GetMapping("/poas/{id}/text")
+    fun getPoaText(
+        @PathVariable("id") id: UUID,
+    ): PoaTextView
 }
 
 /** `GET /v1/portal-access/{id}` of practice-service (`getPortalAccess`). */
@@ -890,6 +912,15 @@ interface PortalAcceptProposalEndpoint {
     ): PortalProposal
 }
 
+/** `POST /v1/portal/poas/{id}/approve` of practice-service (`portalApprovePoa`). */
+interface PortalApprovePoaEndpoint {
+    @PostMapping("/portal/poas/{id}/approve")
+    fun portalApprovePoa(
+        @PathVariable("id") id: UUID,
+        @RequestBody request: ApprovePoaRequest,
+    ): PortalPoa
+}
+
 /** `PUT /v1/portal/news-consent` of practice-service (`portalDecideNewsConsent`). */
 interface PortalDecideNewsConsentEndpoint {
     @PutMapping("/portal/news-consent")
@@ -906,6 +937,22 @@ interface PortalDeclineProposalEndpoint {
         @PathVariable("id") id: UUID,
         @RequestBody request: DeclineProposalRequest,
     ): PortalProposal
+}
+
+/** `GET /v1/portal/proposals/{id}/contract` of practice-service (`portalGetContractCopy`). */
+interface PortalGetContractCopyEndpoint {
+    @GetMapping("/portal/proposals/{id}/contract")
+    fun portalGetContractCopy(
+        @PathVariable("id") id: UUID,
+    ): ConsumerContractCopy
+}
+
+/** `GET /v1/portal/poas/{id}/copy` of practice-service (`portalGetPoaCopy`). */
+interface PortalGetPoaCopyEndpoint {
+    @GetMapping("/portal/poas/{id}/copy")
+    fun portalGetPoaCopy(
+        @PathVariable("id") id: UUID,
+    ): PoaCopy
 }
 
 /** `GET /v1/portal/proposals/{id}` of practice-service (`portalGetProposal`). */
@@ -964,12 +1011,20 @@ interface PortalReadNewsConsentEndpoint {
     ): NewsConsent
 }
 
-/** `POST /v1/portal/poas/{id}/sign` of practice-service (`portalSignPoa`). */
-interface PortalSignPoaEndpoint {
-    @PostMapping("/portal/poas/{id}/sign")
-    fun portalSignPoa(
+/** `POST /v1/portal/proposals/{id}/withdrawal` of practice-service (`portalWithdrawFromContract`). */
+interface PortalWithdrawFromContractEndpoint {
+    @PostMapping("/portal/proposals/{id}/withdrawal")
+    fun portalWithdrawFromContract(
         @PathVariable("id") id: UUID,
-        @RequestBody request: SignPoaRequest,
+        @RequestBody request: WithdrawContractRequest,
+    ): ConsumerBlock
+}
+
+/** `POST /v1/portal/poas/{id}/withdraw` of practice-service (`portalWithdrawPoa`). */
+interface PortalWithdrawPoaEndpoint {
+    @PostMapping("/portal/poas/{id}/withdraw")
+    fun portalWithdrawPoa(
+        @PathVariable("id") id: UUID,
     ): PortalPoa
 }
 
@@ -1001,6 +1056,15 @@ interface SendProposalEndpoint {
         @RequestBody(required = false) request: SendProposalRequest?,
         @RequestHeader("If-Match") ifMatch: String,
     ): ResponseEntity<Proposal>
+}
+
+/** `POST /v1/proposals/{id}/consumer-contract/settlement` of practice-service (`settleConsumerWithdrawal`). */
+interface SettleConsumerWithdrawalEndpoint {
+    @PostMapping("/proposals/{id}/consumer-contract/settlement")
+    fun settleConsumerWithdrawal(
+        @PathVariable("id") id: UUID,
+        @RequestBody request: SettleWithdrawalRequest,
+    ): ConsumerBlock
 }
 
 /** `POST /v1/assignments/{id}/transitions` of practice-service (`transitionAssignment`). */
@@ -1209,6 +1273,15 @@ interface UpdateFirmBrandingEndpoint {
     fun updateFirmBranding(
         @RequestBody request: BrandingUpdate,
     ): Branding
+}
+
+/** `PUT /v1/firm-legal-details` of practice-service (`updateFirmLegalDetails`). */
+interface UpdateFirmLegalDetailsEndpoint {
+    @PutMapping("/firm-legal-details")
+    fun updateFirmLegalDetails(
+        @RequestBody request: FirmLegalDetailsUpdate,
+        @RequestHeader("If-Match", required = false) ifMatch: String?,
+    ): ResponseEntity<FirmLegalDetails>
 }
 
 /** `PATCH /v1/intake-forms/{id}` of practice-service (`updateIntakeForm`). */

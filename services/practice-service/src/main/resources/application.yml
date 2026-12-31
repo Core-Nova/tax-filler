@@ -52,6 +52,15 @@ taxfiller:
     currency-since:
       '1999': BGN
       '2026': EUR
+    consumer:
+      # V44 [verify] ЗЗП чл. 50: days a private person has to withdraw from a contract made online with a firm, after the day
+      # it is made, counted in this zone's calendar; чл. 54, ал. 1: days to pay back
+      withdrawal-days: 14
+      refund-days: 14
+      zone: Europe/Sofia
+      # [verify] ЗДДС: the standard VAT rate (percent) by its first year, for prices with VAT; as billing-service's default rate
+      vat-rate-since:
+        '1999': '20'
     outbox:
       # publishes practice.* events and audit.decision.v1 records written in the change's transaction
       relay-enabled: ${PRACTICE_OUTBOX_RELAY_ENABLED:true}

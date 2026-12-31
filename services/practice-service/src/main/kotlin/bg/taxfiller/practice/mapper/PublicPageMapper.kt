@@ -3,14 +3,12 @@ package bg.taxfiller.practice.mapper
 import bg.taxfiller.practice.dto.FirmPublicPageBody
 import bg.taxfiller.practice.dto.FirmPublicPageUpdateRequest
 import bg.taxfiller.practice.dto.MoneyData
-import bg.taxfiller.practice.dto.PortalPoaBody
 import bg.taxfiller.practice.dto.PublicFirmPageBody
 import bg.taxfiller.practice.dto.PublicFirmServiceBody
-import bg.taxfiller.practice.model.PortalPoa
 import bg.taxfiller.practice.model.PublicFirmPage
 import bg.taxfiller.practice.model.PublicPage
 
-/** The public page (AF56) and the portal's powers of attorney (AF59) to and from their contract shapes. */
+/** The public page (AF56) to and from its contract shapes. */
 object PublicPageMapper {
     fun body(page: PublicPage): FirmPublicPageBody =
         FirmPublicPageBody(
@@ -59,20 +57,6 @@ object PublicPageMapper {
             pageVersion = view.page.version,
         )
     }
-
-    fun poa(poa: PortalPoa): PortalPoaBody =
-        PortalPoaBody(
-            id = poa.id,
-            clientId = poa.clientId,
-            entityId = poa.entityId,
-            scope = poa.scope,
-            holderKind = poa.holderKind,
-            status = poa.status,
-            documentId = poa.documentId,
-            contentHash = poa.contentHash,
-            signerName = poa.signerName,
-            acceptedAt = poa.acceptedAt,
-        )
 
     /** The tokenless branding read of the firm (AF27), which carries the logo. */
     private const val BRANDING_PATH = "/v1/public/branding/"

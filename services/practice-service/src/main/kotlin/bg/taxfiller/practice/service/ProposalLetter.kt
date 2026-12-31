@@ -14,7 +14,7 @@ object ProposalLetter {
     /** The default letter text (Bulgarian) when the firm sent none: names nobody, amounts are in the lines. */
     const val DEFAULT_BG =
         "Предлагаме Ви счетоводно обслужване съгласно изброените услуги и възнаграждения. " +
-            "Предложението е валидно до посочената дата. С приемането му се създават ангажиментите, " +
+            "Предложението е валидно до посочената дата. С приемането му се сключва договор за изброените услуги, " +
             "а възнагражденията се дължат по уговорените срокове."
 
     fun contentHash(data: JsonNode): String {

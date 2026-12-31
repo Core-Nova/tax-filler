@@ -37,6 +37,7 @@ the outbox relay are switched off and driven by the tests.
 | `PRACTICE_FLAGS_ENABLED`                                      | empty                                                                      | Flags on for everyone here, e.g. `firm.practice` (default off: 404), `firm.aml_required` (wait for an approved AML file)                       |
 | `PRACTICE_ESIGN_CALLBACK_SECRET`                              | empty (every callback refused)                                             | HMAC key of the e-signature callback (`X-Signature`); k8s secret `practice-esign`, key `CALLBACK_SECRET` (optional)                            |
 | `PRACTICE_COUNTRY`                                            | `BG`                                                                       | Whose ready-made services are offered (libs/service-catalogue, TX04)                                                                           |
+| `taxfiller.practice.consumer.*`                               | 14, 14, `Europe/Sofia`, 20 %                                               | V44 `[verify]`: days a private person has to withdraw, days to pay back, the calendar, the standard VAT rate by first year                     |
 | `PRACTICE_IDENTITY_URL`                                       | `http://localhost:8081`                                                    | identity-service, asked for portal invitations with the member's token                                                                         |
 | `IDENTITY_JWKS_URI`, `IDENTITY_ISSUER`                        | `http://localhost:8081/...`                                                | Token verification                                                                                                                             |
 
@@ -49,7 +50,8 @@ tables, `JdbcSignatureRepository`),
 `entity/`, `dto/` (the contract's `*Data` shapes and list parameters), `model/` (record kinds and state machines,
 caller, ports), `mapper/`, `client/` (`SignatureProvider`, `SimpleSignatureProvider`), `event/` (outbox events, member
 consumers, relay timer), `config/`. Migrations: `src/main/resources/db/migration/V1__practice.sql`,
-`V2__services_engagements_proposals.sql`, `V3__poa_kep_intake_portal.sql`, `V5__crm_leads_related.sql` (leads and related people, AF39).
+`V2__services_engagements_proposals.sql`, `V3__poa_kep_intake_portal.sql`, `V5__crm_leads_related.sql` (leads and related people, AF39),
+`V14__firm_legal_details.sql` and `V15__poa_approval.sql` (V45), `V16__consumer_contracts.sql` (V44).
 
 ## Deployment
 

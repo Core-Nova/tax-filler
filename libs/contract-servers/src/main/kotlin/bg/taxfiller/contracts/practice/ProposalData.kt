@@ -25,4 +25,6 @@ data class ProposalData(
     val contentHash: String? = null,
     val viewedAt: Instant? = null,
     val declineReason: String? = null,
+    val consumerInformationId: UUID? = null,
+    val consumerWithdrawnAt: Instant? = null,
 )

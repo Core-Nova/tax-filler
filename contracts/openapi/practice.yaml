@@ -65,6 +65,8 @@ tags:
     description: "A link from a client group or its contact to another client group or contact, with a relation (flag `firm.crm`)."
   - name: branding
     description: "How the firm's client portal looks (AF27, flag `firm.portal_branding`): display name, accent colour, logo."
+  - name: legal-details
+    description: "Who the firm is in law (V45): named in powers of attorney and to consumers."
   - name: public-page
     description: "The firm's public page and the people who sign up on it (AF56, AF62, flags `portal.public_page`, `portal.self_signup`)."
   - name: ops
@@ -1545,6 +1547,8 @@ paths:
         The proposal must have at least one line, an entity on every line (or on the proposal) and a recipient who is
         an active contact of the client, else 400 `validation_failed` naming each field. Not a draft: 409
         `transition_not_allowed`. While sent it is locked (`proposal_sent`). `message` goes to the provider only.
+        With `firm.proposals` on, a client group of kind `person` gets the consumer information with it (V44), frozen now;
+        without the firm's complete legal details the sending is refused: 409 `firm_details_incomplete` with `missing`.
       x-permission: proposal.write
       parameters:
         - { $ref: '#/components/parameters/RecordId' }
@@ -1731,6 +1735,14 @@ paths:
         time, the hash of the address and of the text), signs the proposal, makes one engagement per line (work-service
         makes the jobs from `practice.proposal.signed.v1`) and activates a prospect. Accepting a signed proposal again
         changes nothing and answers the same. A qualified e-signature is a later phase (AF33).
+
+        **A private person** (V44; the proposal has `consumer`) is a consumer in a distance contract with the firm (ЗЗП чл. 47,
+        49, 50, 52а, 55 [verify]). Show `consumer.text` in full above the button, and name the button bg "Поръчка със
+        задължение за плащане" / en "Order with obligation to pay". `consumerInformationHash` is required (400) and must be
+        the one shown (409 `content_changed`). `expressRequest` and `withdrawalAcknowledgement` are two unticked boxes with
+        the words of the block: both or neither (400 `required` on the missing one, `unknown_version`). **Without both no
+        work starts before the withdrawal period has ended**: no engagement is made and `practice.proposal.signed.v1` waits
+        until then. 409 `consumer_information_missing`: sent before this existed; the firm withdraws it and sends it again.
       x-permission: portal.sign
       parameters:
         - { $ref: '#/components/parameters/RecordId' }
@@ -1745,6 +1757,109 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/PortalProposal' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/portal/proposals/{id}/contract:
+    get:
+      tags: [proposals]
+      operationId: portalGetContractCopy
+      summary: The confirmation of a private person's contract, to keep (V44)
+      description: |
+        A plain text to save: the accepted proposal, the consumer information shown, the statements made and, after a
+        withdrawal, its receipt. 404 until accepted, and for any client that is not a private person. Answers also while
+        `firm.proposals` is off.
+      x-permission: portal.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The confirmation
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConsumerContractCopy' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/portal/proposals/{id}/withdrawal:
+    post:
+      tags: [proposals]
+      operationId: portalWithdrawFromContract
+      summary: '"Withdraw from the contract here": a private person withdraws (V44)'
+      description: |
+        Two steps in the client: "Откажете се от договора тук" / "Withdraw from the contract here", then "Потвърждавам отказа
+        от договора" / "Confirm withdrawal" (ЗЗП чл. 52а [verify]). No reason is asked. Within the period (409
+        `withdrawal_period_over` after `contract.lastDay`); sending it again answers the first. The answer is the receipt.
+        Nothing is owed when the work waited. After an early start each line costs what was done until now [verify]: a
+        recurring service by time, a metered one by its units, a single piece of work once the firm says how much was
+        done (`settled` false until then). The engagements end, the firm is told. Answers also while `firm.proposals` is off.
+      x-permission: portal.sign
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WithdrawContractRequest' }
+      responses:
+        '200':
+          description: The contract with the withdrawal received
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConsumerBlock' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/proposals/{id}/consumer-contract:
+    get:
+      tags: [proposals]
+      operationId: getConsumerContract
+      summary: A private person's contract made from this proposal, for the firm (V44)
+      description: What the person was shown, whether work may start, and the withdrawal. 404 until accepted or for another client.
+      x-permission: client.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The contract
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConsumerBlock' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/proposals/{id}/consumer-contract/settlement:
+    post:
+      tags: [proposals]
+      operationId: settleConsumerWithdrawal
+      summary: Say how much of the work was done before a private person withdrew (V44)
+      description: |
+        One percentage (0 to 100) for every line of `basis` `by_work` whose `payable` is null, and for no other (400
+        `required`, `not_allowed`, `out_of_range`, `duplicate`). Said once: the same again answers the same, another is 409
+        `already_settled`. The person is told. The firm must be able to show what it did [verify]. No money moves here: the
+        firm credits or pays back the rest by `refundBy`.
+      x-permission: proposal.write
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SettleWithdrawalRequest' }
+      responses:
+        '200':
+          description: The contract with the settled withdrawal
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConsumerBlock' }
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -1841,8 +1956,9 @@ paths:
       operationId: portalListPoas
       summary: The powers of attorney sent to a client group, as its portal contact sees them (flag `portal.journey`)
       description: |
-        Status `signing` and later (never drafts or revoked ones), newest first, each with the `contentHash` of what the
-        client signs. `portal.read` on the client group named in `client` is decided in the service: a group the caller
+        Status `signing` and later, newest first (never drafts; a revoked one only when the client approved or withdrew it),
+        each with its full `text` in Bulgarian, which governs, and English, and the `contentHash` of that text (V45). A
+        contact whose accesses name some entities gets the powers of those only. `portal.read` on the client group named in `client` is decided in the service: a group the caller
         may not see, or that does not exist, is 404. Flag off: 404.
       x-permission: portal.read
       x-permission-note: decided in the service (the client group is a query parameter)
@@ -1862,17 +1978,20 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
-  /v1/portal/poas/{id}/sign:
+  /v1/portal/poas/{id}/approve:
     post:
       tags: [poas]
-      operationId: portalSignPoa
-      summary: Accept a power of attorney online with a simple e-signature (flag `portal.journey`)
+      operationId: portalApprovePoa
+      summary: Approve the full text of a power of attorney online (flag `portal.journey`)
       description: |
-        Needs `consent: true`, `signerName` (2 to 120 characters) and the `contentHash` read (409 `content_changed` when
-        the power of attorney changed since). Only one out for signature (`signing`, else 409 `transition_not_allowed`).
-        Records the acceptance like a proposal's, moves it to `signed` (`signedOn` today) and publishes
-        `practice.poa.signed.v1`; accepting it again answers the same. The legal form an NRA power of attorney needs
-        (notarised or KEP) is [verify]: the firm registers it with the NRA as before.
+        An approval of the text, **not a signature** (V45): the form the NRA and the NSSI ask for is [verify], so the firm
+        still takes a handwritten or qualified signature and records it. Show the client next to the button: bg "Това още
+        не е подпис пред НАП. Кантората ще ти каже как да подпишеш пълномощното." / en "This is not yet a signature for the
+        NRA. The firm will tell you how to sign the power of attorney."
+        Needs `consent: true`, `signerName` (2 to 120 characters) and the `contentHash` of the text that was shown (409
+        `content_changed` when the text differs now: read it again). Only one out to the client (`signing`, else 409
+        `transition_not_allowed`). The very text is kept with the approval and never changes; the power stays `signing`
+        with `approval` set, the firm and the contact are told. Approving again answers the first approval.
       x-permission: portal.sign
       parameters:
         - { $ref: '#/components/parameters/RecordId' }
@@ -1880,10 +1999,10 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/SignPoaRequest' }
+            schema: { $ref: '#/components/schemas/ApprovePoaRequest' }
       responses:
         '200':
-          description: The signed power of attorney
+          description: The approved power of attorney
           content:
             application/json:
               schema: { $ref: '#/components/schemas/PortalPoa' }
@@ -1892,6 +2011,71 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/portal/poas/{id}/copy:
+    get:
+      tags: [poas]
+      operationId: portalGetPoaCopy
+      summary: The client's copy of an approved power of attorney (flag `portal.journey`)
+      description: |
+        A plain text to save (V45): the approved text in both languages, who approved it and when, its hash and, once
+        withdrawn, when. 404 when no full text was approved (also for an approval from before the full text was shown).
+      x-permission: portal.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The copy
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PoaCopy' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/portal/poas/{id}/withdraw:
+    post:
+      tags: [poas]
+      operationId: portalWithdrawPoa
+      summary: Withdraw a power of attorney (flag `portal.journey`)
+      description: |
+        At any time and without a reason (ЗЗД чл. 38; V45): an approved, signed, registered or renewing power becomes
+        `revoked` at once, also while the client group is former, and the firm is told. One the client gave nothing in yet
+        is 409 `transition_not_allowed`. Withdrawing again answers the same.
+      x-permission: portal.sign
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The withdrawn power of attorney
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalPoa' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/poas/{id}/text:
+    get:
+      tags: [poas]
+      operationId: getPoaText
+      summary: The full text of a power of attorney and the client's approval, for the firm (flag `portal.journey`)
+      description: |
+        The approved text while the power still says it, else the text as it would read now (V45). `text` is null while
+        something is missing; `missing` names it: fields of the record, and `firm.<field>` for the firm's legal details.
+      x-permission: client.read
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+      responses:
+        '200':
+          description: The text
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PoaTextView' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
   /v1/proposals/{id}/sign-callback:
     post:
@@ -2029,7 +2213,7 @@ paths:
       tags: [poas]
       operationId: deletePoa
       summary: Delete a power of attorney
-      description: Only a draft; a power of attorney sent for signing or later stays on record (409 `delete_not_allowed`, reason `not_draft`; revoke it instead).
+      description: Only a draft; a power of attorney sent for signing or later stays on record (409 `delete_not_allowed`, reason `not_draft`; revoke it instead), and so does a draft whose text the client once approved (reason `approved`, V45).
       x-permission: poa.write
       parameters:
         - { $ref: '#/components/parameters/RecordId' }
@@ -2932,6 +3116,62 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/firm-legal-details:
+    get:
+      tags: [legal-details]
+      operationId: getFirmLegalDetails
+      summary: Who the firm is in law (V45)
+      description: |
+        Name, seat, address, phone, e-mail, register entry and VAT registration, once per firm; `version` 0 and every value
+        null when nothing is set yet. Answers while `portal.journey`, `firm.proposals` or `portal.public_page` is on for
+        the firm, else 404.
+      x-permission: firm.read
+      responses:
+        '200':
+          description: The details
+          headers:
+            ETag: { schema: { type: string }, description: The version for `If-Match`; none while nothing is set }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmLegalDetails' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    put:
+      tags: [legal-details]
+      operationId: updateFirmLegalDetails
+      summary: Set the firm's legal details (V45)
+      description: |
+        Replaces every value (null or absent clears one). May be saved incomplete: `missing` says what is left. Sending a
+        power of attorney to the portal, or a proposal to a private person (V44), needs them complete (409
+        `firm_details_incomplete` with `missing`). `If-Match` is required once they exist (428, 409 `record_changed`).
+      x-permission: firm.manage
+      parameters:
+        - name: If-Match
+          in: header
+          required: false
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FirmLegalDetailsUpdate' }
+      responses:
+        '200':
+          description: The details after the change
+          headers:
+            ETag: { schema: { type: string }, description: The new version }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmLegalDetails' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /v1/firm-branding:
     get:
       tags: [branding]
@@ -3521,20 +3761,76 @@ components:
       required: [year]
       properties:
         year: { type: integer, minimum: 2000, maximum: 2100, description: The tax year the proposal is for }
+    PoaText:
+      type: object
+      description: "V45: the full text of a power of attorney: parties, authority, each capability, term, right to withdraw"
+      required: [version, governs, bg, en]
+      properties:
+        version: { type: string, maxLength: 32, description: The version of the wording }
+        governs: { type: string, enum: [bg], description: The language that decides }
+        bg: { type: string, description: 'Plain text; show it whole, with its line breaks' }
+        en: { type: string }
+    PoaApproval:
+      type: object
+      description: "V45: the client's online approval of the text; not a signature before an authority [verify]"
+      required: [signerName, approvedAt, withFullText, textVersion, contentHash, current]
+      properties:
+        signerName: { type: string, description: The name typed }
+        approvedAt: { type: string, format: date-time }
+        withFullText: { type: boolean, description: 'False: approved before the full text was shown (say so); then there is no text version or hash' }
+        textVersion: { type: [string, 'null'] }
+        contentHash: { type: [string, 'null'], pattern: '^[0-9a-f]{64}$' }
+        current: { type: boolean, description: 'False: the power says something else now than what was approved (a renewed term)' }
+    PoaCopy:
+      type: object
+      required: [poaId, fileName, mediaType, document, contentHash, approvedAt, withdrawnAt]
+      properties:
+        poaId: { type: string, format: uuid }
+        fileName: { type: string, description: A name for the saved file; nothing personal in it }
+        mediaType: { type: string, example: text/plain; charset=utf-8 }
+        document: { type: string, description: The whole content of the file }
+        contentHash: { type: string, pattern: '^[0-9a-f]{64}$', description: 'The hash of the approved text (not of the file)' }
+        approvedAt: { type: string, format: date-time }
+        withdrawnAt: { type: [string, 'null'], format: date-time }
+    PoaTextView:
+      type: object
+      required: [poaId, text, contentHash, missing, approval]
+      properties:
+        poaId: { type: string, format: uuid }
+        text:
+          oneOf:
+            - $ref: '#/components/schemas/PoaText'
+            - type: 'null'
+        contentHash: { type: [string, 'null'], pattern: '^[0-9a-f]{64}$' }
+        missing: { type: array, items: { type: string }, example: [capabilities, firm.registerEntry] }
+        approval:
+          oneOf:
+            - $ref: '#/components/schemas/PoaApproval'
+            - type: 'null'
     PortalPoa:
       type: object
-      required: [id, clientId, scope, holderKind, status, contentHash]
+      required: [id, clientId, scope, holderKind, status, text, contentHash, approval, withdrawnAt, canApprove, canWithdraw]
       properties:
         id: { type: string, format: uuid }
         clientId: { type: string, format: uuid }
         entityId: { type: [string, 'null'], format: uuid }
         scope: { type: string, enum: [general, tax_authority, social_security, vat] }
         holderKind: { type: string, enum: [member, firm] }
-        status: { type: string, enum: [signing, signed, active, renewing] }
+        status: { type: string, enum: [signing, signed, active, renewing, revoked], description: 'V45: an online approval leaves it `signing`; `signed` is the signature the firm recorded' }
         documentId: { type: [string, 'null'], format: uuid }
-        contentHash: { type: string, pattern: '^[0-9a-f]{64}$', description: SHA-256 of what the client signs; the acceptance quotes it }
-        signerName: { type: [string, 'null'], description: The name typed when it was accepted in the portal }
-        acceptedAt: { type: [string, 'null'], format: date-time }
+        text:
+          description: 'V45: what to show in full before the approval; null while the firm still has to complete its details'
+          oneOf:
+            - $ref: '#/components/schemas/PoaText'
+            - type: 'null'
+        contentHash: { type: [string, 'null'], pattern: '^[0-9a-f]{64}$', description: 'SHA-256 (hex) over the UTF-8 of `text.bg`, an empty line (two line feeds) and `text.en`; the approval quotes it' }
+        approval:
+          oneOf:
+            - $ref: '#/components/schemas/PoaApproval'
+            - type: 'null'
+        withdrawnAt: { type: [string, 'null'], format: date-time, description: When the client withdrew it in the portal }
+        canApprove: { type: boolean }
+        canWithdraw: { type: boolean }
     NewsConsent:
       type: object
       description: "AF56: a portal contact's last decision on the firm's news; all null when she never decided"
@@ -3555,14 +3851,41 @@ components:
         items:
           type: array
           items: { $ref: '#/components/schemas/PortalPoa' }
-    SignPoaRequest:
+    ApprovePoaRequest:
       type: object
       required: [consent, signerName, contentHash]
       properties:
-        consent: { type: boolean, description: The client ticked that they give the power of attorney }
-        signerName: { type: string, minLength: 2, maxLength: 120, description: The name typed as the signature }
-        contentHash: { type: string, pattern: '^[0-9a-f]{64}$', description: The `contentHash` the client read }
+        consent: { type: boolean, description: The client ticked that they read the text and approve it }
+        signerName: { type: string, minLength: 2, maxLength: 120, description: The full name typed }
+        contentHash: { type: string, pattern: '^[0-9a-f]{64}$', description: The `contentHash` of the text that was shown }
         ipHash: { type: [string, 'null'], pattern: '^[0-9a-f]{64}$', description: Hash of the client's address (the BFF hashes it; never the address) }
+    FirmLegalDetailsUpdate:
+      type: object
+      properties:
+        name: { type: [string, 'null'], maxLength: 160, description: The name as registered }
+        seat: { type: [string, 'null'], maxLength: 120 }
+        address: { type: [string, 'null'], maxLength: 300 }
+        phone: { type: [string, 'null'], maxLength: 30, pattern: '^[0-9+()/ .-]*$' }
+        email: { type: [string, 'null'], format: email, maxLength: 254 }
+        registerEntry: { type: [string, 'null'], maxLength: 160, description: The register and the number in it }
+        vatRegistered: { type: [boolean, 'null'], description: 'Null: not said yet' }
+        vatNumber: { type: [string, 'null'], pattern: '^[A-Z]{2}[0-9A-Z]{2,12}$', description: 'Only with `vatRegistered` true (400 `not_allowed`), and then needed to be complete' }
+    FirmLegalDetails:
+      type: object
+      required: [name, seat, address, phone, email, registerEntry, vatRegistered, vatNumber, complete, missing, version, updatedAt]
+      properties:
+        name: { type: [string, 'null'] }
+        seat: { type: [string, 'null'] }
+        address: { type: [string, 'null'] }
+        phone: { type: [string, 'null'] }
+        email: { type: [string, 'null'] }
+        registerEntry: { type: [string, 'null'] }
+        vatRegistered: { type: [boolean, 'null'] }
+        vatNumber: { type: [string, 'null'] }
+        complete: { type: boolean }
+        missing: { type: array, items: { type: string }, description: The names of the values still to fill in }
+        version: { type: integer }
+        updatedAt: { type: [string, 'null'], format: date-time }
     VersionInfo:
       type: object
       required: [service, version, commit, builtAt]
@@ -4255,6 +4578,8 @@ components:
         contentHash: { type: string, readOnly: true, description: 'AF32: SHA-256 (hex) of the title, letter, validity and lines, set when sent' }
         viewedAt: { type: string, format: date-time, readOnly: true }
         declineReason: { type: string, readOnly: true }
+        consumerInformationId: { type: [string, 'null'], format: uuid, readOnly: true, description: 'V44: the consumer information it was sent with; only for a private person' }
+        consumerWithdrawnAt: { type: [string, 'null'], format: date-time, readOnly: true, description: 'V44: when the private person withdrew from the contract; the proposal stays `signed`' }
     Proposal:
       allOf:
         - $ref: '#/components/schemas/RecordEnvelope'
@@ -4311,6 +4636,9 @@ components:
         signerName: { type: string, minLength: 2, maxLength: 120, description: The name typed as the signature }
         contentHash: { type: string, pattern: '^[0-9a-f]{64}$', description: The `contentHash` of the proposal the client read }
         ipHash: { type: [string, 'null'], pattern: '^[0-9a-f]{64}$', description: Hash of the client's address (the BFF hashes it; never the address) }
+        consumerInformationHash: { type: string, pattern: '^[0-9a-f]{64}$', description: 'V44: `consumer.informationHash` as shown; required for a private person (400), ignored for others' }
+        expressRequest: { $ref: '#/components/schemas/ConsumerTextConsent', description: 'V44: the person ticked the express request to start at once; only together with the acknowledgement' }
+        withdrawalAcknowledgement: { $ref: '#/components/schemas/ConsumerTextConsent', description: 'V44: the person ticked what an early start means for the right of withdrawal' }
     DeclineProposalRequest:
       type: object
       required: [reason]
@@ -4345,6 +4673,166 @@ components:
         open: { type: boolean, description: The client may still accept or decline (out for signature and valid today) }
         signerName: { type: string, description: The name typed when accepted online }
         acceptedAt: { type: string, format: date-time }
+        consumer:
+          description: 'V44: only for a client group that is a private person'
+          $ref: '#/components/schemas/ConsumerBlock'
+    LocalText:
+      type: object
+      required: [bg, en]
+      properties:
+        bg: { type: string }
+        en: { type: string }
+    ConsumerStatement:
+      type: object
+      description: "V44: words the person states; send the version back"
+      required: [version, bg, en]
+      properties:
+        version: { type: string, maxLength: 32 }
+        bg: { type: string }
+        en: { type: string }
+    ConsumerTrader:
+      type: object
+      description: "V44: who the contract is with (the firm's legal details when the proposal was sent)"
+      required: [name, seat, address, phone, email, registerEntry, vatRegistered, vatNumber]
+      properties:
+        name: { type: string }
+        seat: { type: string }
+        address: { type: string }
+        phone: { type: string }
+        email: { type: string }
+        registerEntry: { type: string }
+        vatRegistered: { type: boolean }
+        vatNumber: { type: [string, 'null'] }
+    ConsumerLine:
+      type: object
+      required: [index, serviceKey, name, description, entityName, from, to, period, recurrence, basis, price, vatRate, priceTerms]
+      properties:
+        index: { type: integer, description: 'The place of the line in the proposal, from 0' }
+        serviceKey: { type: string }
+        name: { type: string }
+        description: { type: [string, 'null'] }
+        entityName: { type: [string, 'null'] }
+        from: { type: [string, 'null'], format: date }
+        to: { type: [string, 'null'], format: date }
+        period: { type: [string, 'null'], description: 'The one period the work is for (`2026`, `2026-Q1`, `2026-03`)' }
+        recurrence: { type: string, enum: [none, monthly, quarterly, yearly] }
+        basis: { type: string, enum: [by_time, by_work, metered], description: How the price is shared after a withdrawal }
+        price: { $ref: '#/components/schemas/Money' }
+        vatRate: { type: [string, 'null'], description: 'The VAT rate in percent included in `price`; null: the firm charges no VAT' }
+        priceTerms:
+          description: What else the price depends on, in words
+          oneOf:
+            - $ref: '#/components/schemas/LocalText'
+            - type: 'null'
+    ConsumerWithdrawalLine:
+      type: object
+      required: [index, basis, price, performedPercent, payable]
+      properties:
+        index: { type: integer }
+        basis: { type: string, enum: [by_time, by_work, metered] }
+        price: { $ref: '#/components/schemas/Money' }
+        performedPercent: { type: [string, 'null'], description: What the firm said was done }
+        payable:
+          description: 'What the person owes for it; null: the firm has not said yet, or the price is metered'
+          oneOf:
+            - $ref: '#/components/schemas/Money'
+            - type: 'null'
+    ConsumerWithdrawal:
+      type: object
+      description: "V44: the receipt of the withdrawal"
+      required: [receivedAt, statementVersion, consumerName, lines, payable, notOwed, refundBy, settled]
+      properties:
+        receivedAt: { type: string, format: date-time }
+        statementVersion: { type: string }
+        consumerName: { type: string }
+        lines: { type: array, items: { $ref: '#/components/schemas/ConsumerWithdrawalLine' } }
+        payable:
+          oneOf:
+            - $ref: '#/components/schemas/Money'
+            - type: 'null'
+        notOwed:
+          description: 'The rest of the price: paid back when it was paid. Billing records payments, not this service'
+          oneOf:
+            - $ref: '#/components/schemas/Money'
+            - type: 'null'
+        refundBy: { type: string, format: date, description: The last day for the firm to pay back }
+        settled: { type: boolean, description: 'False: the firm still has to say how much was done' }
+    ConsumerContract:
+      type: object
+      required: [concludedAt, withdrawalEndsAt, lastDay, earlyStart, startsAt, started, canWithdraw, withdrawal]
+      properties:
+        concludedAt: { type: string, format: date-time }
+        withdrawalEndsAt: { type: string, format: date-time, description: Exclusive }
+        lastDay: { type: string, format: date, description: The last day to withdraw }
+        earlyStart: { type: boolean, description: Both statements were given }
+        startsAt: { type: string, format: date-time, description: The earliest the work may start }
+        started: { type: boolean, description: The engagements were made }
+        canWithdraw: { type: boolean, description: Show "Withdraw from the contract here" }
+        withdrawal:
+          oneOf:
+            - $ref: '#/components/schemas/ConsumerWithdrawal'
+            - type: 'null'
+    ConsumerBlock:
+      type: object
+      description: |
+        V44: what a private person must have before accepting (ЗЗП чл. 47 [verify]), frozen when the proposal was sent, and the
+        contract once accepted. `text` says all of it; the other fields are the same facts to lay out.
+      required: [informationVersion, informationHash, text, trader, lines, total, withdrawalDays, refundDays, expressRequest, withdrawalAcknowledgement, withdrawalStatement, modelForm, contract]
+      properties:
+        informationVersion: { type: string, maxLength: 32 }
+        informationHash: { type: string, pattern: '^[0-9a-f]{64}$', description: 'SHA-256 (hex) over the UTF-8 of `text.bg`, an empty line and `text.en`; the acceptance quotes it' }
+        text: { $ref: '#/components/schemas/LocalText' }
+        trader: { $ref: '#/components/schemas/ConsumerTrader' }
+        lines: { type: array, items: { $ref: '#/components/schemas/ConsumerLine' } }
+        total:
+          description: 'All taxes included, one period of each service; null when a price depends on a quantity'
+          oneOf:
+            - $ref: '#/components/schemas/Money'
+            - type: 'null'
+        withdrawalDays: { type: integer }
+        refundDays: { type: integer }
+        expressRequest: { $ref: '#/components/schemas/ConsumerStatement' }
+        withdrawalAcknowledgement: { $ref: '#/components/schemas/ConsumerStatement' }
+        withdrawalStatement: { $ref: '#/components/schemas/ConsumerStatement' }
+        modelForm: { $ref: '#/components/schemas/LocalText' }
+        contract:
+          oneOf:
+            - $ref: '#/components/schemas/ConsumerContract'
+            - type: 'null'
+    ConsumerTextConsent:
+      type: object
+      required: [textVersion]
+      properties:
+        textVersion: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9.-]{0,31}$', description: The version of the words ticked }
+    WithdrawContractRequest:
+      type: object
+      required: [statementVersion, consumerName]
+      properties:
+        statementVersion: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9.-]{0,31}$', description: The version of `withdrawalStatement` shown }
+        consumerName: { type: string, minLength: 1, maxLength: 120, description: 'The person''s name: letters, spaces, dots, apostrophes and hyphens' }
+    SettleWithdrawalRequest:
+      type: object
+      required: [lines]
+      properties:
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items: { $ref: '#/components/schemas/PerformedLine' }
+    PerformedLine:
+      type: object
+      required: [index, performedPercent]
+      properties:
+        index: { type: integer, minimum: 0, maximum: 49 }
+        performedPercent: { type: string, pattern: '^[0-9]{1,3}(\.[0-9]{1,2})?$', example: '40' }
+    ConsumerContractCopy:
+      type: object
+      required: [proposalId, fileName, mediaType, document]
+      properties:
+        proposalId: { type: string, format: uuid }
+        fileName: { type: string, description: A name for the saved file; nothing personal in it }
+        mediaType: { type: string, example: text/plain; charset=utf-8 }
+        document: { type: string, description: The whole content of the file }
     PortalEntity:
       type: object
       required: [id, clientId, name, kind]
@@ -4417,6 +4905,10 @@ components:
         holderId: { type: [string, 'null'], format: uuid, description: "AF33: the member's account id; an active member (400 `not_member`); only with `holderKind` member" }
         capabilities: { type: array, maxItems: 3, uniqueItems: true, items: { type: string, enum: [filing, eservices, representation] }, description: "AF33: what the power covers; none listed: it permits no filing" }
         proposalId: { type: [string, 'null'], format: uuid, readOnly: true, description: 'AF59: the individual proposal it was drafted with (`poaWithProposal`), set by the server; the notice to sign names it too' }
+        holderName: { type: [string, 'null'], maxLength: 120, description: 'V45: the full name of the member who holds it, for the text the client reads; only with `holderKind` member (400 `not_allowed`)' }
+        approvedAt: { type: [string, 'null'], format: date-time, readOnly: true, description: 'V45: when the client approved the full text online (not a signature). From then on the fields the text is made from do not change (400 `approved`): revoke and prepare the power again' }
+        withdrawnAt: { type: [string, 'null'], format: date-time, readOnly: true, description: 'V45: when the client withdrew it in the portal' }
+        preparedAt: { type: [string, 'null'], format: date-time, readOnly: true, description: 'V45: when a revoked power was last prepared again; earlier approvals no longer count' }
     Poa:
       allOf:
         - $ref: '#/components/schemas/RecordEnvelope'

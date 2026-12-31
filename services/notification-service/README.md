@@ -110,6 +110,9 @@ The nine keys of the individual client journey (AF61: `practice.lead.self_signup
 `billing.invoice.issued`, `case.tax_to_pay`, `case.refund_due`) are catalogue entries like the others and have no flag of their own
 (a key nobody sends does nothing). SMS and Viber carry only the fixed `notice` line of `catalogue/texts.yaml` and a link; Viber is
 offered on `work.return.filed` and `case.tax_to_pay`, off until the person opts in.
+Two keys are `locked`: `practice.proposal.contract_confirmed` and `practice.proposal.withdrawal_received` (V44), the confirmation of a
+private person's contract with a firm and the receipt of a withdrawal. They are not sent while `firm.notifications` is off for the
+firm, so switch that on before `firm.proposals`.
 A catalogue `link` may list alternatives separated by `|` (`/portal/poas/{poaId} | /portal/proposals/{proposalId}`): the
 first whose refs the command carries is used, none sends the person to the audience home.
 

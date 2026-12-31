@@ -20,6 +20,8 @@ class SelfSignupJourneyTest : JourneyTestBase() {
     fun `a sign-up becomes a client with a personal return engagement for the tax year once she signs`() {
         val firm = newFirm()
         val partner = partner(firm)
+        // V44: she is a consumer, so the firm has to say who it is before it can send her a proposal
+        putDetails(partner, details()).status shouldBe 200
         val service = pricedService(partner, "personal_return", "150.00")
         openPage(partner, listOf(service.id))
         val account = someone()
@@ -39,8 +41,18 @@ class SelfSignupJourneyTest : JourneyTestBase() {
 
         val her = tokens.member(account, firm, listOf("contact"))
         val hash = sent.body!!["data"]["contentHash"].asText()
-        portalGet("clients/$clientId/proposals", her).body!!["items"].size() shouldBe 1
-        val body = mapOf("consent" to true, "signerName" to "Example Person", "contentHash" to hash, "ipHash" to "a".repeat(64))
+        val consumer = portalGet("clients/$clientId/proposals", her).body!!["items"].single()["consumer"]
+        // she asks for an early start with both statements; without them the engagement waits (ConsumerContractTest)
+        val body =
+            mapOf(
+                "consent" to true,
+                "signerName" to "Example Person",
+                "contentHash" to hash,
+                "ipHash" to "a".repeat(64),
+                "consumerInformationHash" to consumer["informationHash"].asText(),
+                "expressRequest" to mapOf("textVersion" to consumer["expressRequest"]["version"].asText()),
+                "withdrawalAcknowledgement" to mapOf("textVersion" to consumer["withdrawalAcknowledgement"]["version"].asText()),
+            )
         portalPost("proposals/${proposal.id}/accept", her, body).status shouldBe 200
 
         get("clients/$clientId", partner).body!!["status"]["key"].asText() shouldBe "client"

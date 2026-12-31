@@ -7,6 +7,7 @@ import bg.taxfiller.practice.mapper.RecordDataValidator
 import bg.taxfiller.practice.mapper.RecordDtoMapper
 import bg.taxfiller.practice.model.ActiveFirmSource
 import bg.taxfiller.practice.model.ClientGroupKind
+import bg.taxfiller.practice.model.ConsumerHolds
 import bg.taxfiller.practice.model.EntityKind
 import bg.taxfiller.practice.model.FeatureFlags
 import bg.taxfiller.practice.model.RecordDataShape
@@ -87,7 +88,8 @@ class PracticeConfig {
     fun engagementEffects(
         events: EngagementEvents,
         activation: ClientActivation,
-    ): EngagementEffects = EngagementEffects(events, activation)
+        holds: ConsumerHolds,
+    ): EngagementEffects = EngagementEffects(events, activation, holds)
 
     @Bean
     fun clientActivation(

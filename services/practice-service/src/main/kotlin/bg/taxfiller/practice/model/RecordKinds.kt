@@ -282,7 +282,12 @@ object ProposalKind : RecordKind {
     override val table = RecordTables.PROPOSAL
     override val initialStatus = DRAFT
     override val writePermission = PracticePermissions.PROPOSAL_WRITE
-    override val readOnlyFields = setOf("total", "sentAt", "signedAt", "documentId", "contentHash", "viewedAt", "declineReason", "kind")
+
+    /** V44: the consumer information it was sent with (a private person), and when the person withdrew from the contract. */
+    const val CONSUMER_INFORMATION_ID = "consumerInformationId"
+    const val CONSUMER_WITHDRAWN_AT = "consumerWithdrawnAt"
+    private val signingFields = setOf("total", "sentAt", "signedAt", "documentId", "contentHash", "viewedAt", "declineReason", "kind")
+    override val readOnlyFields = signingFields + setOf(CONSUMER_INFORMATION_ID, CONSUMER_WITHDRAWN_AT)
 
     private val tones =
         mapOf(

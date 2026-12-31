@@ -3,6 +3,7 @@
 package bg.taxfiller.contracts.practice
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties
+import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
 
@@ -20,4 +21,8 @@ data class PoaData(
     val holderId: UUID? = null,
     val capabilities: List<String>? = null,
     val proposalId: UUID? = null,
+    val holderName: String? = null,
+    val approvedAt: Instant? = null,
+    val withdrawnAt: Instant? = null,
+    val preparedAt: Instant? = null,
 )

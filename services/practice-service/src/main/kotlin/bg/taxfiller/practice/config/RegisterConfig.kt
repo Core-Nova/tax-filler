@@ -4,10 +4,10 @@ import bg.taxfiller.practice.event.PracticeEventRecorder
 import bg.taxfiller.practice.service.ClientReferences
 import bg.taxfiller.practice.service.IntakeFormRules
 import bg.taxfiller.practice.service.KepRules
+import bg.taxfiller.practice.service.PoaPortalSide
 import bg.taxfiller.practice.service.PoaRules
 import bg.taxfiller.practice.service.RecordRules
 import bg.taxfiller.practice.service.RecordStore
-import bg.taxfiller.practice.service.SigningNotices
 import bg.taxfiller.records.AccessProjection
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -22,8 +22,8 @@ class RegisterConfig {
         events: PracticeEventRecorder,
         clock: Clock,
         projection: AccessProjection,
-        notices: SigningNotices,
-    ): RecordRules = PoaRules(clients, events, clock, projection, notices)
+        portal: PoaPortalSide,
+    ): RecordRules = PoaRules(clients, events, clock, projection, portal)
 
     @Bean
     fun kepRules(

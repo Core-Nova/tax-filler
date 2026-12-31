@@ -62,7 +62,7 @@ class ProposalRules(
         move: Transition<TransitionContext>,
     ): ObjectNode {
         val data = context.record.data.deepCopy()
-        if (move.to == ProposalKind.DRAFT) data.remove(SENT_AT)
+        if (move.to == ProposalKind.DRAFT) data.remove(listOf(SENT_AT, ProposalKind.CONSUMER_INFORMATION_ID))
         return data
     }
 

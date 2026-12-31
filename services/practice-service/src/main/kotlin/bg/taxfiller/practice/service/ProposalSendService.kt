@@ -31,10 +31,14 @@ data class SendCommand(
     val channel: String,
 )
 
-/** What follows a send besides the event: the fee-change letter (AF36) and the notice to the contacts who sign (AF59). */
+/**
+ * What goes with a send besides the event: the fee-change letter (AF36), the notice to the contacts who sign (AF59) and the
+ * information a private person must have first (V44).
+ */
 data class SendFollowUps(
     val letters: FeeLetterIssuing,
     val notices: SigningNotices,
+    val consumers: ConsumerInformationService,
 )
 
 /**
@@ -42,7 +46,9 @@ data class SendFollowUps(
  * `transition_not_allowed`), ready to sign (at least one line, every line with an entity, an active signer of the
  * client, else 400), then the provider's signing request, `sent` with `sentAt`, a history line and
  * `practice.proposal.sent.v1`, in one transaction. With `firm.proposals` on, a fee-change letter drafted for it is sent
- * with it ([FeeLetterIssuing]); with `portal.journey` on, the client's contacts who may sign are told ([SigningNotices]). `proposal.write` was decided before the handler.
+ * with it ([FeeLetterIssuing]); with `portal.journey` on, the client's contacts who may sign are told ([SigningNotices]).
+ * With `firm.proposals` on, a proposal to a private person takes the consumer information with it and is refused while the
+ * firm's legal details are incomplete (409 `firm_details_incomplete`, V44). `proposal.write` was decided before the handler.
  */
 class ProposalSendService(
     core: RecordCore,
@@ -76,6 +82,7 @@ class ProposalSendService(
             val data = current.data.deepCopy().put(ProposalRules.SENT_AT, now.toString())
             if (flags.enabled(FeatureFlags.PROPOSALS, caller.firmId.toString(), emptySet())) {
                 freeze(data, now)
+                follow.consumers.freeze(current, data, now)
                 letters.issue(LetterSubject(caller.firmId, current.clientId, id, data, now))
             }
             val updated = current.copy(version = current.version + 1, status = move.to, data = data, updatedAt = now)

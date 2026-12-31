@@ -33,6 +33,9 @@ class JourneyFlagOffTest : PracticeTestBase() {
         val partner = partner(firm)
         val client = newClient(partner)
         get("public-page", partner).status shouldBe 404
+        // V45: the firm's legal details answer only while a feature that needs them is on
+        get("firm-legal-details", partner).status shouldBe 404
+        get("poas/${someone()}/text", partner).status shouldBe 404
         read(
             mvc
                 .put("/v1/public-page") {

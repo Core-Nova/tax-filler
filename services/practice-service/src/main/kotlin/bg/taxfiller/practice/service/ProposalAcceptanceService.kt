@@ -19,11 +19,13 @@ import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
 
-/** What the acceptance needs besides the record core: the signing service it ends in, the acceptance register and the flags. */
+/** What the acceptance needs besides the record core: the signing service it ends in, the acceptance register, the flags and a consumer's contract (V44). */
 data class AcceptanceParts(
     val signing: ProposalSigningService,
     val flow: ProposalFlow,
     val flags: FeatureFlags,
+    val information: ConsumerInformationService,
+    val consumers: ConsumerContractService,
 )
 
 /**
@@ -34,6 +36,7 @@ data class AcceptanceParts(
  * `proposal_expired`); it writes the acceptance (name, tick, time, hash of the address, hash of the text) and ends in
  * the provider callback's own path ([ProposalSigningService.apply]): signed, one engagement per line, the prospect a
  * client, `practice.proposal.signed.v1`. A second accept of a signed proposal changes nothing and answers the same.
+ * V44: a private person also quotes the hash of the consumer information shown and may ask for an early start.
  * Declining takes a reason. A qualified e-signature is AF33 phase 2; this is the simple one.
  */
 class ProposalAcceptanceService(
@@ -95,7 +98,9 @@ class ProposalAcceptanceService(
             requireOpen(current)
             val now = clock.instant()
             val row = acceptance(caller, current, command, now)
+            val shown = parts.information.shown(current, command.consumer)
             flow.addAcceptance(row)
+            shown?.let { parts.consumers.conclude(current, it, now) }
             parts.signing.apply(caller.firmId, id, SignOutcome("accept-$id", SignOutcome.SIGNED, now, null))
             portalView(visible(caller, id))
         }
@@ -180,6 +185,7 @@ class ProposalAcceptanceService(
             accepted?.acceptedAt,
             accepted?.signerName,
             open,
+            parts.consumers.viewOf(proposal),
         )
     }
 

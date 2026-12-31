@@ -4,11 +4,8 @@ package bg.taxfiller.contracts.practice
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties
 
-/** `SignPoaRequest` of contracts/openapi/practice.yaml: a shape the service answers or accepts. */
+/** `ConsumerTextConsent` of contracts/openapi/practice.yaml: a shape the service answers or accepts. */
 @JsonIgnoreProperties(ignoreUnknown = true)
-data class SignPoaRequest(
-    val consent: Boolean,
-    val signerName: String,
-    val contentHash: String,
-    val ipHash: String? = null,
+data class ConsumerTextConsent(
+    val textVersion: String,
 )

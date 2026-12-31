@@ -66,28 +66,6 @@ class SelfSignupDetails(
     override fun toString(): String = "SelfSignupDetails($signupId)"
 }
 
-/** What a portal contact sends to accept a power of attorney (AF59), as for a proposal. */
-data class PoaSignCommand(
-    val signerName: String?,
-    val consent: Boolean?,
-    val contentHash: String?,
-    val ipHash: String?,
-)
-
-/** A power of attorney as the client's portal contact sees it, with its content hash and, once signed, the acceptance. */
-data class PortalPoa(
-    val id: UUID,
-    val clientId: UUID,
-    val entityId: UUID?,
-    val scope: String,
-    val holderKind: String,
-    val status: String,
-    val documentId: UUID?,
-    val contentHash: String,
-    val signerName: String?,
-    val acceptedAt: Instant?,
-)
-
 /** 409 `slug_taken`: another firm's page has this address. */
 class SlugTakenException : ProblemException(HttpStatus.CONFLICT, "slug_taken", "Another firm uses this page address")
 

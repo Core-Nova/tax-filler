@@ -12,6 +12,9 @@ import bg.taxfiller.practice.repository.JdbcFeeLetterRepository
 import bg.taxfiller.practice.repository.JdbcProposalFlow
 import bg.taxfiller.practice.repository.ProposalFlow
 import bg.taxfiller.practice.service.AcceptanceParts
+import bg.taxfiller.practice.service.ConsumerContractService
+import bg.taxfiller.practice.service.ConsumerInformationService
+import bg.taxfiller.practice.service.ConsumerStartService
 import bg.taxfiller.practice.service.FeeLetterDrafting
 import bg.taxfiller.practice.service.FeeLetterReadService
 import bg.taxfiller.practice.service.FeeLetterService
@@ -45,12 +48,15 @@ class ProposalFlowConfig {
     fun portalProposalMapper(json: ObjectMapper): PortalProposalMapper = PortalProposalMapper(json)
 
     @Bean
+    @Suppress("LongParameterList") // wiring: every collaborator is a bean
     fun proposalAcceptanceService(
         core: RecordCore,
         signing: ProposalSigningService,
         flow: ProposalFlow,
         flags: FeatureFlags,
-    ): ProposalAcceptanceService = ProposalAcceptanceService(core, AcceptanceParts(signing, flow, flags))
+        information: ConsumerInformationService,
+        consumers: ConsumerContractService,
+    ): ProposalAcceptanceService = ProposalAcceptanceService(core, AcceptanceParts(signing, flow, flags, information, consumers))
 
     @Bean
     fun proposalFeeChangeService(
@@ -124,5 +130,8 @@ class ProposalFlowConfig {
 @ConditionalOnProperty(prefix = "taxfiller.practice.proposals", name = ["sweep-enabled"], havingValue = "true", matchIfMissing = true)
 class ProposalSweepSchedulingConfig {
     @Bean
-    fun proposalSweepScheduler(sweep: ProposalSweepService): ProposalSweepScheduler = ProposalSweepScheduler(sweep)
+    fun proposalSweepScheduler(
+        sweep: ProposalSweepService,
+        starts: ConsumerStartService,
+    ): ProposalSweepScheduler = ProposalSweepScheduler(sweep, starts)
 }

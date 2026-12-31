@@ -58,6 +58,35 @@ abstract class JourneyTestBase : PracticeTestBase() {
 
     protected fun slugFor(firm: String): String = "firm-" + firm.take(8)
 
+    /** `PUT /v1/firm-legal-details`. */
+    protected fun putDetails(
+        who: Member,
+        body: Map<String, Any?>,
+        ifMatch: String? = null,
+    ): Answer =
+        read(
+            mvc
+                .put("/v1/firm-legal-details") {
+                    header("Authorization", "Bearer ${who.token}")
+                    if (ifMatch != null) header("If-Match", ifMatch)
+                    contentType = MediaType.APPLICATION_JSON
+                    content = json.writeValueAsString(body)
+                }.andReturn()
+                .response,
+        )
+
+    /** Complete, made-up legal details of a firm that is not registered for VAT. */
+    protected fun details(): Map<String, Any?> =
+        mapOf(
+            "name" to "Example Ledger OOD",
+            "seat" to "Exampletown",
+            "address" to "1 Example Street, Exampletown",
+            "phone" to "+359 2 000 0000",
+            "email" to "office@example.test",
+            "registerEntry" to "Example Register 000000000",
+            "vatRegistered" to false,
+        )
+
     /** A live catalogue service with a default fee. */
     protected fun pricedService(
         who: Member,

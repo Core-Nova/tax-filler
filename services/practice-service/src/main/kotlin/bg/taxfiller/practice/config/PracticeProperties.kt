@@ -1,6 +1,7 @@
 package bg.taxfiller.practice.config
 
 import org.springframework.boot.context.properties.ConfigurationProperties
+import java.math.BigDecimal
 
 /**
  * `taxfiller.practice`: NATS, identity-service's address, the member consumers, the outbox relay, the flags this environment turns on and the
@@ -23,7 +24,18 @@ data class PracticeProperties(
     /** AF56: this service's own OAuth client in identity-service, for the machine token of the sign-up read. */
     val serviceClient: ServiceClient = ServiceClient(),
     val selfSignup: SelfSignup = SelfSignup(),
+    val consumer: Consumer = Consumer(),
 ) {
+    /** V44 `[verify]`: a private person's right of withdrawal from a contract made online with a firm. */
+    data class Consumer(
+        val withdrawalDays: Long = 14,
+        val refundDays: Long = 14,
+        /** Whose calendar counts the days. */
+        val zone: String = "Europe/Sofia",
+        /** First year of each standard VAT rate (percent) of the country, for prices with VAT. */
+        val vatRateSince: Map<Int, BigDecimal> = emptyMap(),
+    )
+
     /** Not a data class: the secret must not show in a text form. */
     class ServiceClient(
         val tokenUri: String = "http://localhost:8081/oauth2/token",
