@@ -2201,11 +2201,6 @@
       "count": 2
     }
   },
-  "apps/client/src/app/+html.tsx": {
-    "sonarjs/prefer-read-only-props": {
-      "count": 1
-    }
-  },
   "apps/client/src/app/_layout.tsx": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 2
@@ -6054,9 +6049,6 @@
     }
   },
   "apps/client/test/a11yFirmPortal.test.tsx": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 8
-    },
     "@typescript-eslint/require-await": {
       "count": 1
     },
@@ -6454,9 +6446,6 @@
     }
   },
   "apps/client/test/clientRail.test.tsx": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 4
-    },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     },
@@ -8741,9 +8730,6 @@
     }
   },
   "packages/e2e/tests/visual/support.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    },
     "sonarjs/regex-complexity": {
       "count": 1
     }

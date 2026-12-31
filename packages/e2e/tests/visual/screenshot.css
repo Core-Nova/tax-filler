@@ -1,0 +1,4 @@
+/* The dev server's own "refreshing" badge (Expo) comes and goes; it is not part of the app. */
+.__expo_fast_refresh {
+  display: none !important;
+}

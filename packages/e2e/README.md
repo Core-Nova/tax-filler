@@ -206,8 +206,7 @@ The sign-up from a page is limited to 5 in 10 minutes per address, so a second r
 `tests/visual/*.spec.ts`, tag `@visual`: `toHaveScreenshot` on the key screens at phone (375 x 812, `mobile`) and desktop
 (1280 x 800, `desktop`) size. `taxpayer.spec.ts`: the identity sign-in page, Home, one questionnaire step, documents, review
 (a civil-contract freelancer, 1 083,00 EUR to pay) and account. `firm.spec.ts`: Today, Inbox and a client page of an accountant,
-and the calendar week (the calendar test skips itself while the stack's `firm.calendar` flag is off, so that baseline
-is not made yet). Synthetic data only, made through the APIs.
+and the calendar week (the calendar test skips itself while the stack's `firm.calendar` flag is off). Synthetic data only, made through the APIs.
 
 ```bash
 pnpm --filter @taxfiller/e2e visual           # compare with the baselines (stack running, as for pnpm e2e)
@@ -222,6 +221,7 @@ How they are kept stable (`tests/visual/support.ts`): the browser clock is fixed
 the calendar meeting is made on that day, so the week does not move); `animations: 'disabled'`, the caret hidden, `document.fonts.ready`
 and two animation frames awaited before each shot (the Inter and serif fonts are bundled with the app); text that differs per run
 (the made-up address, times, dates, ids, the firm's name, avatars) is covered with `mask` (magenta boxes in the baselines);
+the dev server's refresh badge is hidden (`tests/visual/screenshot.css`);
 the tolerance is `maxDiffPixelRatio: 0.01` and is never raised. The checks are soft, so one changed screen does not hide the next.
 If a screen flakes, mask the volatile region or wait for a stable state; do not raise the tolerance.
 

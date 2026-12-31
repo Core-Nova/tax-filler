@@ -1,3 +1,5 @@
+import { fileURLToPath } from 'node:url';
+
 import { expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 
@@ -15,12 +17,19 @@ export async function fixClock(page: Page): Promise<void> {
   await page.clock.setFixedTime(FIXED_NOW);
 }
 
+/** Hides what the dev server draws over the page. */
+const STYLE = fileURLToPath(new URL('./screenshot.css', import.meta.url));
+
 /** Waits until the fonts are in and two frames have been drawn, so text is rendered in its final shape. */
 async function settle(page: Page): Promise<void> {
   await page.evaluate(async () => {
     await document.fonts.ready;
     await new Promise<void>((resolve) =>
-      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          resolve();
+        }),
+      ),
     );
   });
 }
@@ -36,6 +45,7 @@ export async function snap(page: Page, name: string, mask: Locator[] = []): Prom
     caret: 'hide',
     mask,
     maskColor: '#ff00ff',
+    stylePath: STYLE,
     maxDiffPixelRatio: 0.01,
   });
 }
