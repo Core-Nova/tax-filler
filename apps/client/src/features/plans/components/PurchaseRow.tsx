@@ -1,5 +1,6 @@
+import { useState } from 'react';
 import { View } from 'react-native';
-import { PrimaryButton, SecondaryButton, Text } from '../../../components/ui';
+import { LinkButton, PrimaryButton, SecondaryButton, Text } from '../../../components/ui';
 import { fill } from '../../../documents/logic';
 import { formatDate } from '../../../i18n/dates';
 import type { Language, MessageKey } from '../../../i18n/messages';
@@ -8,6 +9,7 @@ import { space } from '../../../theme/tokens';
 import { formatMoney } from '../../finish';
 import {
   type PlanPurchase,
+  isEnded,
   isPaymentDue,
   isWithdrawn,
   lastWithdrawalDay,
@@ -18,14 +20,25 @@ import {
   whenText,
   withdrawalErrorKey,
 } from '../model/plans';
+import type { EndingFlow } from '../hooks/useEnding';
 import type { PlanPaymentFlow } from '../hooks/usePlanPayment';
 import type { WithdrawalFlow } from '../hooks/useWithdrawal';
+import { EndContract } from './EndContract';
+import { PlanConfirmationText } from './PlanConfirmation';
 import { WithdrawalConfirm } from './WithdrawalConfirm';
 
 type T = (key: MessageKey) => string;
 
+/** The dates of a purchase by its state: active, ended early or withdrawn from. */
+function Dates({ purchase, t, lang }: Readonly<{ purchase: PlanPurchase; t: T; lang: Language }>) {
+  if (isWithdrawn(purchase)) return <WithdrawnDetails purchase={purchase} t={t} lang={lang} />;
+  if (isEnded(purchase)) return <EndedDetails purchase={purchase} t={t} lang={lang} />;
+  return <ActiveDates purchase={purchase} t={t} lang={lang} />;
+}
+
 function statusKey(p: PlanPurchase): MessageKey {
   if (isWithdrawn(p)) return 'plans.status.withdrawn';
+  if (isEnded(p)) return 'plans.status.ended';
   return p.status === 'active' ? 'plans.status.active' : 'plans.status.other';
 }
 
@@ -43,7 +56,7 @@ function ActiveDates({
       </Text>
       {purchase.performedAt ? (
         <Text testID="plan-right-ended">
-          {fill(t('plans.row.rightEnded'), {
+          {fill(t(purchase.earlyStart ? 'plans.row.rightEnded' : 'plans.row.performed'), {
             date: formatDate(sofiaDay(purchase.performedAt), lang),
           })}
         </Text>
@@ -86,23 +99,46 @@ function WithdrawnDetails({
         {fill(t('plans.row.withdrawnOn'), { when: whenText(withdrawal.receivedAt, lang) })}
       </Text>
       <Text testID="plan-refund">{fill(t('plans.row.refund'), { amount: refund })}</Text>
-      <RefundStatus purchase={purchase} t={t} lang={lang} />
+      <RefundStatus state={withdrawal} t={t} lang={lang} />
     </>
   );
 }
 
-/** Where the refund of a withdrawal stands (owed, paid on a date, failed); nothing for a status the app does not know. */
-function RefundStatus({
+/** The day an ended contract ended and what it pays back (V42). */
+function EndedDetails({
   purchase,
   t,
   lang,
 }: Readonly<{ purchase: PlanPurchase; t: T; lang: Language }>) {
+  const ending = purchase.ending;
+  if (!ending) return null;
+  const refund = formatMoney(ending.refund.amount, ending.refund.currency, lang);
+  return (
+    <>
+      <Text testID="plan-ended-on">
+        {fill(t('plans.row.endedOn'), { when: whenText(ending.endedAt, lang) })}
+      </Text>
+      <Text testID="plan-refund">{fill(t('plans.row.refund'), { amount: refund })}</Text>
+      <RefundStatus state={ending} t={t} lang={lang} />
+    </>
+  );
+}
+
+/** Where a refund stands (owed, paid on a date, failed); nothing for a status the app does not know. */
+function RefundStatus({
+  state,
+  t,
+  lang,
+}: Readonly<{
+  state: { refundStatus?: string; refundPaidAt?: string };
+  t: T;
+  lang: Language;
+}>) {
   const colors = useColors();
-  const withdrawal = purchase.withdrawal;
-  const key = refundStatusKey(withdrawal?.refundStatus);
-  if (!withdrawal || !key) return null;
-  const paidOn = withdrawal.refundPaidAt ? formatDate(sofiaDay(withdrawal.refundPaidAt), lang) : '';
-  const failed = withdrawal.refundStatus === 'failed';
+  const key = refundStatusKey(state.refundStatus);
+  if (!key) return null;
+  const paidOn = state.refundPaidAt ? formatDate(sofiaDay(state.refundPaidAt), lang) : '';
+  const failed = state.refundStatus === 'failed';
   return (
     <Text
       testID="plan-refund-status"
@@ -162,7 +198,14 @@ export function PurchaseRow({
   purchase,
   flow,
   payment,
-}: Readonly<{ purchase: PlanPurchase; flow: WithdrawalFlow; payment?: PlanPaymentFlow }>) {
+  ending,
+}: Readonly<{
+  purchase: PlanPurchase;
+  flow: WithdrawalFlow;
+  payment?: PlanPaymentFlow;
+  ending?: EndingFlow;
+}>) {
+  const [reading, setReading] = useState(false);
   const { t, lang, errorText } = useI18n();
   const colors = useColors();
   const confirming = flow.confirmingId === purchase.id;
@@ -175,11 +218,7 @@ export function PurchaseRow({
       <Text color={colors.textSecondary} testID="plan-status">
         {fill(t('plans.row.status'), { status: t(statusKey(purchase)) })}
       </Text>
-      {isWithdrawn(purchase) ? (
-        <WithdrawnDetails purchase={purchase} t={t} lang={lang} />
-      ) : (
-        <ActiveDates purchase={purchase} t={t} lang={lang} />
-      )}
+      <Dates purchase={purchase} t={t} lang={lang} />
       <Payment purchase={purchase} payment={payment} t={t} lang={lang} />
       {purchase.earlyStart ? (
         <Text variant="caption" color={colors.textSecondary}>
@@ -203,6 +242,24 @@ export function PurchaseRow({
           onCancel={flow.cancel}
         />
       ) : null}
+      {ending && purchase.canEnd ? <EndContract id={purchase.id} ending={ending} /> : null}
+      {reading ? (
+        <PlanConfirmationText
+          id={purchase.id}
+          onClose={() => {
+            setReading(false);
+          }}
+        />
+      ) : (
+        <LinkButton
+          testID={`plan-confirmation-${purchase.id}`}
+          label={t('plans.confirmation.open')}
+          align="flex-start"
+          onPress={() => {
+            setReading(true);
+          }}
+        />
+      )}
       {failure ? (
         <Text color={colors.error} accessibilityRole="alert" testID="plan-withdraw-error">
           {failureKey ? t(failureKey) : errorText(failure)}

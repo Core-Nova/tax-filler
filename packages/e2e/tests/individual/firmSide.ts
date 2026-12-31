@@ -3,7 +3,7 @@ import { randomInt, randomUUID } from 'node:crypto';
 
 import { Synthetic } from '../../../test-data/src/index';
 import { type Tokens, api } from '../firm/identity';
-import { type Firm, Caller, SVC, eventually, must } from '../firm/world';
+import { type Firm, Caller, SVC, eventually, inDays, must } from '../firm/world';
 import { RETURN_YEAR, bffCall } from './world';
 
 /**
@@ -233,4 +233,28 @@ export async function fileHerJob(
     'file the job',
   );
   return nraNumber;
+}
+
+/**
+ * The firm drafts a power of attorney for her own person and sends it to her portal (practice-service's record routes
+ * with the partner's token; the firm's screens for it are on the client file and are not driven here).
+ */
+export async function sendPoaToHer(firm: Firm, clientId: string): Promise<void> {
+  const partner = new Caller(SVC.practice, firm.members.partner.tokens.accessToken);
+  const entities = must(await partner.get(`/v1/entities?client=${clientId}`), 'her entities');
+  const draft = must(
+    await partner.create('/v1/poas', {
+      clientId,
+      entityId: entities.body.items[0].id,
+      scope: 'tax_authority',
+      holderKind: 'firm',
+      capabilities: ['filing'],
+      expiresOn: inDays(365),
+    }),
+    'draft the power of attorney',
+  ).body;
+  must(
+    await partner.post(`/v1/poas/${draft.id}/transitions`, { to: 'signing' }, `"${draft.version}"`),
+    'send the power of attorney',
+  );
 }

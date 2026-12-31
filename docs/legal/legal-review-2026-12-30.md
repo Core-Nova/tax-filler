@@ -36,22 +36,37 @@ What was read only through a secondary source, so it stays open for confirmation
 - **VAT and company tax:** L5-01 to L5-06 (L5-05 as a warning), L5-08, L5-10, L5-13 to L5-16, L5-21.
 - **Health data:** withdrawal also cleans abandoned returns and prepared copies, and papers known to prove a disability (L2-04); a deleted draft takes its prepared copy with it (L2-09).
 - **Consumers:** the order button names the obligation to pay (L1-01); the withdrawal statement and its receipt are complete (L1-04); every change of the terms is announced, in the app too, and nobody is asked to accept before the month to object has passed (L1-06, L1-07, L1-20).
-- **Anti-money-laundering:** a politically exposed person is always high risk (L1-10); a partner can keep a file longer or hold it (L1-11); earlier reviews are kept (L1-12, the part in compliance-service).
+- **Anti-money-laundering:** a politically exposed person is always high risk (L1-10); a partner can keep a file longer or hold it (L1-11); earlier reviews are kept and superseded owners and documents are marked, not removed (L1-12).
+
+Built after the review (items V42 to V52). "Screens to follow" means that the server part is committed and the screens are not yet:
+
+- **L1-02:** a paid plan says what it includes, its final price with VAT, how it ends and who sells it, or the service does not start.
+- **L1-03:** the full confirmation is stored with the purchase and can be read; the e-mail links to it.
+- **L1-05:** a plan for a period is performed when the period ends, a plan for one return when that return is prepared.
+- **L1-09:** a plan can be ended apart from deleting the account, with its refund, and a deleted account keeps what an owed refund and the books need.
+- **L1-12:** evidence of an anti-money-laundering file is held until that file is deleted, then deleted with it.
+- **L1-13:** a proposal to a private person carries the consumer information, the early-start statements, online withdrawal and a confirmation.
+- **L1-14:** a power of attorney is approved on its full text, with a copy and withdrawal; it is an approval, not yet a signature for the NRA.
+- **L1-15:** a firm or accountant profile is created only with its contract documents accepted.
+- **L1-16:** with `firm.aml_required` on, no proposal is sent and no engagement or job starts without a clearance.
+- **L1-17, L2-16:** a public page opens only with the firm's legal details and privacy information and shows fees with VAT.
+- **L1-23:** a file rejected for a prospect, or of a prospect closed as lost, has an end of retention.
+- **L2-08:** a person can delete one own draft (`privacy.draft_delete`, off).
+- **L2-14:** accounts that never confirmed their address are deleted by a job (`privacy.unconfirmed_purge`, off).
+- **L2-06:** the export adds the Google link, the accountant profile, access given, acceptances, case history, document requests, support messages and paid plans.
+- **L5-07, L5-18 to L5-20:** firm invoices take the currency of their issue date and carry both parties, a ground for no VAT and the tax event date; credit notes for paid invoices and in part, and debit notes.
+- **L5-17:** "other" client files are kept 5 years.
+
+All of it stays behind its feature's flag where there is one, and no flag was switched on.
 
 ## 4. Open: must be built before the feature is switched on
 
-| Id                         | What                                                                                                                                                                                                                                                                                            | Before                                     |
-| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
-| L1-02, L1-03, L1-05, L1-09 | Paid plans: description, final price with VAT and trader details at the button and in the confirmation; a plan states what its full performance is (today any prepared return ends the right of withdrawal of every plan); ending the contract apart from deleting the account, with the refund | the first paid plan (`billing.withdrawal`) |
-| L1-12                      | Evidence files of an anti-money-laundering file are held until it is deleted, and deleted with it                                                                                                                                                                                               | `firm.compliance` with real clients        |
-| L1-13                      | Consumer information, withdrawal and confirmation when a private person accepts a firm's proposal                                                                                                                                                                                               | proposals to private clients               |
-| L1-14                      | The full text of a power of attorney is shown before it is signed                                                                                                                                                                                                                               | powers of attorney in the portal           |
-| L1-15                      | A firm sees and accepts the accountant terms and the addendum                                                                                                                                                                                                                                   | the first firm                             |
-| L1-16, L1-17, L1-23        | No work before the anti-money-laundering check; the firm's legal details on its public page; deletion of files of people who never became clients                                                                                                                                               | the first firm                             |
-| L2-01                      | Deletion of a whole firm or client group in every service                                                                                                                                                                                                                                       | the first firm                             |
-| L2-06, L2-08, L2-14        | A complete export; deleting one draft; deleting accounts that never confirmed their e-mail                                                                                                                                                                                                      | launch                                     |
-| L2-16                      | The firm's own privacy information on its sign-up page                                                                                                                                                                                                                                          | `portal.public_page`                       |
-| L5-07, L5-17 to L5-20      | Firm invoices: euro for every document issued from 2026, parties and ground for no VAT, tax event date, credit notes for paid invoices and in part; "other" client files kept 5 years, not 3                                                                                                    | invoices and retention for firms           |
+| Id         | What                                                                                                                                      | Before               |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| L2-01      | Deletion of a whole firm or client group in every service: being built, not committed                                                     | the first firm       |
+| L1-15      | A screen that creates a firm, with both documents to accept; today a firm is made only through the service                                | the first firm       |
+| L1-17      | The platform operator's legal details on the public page of a firm: the page links to the terms, whose section 1.1 is still a placeholder | `portal.public_page` |
+| V42 to V50 | A run of the new screens in a deployed environment; they were tested without one                                                          | each feature         |
 
 ## 5. Decisions
 
@@ -64,12 +79,16 @@ What was read only through a secondary source, so it stays open for confirmation
 5. The form a power of attorney needs before the NRA (L1-14).
 6. Legal bases for portal users and accountant profiles, and whether the operator is a sub-processor for payroll (L2-02, L2-10).
 7. Whether the operator's invoices are "documents for tax control" (L2-13).
+8. How long the records of paid plans stay after an account is deleted (L1-09; the owner sets it within the answer).
+9. Whether an e-mail that links to the stored confirmation is a durable medium, for paid plans and for a firm's contract with a private person (L1-03, L1-13).
+10. Whether a client group of kind family is a consumer when it accepts a proposal; today only kind person is treated as one (L1-13).
+11. Which legal details of the platform operator a firm's public page must show beside the firm's (L1-17).
 
 ### For an accountant
 
 1. Which home is exempt when several meet the same condition (L3-02).
 2. How the remainder of the children's relief passes to the other parent (L3-14).
-3. Farming together with another activity (L3-04), and whether the minimum insurable income applies in a month with employment (L3-06).
+3. Farming together with another activity (L3-04), and whether the minimum insurable income applies in a month with employment (L3-06; the rule packs hold a provisional answer, marked [verify]).
 4. Regular social expenses and the minimum insurable income (L4-01); the 3 extra pension points of civil servants in category I or II from August to December 2026 (L4-03).
 5. How a VAT credit under чл. 92, ал. 1, т. 5 is presented (L5-01); the month of the protocol for an acquisition (L5-09); 9 % on self-charged VAT (L5-11).
 
@@ -79,6 +98,9 @@ What was read only through a secondary source, so it stays open for confirmation
 2. Whether children's reliefs reduce the quarterly advance tax in the calculator, as the law allows for 2026 (L3-11), and whether contributions paid directly and through the employer are added up (L3-12).
 3. Whether the 2027 tax on excess profits (L4-07) and cash accounting for VAT (L5-12) are in scope, or named as not covered.
 4. The contact address in section 1.1 of the terms: e-mails and screens send people there, and it is still a placeholder.
+5. The refund rule of each kind of plan when its contract is ended. The proposal built: the unused days of a term; for one return the whole price until it is prepared, then nothing (L1-09).
+6. Whether 30 days is the period after which an account with an unconfirmed address is deleted (L2-14).
+7. How the platform operator is named on a firm's public page, with the details the lawyer asks for (L1-17).
 
 ## 6. What this review did not do
 

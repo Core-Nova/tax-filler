@@ -18,6 +18,9 @@ export interface PublicPageForm {
   leadOwnerId: string;
   notifyMemberIds: string[];
   poaWithProposal: boolean;
+  privacyUrl: string;
+  privacyBg: string;
+  privacyEn: string;
 }
 
 const SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$/;
@@ -34,6 +37,9 @@ export function formOf(page: PublicPage): PublicPageForm {
     leadOwnerId: page.leadOwnerId ?? '',
     notifyMemberIds: page.notifyMemberIds,
     poaWithProposal: page.poaWithProposal,
+    privacyUrl: page.privacyUrl ?? '',
+    privacyBg: page.privacyText.bg ?? '',
+    privacyEn: page.privacyText.en ?? '',
   };
 }
 
@@ -50,14 +56,27 @@ export function updateOf(form: PublicPageForm): PublicPageUpdate {
     leadOwnerId: form.leadOwnerId === '' ? null : form.leadOwnerId,
     notifyMemberIds: form.notifyMemberIds,
     poaWithProposal: form.poaWithProposal,
+    privacyUrl: form.privacyUrl.trim() === '' ? null : form.privacyUrl.trim(),
+    privacyText: texts(form.privacyBg, form.privacyEn),
   };
 }
 
-/** The problem found before sending: an open page needs a well-formed address. */
-export function localProblem(form: PublicPageForm): 'slug_required' | 'slug_invalid' | null {
-  if (form.slug.trim() === '') return form.enabled ? 'slug_required' : null;
-  return SLUG_PATTERN.test(form.slug.trim()) ? null : 'slug_invalid';
+/** The problem found before sending: an open page needs a well-formed address and privacy information. */
+export function localProblem(
+  form: PublicPageForm,
+): 'slug_required' | 'slug_invalid' | 'privacy_url' | 'privacy_required' | null {
+  const slug = form.slug.trim();
+  if (slug === '' && form.enabled) return 'slug_required';
+  if (slug !== '' && !SLUG_PATTERN.test(slug)) return 'slug_invalid';
+  const url = form.privacyUrl.trim();
+  if (url !== '' && !url.startsWith('https://')) return 'privacy_url';
+  if (form.enabled && url === '' && form.privacyBg.trim() === '') return 'privacy_required';
+  return null;
 }
+
+/** What keeps an open page from being served, as copy keys (`privacy`, `firm.<detail>`). */
+export const missingKeys = (page: PublicPage) =>
+  page.missing.map((key) => `firm.pp.missing.${key}`);
 
 const KNOWN = new Set([
   'record_changed',
@@ -65,6 +84,7 @@ const KNOWN = new Set([
   'validation_failed',
   'service_not_live',
   'precondition_required',
+  'firm_details_incomplete',
 ]);
 
 /** The copy key suffix of a refused save; an unknown code reads as `generic`. */

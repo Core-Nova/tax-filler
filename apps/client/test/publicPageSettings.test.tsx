@@ -49,6 +49,10 @@ const page = (over: Partial<PublicPage> = {}): PublicPage => ({
   notifyMemberIds: [],
   poaWithProposal: false,
   version: 0,
+  privacyUrl: null,
+  privacyText: {},
+  served: false,
+  missing: [],
   ...over,
 });
 
@@ -101,6 +105,7 @@ describe('the settings card', () => {
     fireEvent.change(dom.getByTestId('pp-introEn'), { target: { value: 'Hello' } });
     click(`pp-service-${service.id}`);
     click('pp-poa');
+    fireEvent.change(dom.getByTestId('pp-privacyBg'), { target: { value: 'Как пазим' } });
     click('pp-save');
     await dom.findByTestId('pp-saved');
     expect(api.save).toHaveBeenCalledWith(
@@ -110,6 +115,8 @@ describe('the settings card', () => {
         serviceIds: [service.id],
         poaWithProposal: true,
         intro: { bg: '', en: 'Hello' },
+        privacyUrl: null,
+        privacyText: { bg: 'Как пазим', en: '' },
       }),
       0,
     );
@@ -130,9 +137,39 @@ describe('the settings card', () => {
     expect(api.save).not.toHaveBeenCalled();
   });
 
+  it('an open page says what keeps it from being shown, and needs privacy information to save', async () => {
+    const api = fakePage({
+      read: vi
+        .fn()
+        .mockResolvedValue(
+          page({ enabled: true, slug: 'my-firm', version: 2, missing: ['privacy', 'firm.phone'] }),
+        ),
+    });
+    renderFirm(createElement(PublicPageCard, { api }), firmApi(), manager());
+    const box = await dom.findByTestId('pp-not-served');
+    expect(box.textContent).toContain('Телефон');
+    click('pp-save');
+    expect((await dom.findByTestId('pp-problem')).textContent).toContain('личните данни');
+    expect(api.save).not.toHaveBeenCalled();
+    fireEvent.change(dom.getByTestId('pp-privacyUrl'), { target: { value: 'http://a.test' } });
+    click('pp-save');
+    await waitFor(() => {
+      expect(dom.getByTestId('pp-problem').textContent).toContain('https://');
+    });
+  });
+});
+
+describe('the settings card, refusals and rights', () => {
   it('a taken address is said plainly', async () => {
     const api = fakePage({
-      read: vi.fn().mockResolvedValue(page({ enabled: true, slug: 'taken', version: 2 })),
+      read: vi.fn().mockResolvedValue(
+        page({
+          enabled: true,
+          slug: 'taken',
+          version: 2,
+          privacyUrl: 'https://example.test/privacy',
+        }),
+      ),
       save: vi.fn().mockRejectedValue(problem(409, 'slug_taken')),
     });
     renderFirm(createElement(PublicPageCard, { api }), firmApi(), manager());
@@ -145,7 +182,14 @@ describe('the settings card', () => {
   it('a changed version (409) says so and "load" reads the stored page again', async () => {
     const read = vi
       .fn()
-      .mockResolvedValueOnce(page({ enabled: true, slug: 'a-page', version: 2 }))
+      .mockResolvedValueOnce(
+        page({
+          enabled: true,
+          slug: 'a-page',
+          version: 2,
+          privacyUrl: 'https://example.test/privacy',
+        }),
+      )
       .mockResolvedValue(page({ enabled: true, slug: 'newer', version: 3 }));
     const api = fakePage({ read, save: vi.fn().mockRejectedValue(problem(409, 'record_changed')) });
     renderFirm(createElement(PublicPageCard, { api }), firmApi(), manager());
@@ -184,6 +228,11 @@ describe('the page model', () => {
     expect(localProblem({ ...form, slug: '' })).toBeNull();
     expect(problemKey('weird')).toBe('generic');
     expect(toggled(['a'], 'a')).toEqual([]);
+    const kept = formOf(page({ privacyUrl: 'https://a.test', privacyText: { en: 'Text' } }));
+    expect(updateOf(kept)).toMatchObject({
+      privacyUrl: 'https://a.test',
+      privacyText: { bg: '', en: 'Text' },
+    });
   });
 });
 

@@ -637,6 +637,16 @@ function railAnswers(upstream: FakeFirmUpstream, extra: Record<string, unknown> 
       inv('overdue', '50.00', '10.25'),
       inv('paid', '70.00', '70.00'),
       inv('draft', '5.00'),
+      // V50: a credit note is `issued` and not owed; what it took back is in the invoice's `credited`
+      envelope('invoice', 'issued', {
+        data: { kind: 'credit_note', total: { amount: '-30.00', currency: 'EUR' } },
+      }),
+      envelope('invoice', 'issued', {
+        data: {
+          total: { amount: '30.00', currency: 'EUR' },
+          credited: { amount: '30.00', currency: 'EUR' },
+        },
+      }),
     ]),
   };
   a['practice GET /v1/entities'] = {
@@ -679,7 +689,7 @@ describe('client rail (AF50)', () => {
       riskNote: 'cash heavy',
       aml: { status: 'approved', nextReview: '2027-03-01' },
       fee: { amount: '120.50', currency: 'EUR' },
-      owed: { amount: '159.75', currency: 'EUR', invoices: 2, overdue: true },
+      owed: { amount: '159.75', currency: 'EUR', invoices: 3, overdue: true },
     });
     expect(rail.next.map((j: { id: string }) => j.id)).toEqual(['j2', 'j5', 'j6', 'j1']);
     expect(rail.next[0].stateLabel).toBe('В работа');

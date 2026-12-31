@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useContentWidth, useInFrame } from '../../../components/contentWidth';
 import { Card, Screen, Text } from '../../../components/ui';
 import type { CaseInfo } from '../../../interview/types';
+import { HomeDeletion } from '../../caseDeletion';
 import { useColors, useI18n } from '../../../providers';
 import { size, space } from '../../../theme/tokens';
 import { type HomeData, type MainAction, homeLayoutFor, mainAction } from '../model/home';
@@ -66,6 +67,7 @@ function ReturnParts({ props, focus }: { props: HomeBodyProps; focus: CaseInfo |
         />
       ) : null}
       {returns?.failed ? <ReturnsStartFailed /> : null}
+      <HomeDeletion cases={returns?.cases ?? []} focus={focus} />
     </>
   );
 }

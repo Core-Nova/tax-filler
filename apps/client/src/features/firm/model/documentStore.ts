@@ -34,7 +34,7 @@ type Extras = {
   docStatus?: string;
   visibility?: string;
   revision?: number;
-  retention?: { keepUntil?: string; held?: boolean; verify?: boolean };
+  retention?: { keepUntil?: string | null; held?: boolean; verify?: boolean; rule?: string };
 };
 
 const dataOf = (record: RecordEnvelope) => record.data as Partial<FileData> & Extras;
@@ -47,12 +47,19 @@ export const docStatusOf = (record: RecordEnvelope): DocStatus => {
 export const revisionOf = (record: RecordEnvelope) => dataOf(record).revision ?? 1;
 export const isShared = (record: RecordEnvelope) => dataOf(record).visibility === 'shared';
 
-/** "Keep until" of a file: the day, whether the rule still holds it and whether the rule is unconfirmed. */
+/**
+ * "Keep until" of a file: the day, whether the rule still holds it and whether the rule is unconfirmed. A file on hold
+ * with no end date has no day (V43); what holds it is never said.
+ */
 export function retentionOf(
   record: RecordEnvelope,
-): { keepUntil: string; held: boolean; verify: boolean } | null {
+): { keepUntil: string | null; held: boolean; verify: boolean } | null {
   const r = dataOf(record).retention;
-  if (!r || typeof r.keepUntil !== 'string') return null;
+  if (!r) return null;
+  if (r.keepUntil === null && r.held) {
+    return { keepUntil: null, held: true, verify: false };
+  }
+  if (typeof r.keepUntil !== 'string') return null;
   return { keepUntil: r.keepUntil, held: r.held !== false, verify: r.verify === true };
 }
 

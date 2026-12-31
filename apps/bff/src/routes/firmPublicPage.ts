@@ -9,6 +9,9 @@ import { invalid, problem } from './problem.js';
 const Texts = z
   .object({ bg: z.string().max(2000).optional(), en: z.string().max(2000).optional() })
   .strict();
+const PrivacyTexts = z
+  .object({ bg: z.string().max(8000).optional(), en: z.string().max(8000).optional() })
+  .strict();
 const Ids = z.array(z.string().uuid()).max(20);
 
 /** `FirmPublicPageUpdate` of practice.yaml: the whole page; practice-service checks services, members and the slug. */
@@ -22,6 +25,9 @@ const PublicPageBody = z
     leadOwnerId: z.string().uuid().nullable().optional(),
     notifyMemberIds: Ids.optional(),
     poaWithProposal: z.boolean().optional(),
+    // V47: the firm's privacy information; practice-service requires one of the two to open the page
+    privacyUrl: z.string().max(500).startsWith('https://').nullable().optional(),
+    privacyText: PrivacyTexts.optional(),
   })
   .strict();
 

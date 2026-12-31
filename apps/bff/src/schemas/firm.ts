@@ -327,7 +327,65 @@ export const PaymentBody = z
   })
   .strict();
 
-/** The firm's billing settings (AF40): fields left out keep their value; `seriesStarted` is the service's. */
+/** A party on a firm's invoice or note (V50); the service checks the formats and answers field codes. */
+const InvoiceParty = z
+  .object({
+    name: z.string().max(200),
+    address: z.string().max(300),
+    identificationNumber: z.string().max(30),
+    vatNumber: z.string().max(15),
+    individual: z.boolean(),
+  })
+  .partial()
+  .strict();
+
+const DecimalAmount = z.string().regex(/^-?\d+(\.\d{1,2})?$/);
+const IsoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const NoteReason = z.string().min(1).max(500);
+
+/** `POST /invoices/{id}/credit-notes` (V50): an amount, named lines, or neither (all that is left). */
+export const CreditNoteBody = z
+  .object({
+    reason: NoteReason,
+    amount: z
+      .object({ amount: DecimalAmount, currency: z.string().regex(/^[A-Z]{3}$/) })
+      .strict()
+      .optional(),
+    lines: z
+      .array(z.object({ lineId: Uuid, net: DecimalAmount.optional() }).strict())
+      .min(1)
+      .max(100)
+      .optional(),
+    taxEventDate: IsoDay.optional(),
+    recipient: InvoiceParty.optional(),
+  })
+  .strict();
+
+/** `POST /invoices/{id}/debit-notes` (V50): hand-written lines for an increase, and why. */
+export const DebitNoteBody = z
+  .object({
+    reason: NoteReason,
+    lines: z
+      .array(
+        z
+          .object({
+            description: z.string().min(1).max(200),
+            quantity: z.string().regex(/^\d{1,6}(\.\d{1,3})?$/),
+            unitPrice: DecimalAmount,
+            vatRate: z.string().regex(/^\d{1,2}(\.\d{1,2})?$/),
+            noVatReason: z.string().max(200).optional(),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(100),
+    dueDate: IsoDay.optional(),
+    taxEventDate: IsoDay.optional(),
+    recipient: InvoiceParty.optional(),
+  })
+  .strict();
+
+/** The firm's billing settings (AF40, V50): fields left out keep their value; `seriesStarted` is the service's. */
 export const BillingSettingsBody = z
   .object({
     paymentTermDays: z.number().int().min(0).max(120),
@@ -335,6 +393,10 @@ export const BillingSettingsBody = z
     overdueDays: z.number().int().min(0).max(365),
     firstInvoiceNumber: z.number().int().min(1).max(9_999_999_999),
     debitNoticeDays: z.number().int().min(1).max(30),
+    /** V50: replaces all the firm's details for invoices. */
+    issuer: InvoiceParty,
+    vatRegistered: z.boolean(),
+    noVatReason: z.string().max(200),
   })
   .partial()
   .strict();

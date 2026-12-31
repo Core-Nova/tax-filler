@@ -38,6 +38,18 @@ export class AdminAccountantService {
   }
 }
 
+interface AcceptedDocument {
+  document: string;
+  version: string;
+}
+
+/** What the person submits; `acceptances` holds the accountant terms (V46). */
+interface Application {
+  displayName: string;
+  registrationNumber?: string | null;
+  acceptances?: AcceptedDocument[];
+}
+
 /** The person's own accountant profile (N01), passed on to identity-service with their own token. */
 export class AccountantProfileService {
   constructor(private identity: AccountantClient) {}
@@ -46,11 +58,17 @@ export class AccountantProfileService {
     return passThrough(await attempt(() => this.identity.myProfile(token)));
   }
 
-  async submit(
-    token: string,
-    application: { displayName: string; registrationNumber?: string | null },
-  ) {
+  async submit(token: string, application: Application) {
     return passThrough(await attempt(() => this.identity.submitProfile(token, application)));
+  }
+
+  /** V46: the accountant terms the person accepted, and whether they still have to. */
+  async acceptances(token: string) {
+    return passThrough(await attempt(() => this.identity.myAcceptances(token)));
+  }
+
+  async accept(token: string, body: { acceptances: AcceptedDocument[] }) {
+    return passThrough(await attempt(() => this.identity.accept(token, body)));
   }
 
   /** The account tier (AC02): `personal` or `accountant`, the upgrade request and whether a downgrade is possible. */
@@ -59,10 +77,7 @@ export class AccountantProfileService {
   }
 
   /** The upgrade request: an accountant profile, pending until staff approve it. */
-  async upgrade(
-    token: string,
-    application: { displayName: string; registrationNumber?: string | null },
-  ) {
+  async upgrade(token: string, application: Application) {
     return passThrough(await attempt(() => this.identity.upgradeTier(token, application)));
   }
 

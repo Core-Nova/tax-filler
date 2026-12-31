@@ -10,6 +10,10 @@ export interface AccountantClient {
   myProfile(token: string): Promise<UpstreamResponse>;
   /** `POST /v1/users/me/accountant-profile`. */
   submitProfile(token: string, body: unknown): Promise<UpstreamResponse>;
+  /** `GET /v1/users/me/accountant-profile/acceptances` (V46). */
+  myAcceptances(token: string): Promise<UpstreamResponse>;
+  /** `POST /v1/users/me/accountant-profile/acceptances`. */
+  accept(token: string, body: unknown): Promise<UpstreamResponse>;
   /** `GET /v1/users/me/tier` (AC02): the account tier and the upgrade request. */
   myTier(token: string): Promise<UpstreamResponse>;
   /** `POST /v1/users/me/tier/upgrade`: the upgrade request (an accountant profile). */
@@ -38,6 +42,12 @@ export class HttpAccountantClient implements AccountantClient {
   }
   submitProfile(token: string, body: unknown) {
     return this.call(token, 'POST', '/v1/users/me/accountant-profile', body);
+  }
+  myAcceptances(token: string) {
+    return this.call(token, 'GET', '/v1/users/me/accountant-profile/acceptances');
+  }
+  accept(token: string, body: unknown) {
+    return this.call(token, 'POST', '/v1/users/me/accountant-profile/acceptances', body);
   }
   myTier(token: string) {
     return this.call(token, 'GET', '/v1/users/me/tier');

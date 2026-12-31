@@ -200,6 +200,23 @@ describe('Download my data', () => {
     await waitFor(() => expect(screen.getByTestId('export-done')).toBeTruthy());
     expect(saved.calls).toEqual([{ name: 'taxfiller-export-2026-11-24.json', text: EXPORT_TEXT }]);
     expect(text('export-done')).toContain('taxfiller-export-2026-11-24.json');
+    expect(screen.queryByTestId('export-short')).toBeNull();
+  });
+
+  it('a file the BFF marks as short is saved and said to be short', async () => {
+    replies['GET /api/v1/account/export'] = {
+      status: 200,
+      body: EXPORT_TEXT,
+      headers: {
+        'content-disposition': 'attachment; filename="taxfiller-export-2026-11-24.json"',
+        'x-export-short': 'true',
+      },
+    };
+    await open();
+    fireEvent.click(screen.getByTestId('download-data'));
+    const short = await screen.findByTestId('export-short');
+    expect(short.textContent).toContain('не съдържа всичко');
+    expect(saved.calls).toHaveLength(1);
   });
 
   it('one service down: says which part is missing and saves nothing', async () => {

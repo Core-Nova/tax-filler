@@ -7,4 +7,5 @@ export { RETRY_EVERY_MS } from './model/saveStatus';
 export { subscribeOnline } from './api/connectivity';
 export { createPersistentStore } from './api/persistentStore';
 export { subscribeConnection } from './api/connectivity';
-export { chooseCase, chosenCase, unchooseCase } from './model/stepMemory';
+export { chooseCase, chosenCase, dropCase, unchooseCase } from './model/stepMemory';
+export { getAnswerQueue } from './api/answerQueueInstance';

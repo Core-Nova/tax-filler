@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { AcceptedDocuments } from './legalAcceptance.js';
 
 /** Statuses of an accountant profile (identity `AccountantStatus`). */
 export const AccountantStatusQuery = z.object({
@@ -30,5 +31,7 @@ export const AccountantApplicationBody = z
   .object({
     displayName: z.string().trim().min(1).max(120),
     registrationNumber: z.string().trim().max(40).nullable().optional(),
+    // V46: the accountant terms; identity asks for them while none is on record
+    acceptances: AcceptedDocuments.optional(),
   })
   .strict();

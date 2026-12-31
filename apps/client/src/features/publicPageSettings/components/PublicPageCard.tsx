@@ -16,6 +16,7 @@ import {
   type PublicPageForm,
   formOf,
   localProblem,
+  missingKeys,
   problemKey,
   updateOf,
 } from '../model/publicPage';
@@ -47,6 +48,7 @@ function useEditor(
 ) {
   const [form, setForm] = useState<PublicPageForm>(() => formOf(page));
   const [version, setVersion] = useState(page.version);
+  const [stored, setStored] = useState(page);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -62,6 +64,7 @@ function useEditor(
     try {
       const next = await api.save(updateOf(form), version);
       setVersion(next.version);
+      setStored(next);
       setForm(formOf(next));
       setSaved(true);
       onSaved(next);
@@ -71,7 +74,7 @@ function useEditor(
       setBusy(false);
     }
   }, [api, form, version, onSaved]);
-  return { form, busy, problem, saved, change, save };
+  return { form, stored, busy, problem, saved, change, save };
 }
 
 function Status({
@@ -104,6 +107,21 @@ function Status({
   );
 }
 
+/** An open page that the public cannot read says what is missing (V47). */
+function NotServed({ page }: Readonly<{ page: PublicPage }>) {
+  const copyOf = useCopy();
+  const colors = useColors();
+  if (!page.enabled || page.served) return null;
+  return (
+    <View style={{ gap: space.xs }} testID="pp-not-served">
+      <Text color={colors.warning}>{copyOf('firm.pp.notServed')}</Text>
+      {missingKeys(page).map((key) => (
+        <Text key={key}>{copyOf(key)}</Text>
+      ))}
+    </View>
+  );
+}
+
 function PageEditor({
   api,
   page,
@@ -132,6 +150,7 @@ function PageEditor({
       <Text variant="caption" color={colors.textSecondary}>
         {copyOf('firm.pp.note')}
       </Text>
+      <NotServed page={editor.stored} />
       <PublicPageFields
         form={editor.form}
         services={services}

@@ -2474,10 +2474,20 @@ export interface components {
          * @enum {string}
          */
         LockReason: "invoice_issued" | "proposal_sent" | "proposal_signed" | "job_filed" | "mail_sent" | "timesheet_submitted" | "client_former" | "file_booked";
+        /** @description A 409 of a portal route */
+        PortalConflictProblem: components["schemas"]["Problem"] & {
+            /** @enum {string} */
+            code?: "record_changed" | "record_locked" | "transition_not_allowed" | "content_changed" | "proposal_expired" | "consumer_information_missing" | "withdrawal_period_over";
+            lockReason?: components["schemas"]["LockReason"];
+            /** @description With `record_changed` */
+            currentVersion?: number;
+        };
         /** @description A 409 */
         ConflictProblem: components["schemas"]["Problem"] & {
             /** @enum {string} */
-            code?: "record_changed" | "record_locked" | "transition_not_allowed" | "delete_not_allowed" | "duplicate" | "content_changed" | "slug_taken";
+            code?: "record_changed" | "record_locked" | "transition_not_allowed" | "delete_not_allowed" | "duplicate" | "content_changed" | "slug_taken" | "proposal_expired" | "firm_details_incomplete" | "clearance_required" | "consumer_information_missing" | "withdrawal_period_over" | "already_settled";
+            /** @description With `firm_details_incomplete`: the legal details that are not set */
+            missing?: string[];
             lockReason?: components["schemas"]["LockReason"];
             /** @description Why a delete is not allowed (`has_invoices`, `has_filed_jobs`, ...) */
             reason?: string;
@@ -3732,7 +3742,9 @@ export interface components {
         /**
          * @description `record_changed` (stale `If-Match`), `record_locked` (with `lockReason`), `transition_not_allowed`,
          *     `delete_not_allowed` (with `reason`), `duplicate`, `content_changed` (the text signed is not the one now stored)
-         *     or `slug_taken` (another firm's public page has the address)
+         *     or `slug_taken` (another firm's public page has the address, or a deleted firm's had it), `proposal_expired`,
+         *     `firm_details_incomplete` (with `missing`), `clearance_required` (the firm's own check of the client is not finished),
+         *     `consumer_information_missing`, `withdrawal_period_over`, `already_settled`
          */
         Conflict: {
             headers: {
@@ -3740,6 +3752,20 @@ export interface components {
             };
             content: {
                 "application/problem+json": components["schemas"]["ConflictProblem"];
+            };
+        };
+        /**
+         * @description What a client's portal contact may get: `transition_not_allowed` (also while the firm is not ready, without saying why),
+         *     `record_changed`, `record_locked`, `content_changed` (the text read is not the one now stored), `proposal_expired`,
+         *     `consumer_information_missing` or `withdrawal_period_over`. Never `clearance_required`: the firm's own checks are not
+         *     the client's to know (V47).
+         */
+        PortalConflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["PortalConflictProblem"];
             };
         };
         /** @description Error (problem details with a stable `code`) */
@@ -6033,7 +6059,7 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
+            409: components["responses"]["PortalConflict"];
             503: components["responses"]["AuditUnavailable"];
         };
     };
@@ -6091,7 +6117,7 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
+            409: components["responses"]["PortalConflict"];
             503: components["responses"]["AuditUnavailable"];
         };
     };
@@ -6181,7 +6207,7 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
+            409: components["responses"]["PortalConflict"];
             503: components["responses"]["AuditUnavailable"];
         };
     };
@@ -6298,7 +6324,7 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
+            409: components["responses"]["PortalConflict"];
             503: components["responses"]["AuditUnavailable"];
         };
     };
@@ -6351,7 +6377,7 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
+            409: components["responses"]["PortalConflict"];
             503: components["responses"]["AuditUnavailable"];
         };
     };

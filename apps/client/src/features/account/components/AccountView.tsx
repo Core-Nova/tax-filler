@@ -29,7 +29,7 @@ import { GoogleNoticeBanner } from './GoogleNoticeBanner';
 import { PasswordChangeSection, type PasswordChangeSectionProps } from './PasswordChangeSection';
 import { SessionsSection } from './SessionsSection';
 import { SignInMethodsSection, type SignInMethodsProps } from './SignInMethodsSection';
-import { PlansSection } from '../../plans';
+import { PlanConfirmationFromLink, PlansSection } from '../../plans';
 import { TierSection, type TierSectionProps } from './TierSection';
 
 export interface AccountViewProps {
@@ -162,6 +162,7 @@ export function AccountView({
           {t('account.title')}
         </Text>
         <GoogleNoticeBanner {...notice} />
+        <PlanConfirmationFromLink />
         {email ? (
           <EmailConfirmBanner value={email.confirmation} onDismiss={email.onDismissConfirmation} />
         ) : null}

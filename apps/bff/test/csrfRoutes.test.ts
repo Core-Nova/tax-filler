@@ -106,6 +106,7 @@ beforeAll(async () => {
     portalInvite: unused(),
     workspaces: unused(),
     handoff: unused(),
+    caseDeletion: unused(),
     portal: unused(),
     questionnaire: unused(),
     journey: unused(),

@@ -170,6 +170,13 @@ export class UploadQueue {
     this.pump();
   }
 
+  /** Stops and takes off every file of one return (it was deleted). */
+  async forgetCase(caseId: string): Promise<void> {
+    await this.ready.catch(() => undefined);
+    for (const item of this.items.filter((i) => i.caseId === caseId)) this.cancel(item.id);
+    await this.saving;
+  }
+
   /** Takes the finished and failed rows off the list. */
   clear(): void {
     for (const i of this.items)

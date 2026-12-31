@@ -56,11 +56,31 @@ const page = (over: Partial<PublicFirmPage> = {}): PublicFirmPage => ({
       description: 'Form 2001',
       recurrence: 'yearly',
       feeFrom: { amount: '120.50', currency: 'EUR' },
+      vatRate: '20',
     },
-    { key: 'advice', name: 'Advice', description: null, recurrence: 'none', feeFrom: null },
+    {
+      key: 'advice',
+      name: 'Advice',
+      description: null,
+      recurrence: 'none',
+      feeFrom: null,
+      vatRate: null,
+    },
   ],
   signUpOpen: true,
   pageVersion: 3,
+  trader: {
+    name: 'Test Firm Ltd',
+    seat: 'Example City',
+    address: '1 Example Street',
+    phone: '+359 2 000 000',
+    email: 'office@example.test',
+    registerEntry: 'Commercial register 000000000',
+    vatRegistered: true,
+    vatNumber: 'BG000000000',
+  },
+  privacyUrl: 'https://example.test/privacy',
+  privacyText: { bg: 'Пазим данните ти.' },
   ...over,
 });
 
@@ -133,6 +153,15 @@ describe('the public page', () => {
     expect(dom.getByTestId('pub-intro').textContent).toBe('Здравей');
     expect(dom.getByTestId('pub-service-declaration').textContent).toContain('120,50 €');
     expect(dom.getByTestId('pub-service-declaration').textContent).toContain('всяка година');
+    expect(dom.getByTestId('pub-service-declaration').textContent).toContain('с ДДС');
+    const trader = dom.getByTestId('pub-trader').textContent;
+    for (const part of ['Test Firm Ltd', 'Example City', '1 Example Street', 'BG000000000']) {
+      expect(trader).toContain(part);
+    }
+    expect(dom.getByTestId('pub-privacy-info').textContent).toContain('Test Firm');
+    expect(dom.getByTestId('pub-privacy-text').textContent).toBe('Пазим данните ти.');
+    expect(dom.getByTestId('pub-privacy-url')).toBeTruthy();
+    expect(dom.getByTestId('pub-platform')).toBeTruthy();
     expect(dom.getByTestId('pub-service-advice').textContent).toContain('Цената се уговаря');
     expect(dom.getByTestId('pub-how')).toBeTruthy();
     expect(dom.getByTestId('pub-logo').getAttribute('aria-label') ?? '').toContain('Test Firm');

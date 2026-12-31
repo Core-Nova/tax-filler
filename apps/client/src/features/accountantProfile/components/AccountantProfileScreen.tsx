@@ -33,6 +33,7 @@ function SignedInAccountantProfile() {
       fieldErrors={profile.fieldErrors}
       sending={profile.sending}
       error={profile.error}
+      terms={profile.terms}
       onName={profile.setName}
       onNumber={profile.setNumber}
       onSend={() => void profile.send()}

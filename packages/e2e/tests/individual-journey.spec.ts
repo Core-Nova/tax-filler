@@ -15,6 +15,7 @@ import {
   typeDetails,
   typeSalary,
   waitForLine,
+  sendPoaToHer,
 } from './individual/firmSide';
 import {
   type Mode,
@@ -33,6 +34,7 @@ import {
   press,
   sendQuestionnaire,
   signProposal,
+  approvePoa,
   startQuestionnaire,
   startSignUp,
   uploadToLine,
@@ -45,6 +47,7 @@ import {
 import {
   PERSON_NAME,
   draftAndSendIndividualProposal,
+  FIRM_NAME_IN_LAW,
   openingYear,
   openPublicPage,
   portalSession,
@@ -158,6 +161,16 @@ async function signStep(run: Run, session: Session): Promise<void> {
   await homeShows(page, 'signatures', WORDS.stepDone);
 }
 
+/** Step 2b: the firm's power of attorney: she reads its whole text and approves it. */
+async function poaStep(run: Run, clientId: string): Promise<void> {
+  const { page, firm, v } = run;
+  await sendPoaToHer(firm, clientId);
+  await homeOffers(page, 'Прочети и одобри');
+  await approvePoa(page, PERSON_NAME, FIRM_NAME_IN_LAW, v.mode);
+  await axe(run, 'power of attorney approved', 'poa-detail');
+  await homeShows(page, 'signatures', WORDS.stepDone);
+}
+
 /** Step 3: the questionnaire, from its first screen to "sent to the firm". */
 async function questionnaireStep(run: Run): Promise<void> {
   const { page, v } = run;
@@ -264,6 +277,7 @@ async function runJourney(page: Page, v: Variant): Promise<void> {
   };
   const session = await signUpStep(run);
   await signStep(run, session);
+  await poaStep(run, session.clientId);
   await questionnaireStep(run);
   await documentsStep(run, session.clientId);
   await approvalStep(run, session);

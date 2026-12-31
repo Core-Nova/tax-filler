@@ -13,6 +13,14 @@ const LOGIN_TTL_SECONDS = 600;
 
 const CallbackQuery = z.object({ code: z.string().min(1).max(2048), state: z.string().min(1) });
 
+/** V42: the only place a sign-in may be asked to return to besides the app's start: the confirmation of one purchase. */
+const ConfirmationReturn = z.string().uuid();
+
+function confirmationOf(query: unknown): { confirmation?: string } {
+  const parsed = ConfirmationReturn.safeParse((query as { confirmation?: unknown }).confirmation);
+  return parsed.success ? { confirmation: parsed.data } : {};
+}
+
 const Register = z.object({
   email: z.string().email().max(254),
   password: z.string().min(1).max(128),
@@ -25,7 +33,8 @@ async function login(ctx: AppContext, req: FastifyRequest, reply: FastifyReply) 
   const { store, oidc, now, cookieOptions } = ctx;
   const state = randomId(24);
   const { verifier, challenge } = newPkce();
-  await store.putLogin(state, { verifier, createdAt: now() }, LOGIN_TTL_SECONDS);
+  const attempt = { verifier, createdAt: now(), ...confirmationOf(req.query) };
+  await store.putLogin(state, attempt, LOGIN_TTL_SECONDS);
   // binds the attempt to this browser, so a link prepared elsewhere cannot complete here
   reply.setCookie(LOGIN_COOKIE, state, {
     ...cookieOptions,
@@ -83,7 +92,9 @@ async function callback(ctx: AppContext, req: FastifyRequest, reply: FastifyRepl
   if (previous) await store.delete(previous);
   await store.set(session, idleSeconds);
   reply.setCookie(cookieName, session.id, cookieOptions);
-  return reply.redirect(config.APP_URL);
+  if (!attempt.confirmation) return reply.redirect(config.APP_URL);
+  const account = `${config.APP_URL.replace(/\/$/, '')}/account`;
+  return reply.redirect(`${account}?confirmation=${attempt.confirmation}`);
 }
 
 async function logout(ctx: AppContext, req: FastifyRequest, reply: FastifyReply) {

@@ -7,6 +7,7 @@ import {
   type ApplicationErrorKey,
   toApplication,
 } from '../model/accountantProfile';
+import { useAccountantTerms } from './useAccountantTerms';
 
 export type ProfileState =
   | { status: 'loading' }
@@ -22,6 +23,8 @@ export function useAccountantProfile() {
   const [fieldErrors, setFieldErrors] = useState<ApplicationErrorKey[]>([]);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string>();
+  const terms = useAccountantTerms();
+  const { check, choice, needed, setNeeded } = terms;
 
   const load = useCallback(() => {
     setState({ status: 'loading' });
@@ -30,9 +33,10 @@ export function useAccountantProfile() {
         setState({ status: 'ready', profile });
         setName(profile?.displayName ?? '');
         setNumber(profile?.registrationNumber ?? '');
+        check(profile !== null);
       })
       .catch(() => setState({ status: 'error' }));
-  }, [api]);
+  }, [api, check]);
 
   useEffect(load, [load]);
 
@@ -40,17 +44,24 @@ export function useAccountantProfile() {
     setError(undefined);
     const application = toApplication(name, number);
     setFieldErrors(application.ok ? [] : application.errors);
-    if (!application.ok) return;
+    // the boxes say what is missing even when a field is wrong too
+    const acceptances = needed ? choice.collect() : [];
+    if (!application.ok || !acceptances) return;
     setSending(true);
     try {
-      const profile = await submitAccountantProfile(api, application.value);
+      const body = needed ? { ...application.value, acceptances } : application.value;
+      const profile = await submitAccountantProfile(api, body);
       setState({ status: 'ready', profile });
+      setNeeded(false);
     } catch (e) {
-      setError(e instanceof ApiError ? e.code : 'generic');
+      const code = e instanceof ApiError ? e.code : 'generic';
+      if (code === 'outdated_version') choice.outdated();
+      else if (code === 'terms_not_accepted') setNeeded(true);
+      setError(code === 'outdated_version' ? undefined : code);
     } finally {
       setSending(false);
     }
-  }, [api, name, number]);
+  }, [api, name, number, needed, choice, setNeeded]);
 
   return {
     state,
@@ -62,6 +73,7 @@ export function useAccountantProfile() {
     sending,
     error,
     send,
+    terms,
     reload: load,
   };
 }

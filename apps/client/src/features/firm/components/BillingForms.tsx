@@ -1,26 +1,22 @@
 import { useState } from 'react';
 import { View } from 'react-native';
-import { DangerAction } from '../../../components/ConfirmDialog';
 import { Field, PrimaryButton, Text } from '../../../components/ui';
 import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { useFirm } from '../hooks/FirmProvider';
 import { useCopy } from '../../../i18n/useCopy';
+import { useBillingSettings } from '../hooks/useBillingSettings';
 import { useDirectory } from '../hooks/useDirectory';
 import { formatDateTime, isoDay } from '../../../i18n/dates';
 import {
   type ExtraForm,
   type InvoiceForm,
   type InvoiceRow,
-  LINE_START,
-  type LineForm,
   PAYMENT_METHODS,
-  VAT_RATES,
   extraBody,
   extraProblem,
   invoiceBody,
   invoiceProblem,
-  lineProblem,
   linesTotal,
   paymentBody,
   paymentProblem,
@@ -29,6 +25,7 @@ import {
 } from '../model/billing';
 import { Caption, ChoiceRow, patchOf } from './FileParts';
 import { ChipButton } from './FirmParts';
+import { LineEditor } from './LineEditor';
 import type { ListContext } from './RecordSections';
 
 /**
@@ -146,50 +143,19 @@ export function PaymentBox({ row, ctx }: { row: InvoiceRow; ctx: ListContext }) 
   );
 }
 
-/** A credit note needs a reason; the server's `credit` move takes it as input. */
-export function CreditBox({
-  record,
-  ctx,
-}: {
-  record: Parameters<ListContext['writes']['move']>[0];
-  ctx: ListContext;
-}) {
-  const copyOf = useCopy();
-  const action = record.actions.find((a) => a.key === 'credit');
-  if (!action) return null;
-  return (
-    <View style={{ gap: space.sm }} testID={`credit-${record.id}`}>
-      <DangerAction
-        compact
-        testID={`credit-toggle-${record.id}`}
-        confirmTestID={`credit-confirm-${record.id}`}
-        label={action.label ?? copyOf('firm.bill.credit')}
-        confirmLabel={copyOf('firm.bill.creditConfirm')}
-        reasonRequired
-        reasonLabel={copyOf('firm.bill.creditReason')}
-        busy={ctx.busy}
-        onConfirm={(reason) => void ctx.writes.move(record, action, { reason })}
-      />
-    </View>
-  );
-}
-
 const DRAFT_START: InvoiceForm = { clientId: '', period: '', lines: [] };
 
 /** A new draft invoice: client, month and lines; the total is shown as lines are added (net, VAT is the service's). */
 export function InvoiceFormView({ ctx }: { ctx: ListContext }) {
   const copyOf = useCopy();
   const directory = useDirectory();
+  const { settings } = useBillingSettings();
   const [form, setForm] = useState<InvoiceForm>({
     ...DRAFT_START,
     period: isoDay(new Date()).slice(0, 7),
   });
-  const [line, setLine] = useState<LineForm>(LINE_START);
   const [shown, setShown] = useState(false);
-  const [lineShown, setLineShown] = useState(false);
-  const lineIssue = lineShown ? lineProblem(line) : null;
   const problem = shown ? invoiceProblem(form) : null;
-  const setL = patchOf(setLine);
   return (
     <View style={{ gap: space.sm }} testID="invoice-form">
       <Caption text={copyOf('firm.bill.newInvoice')} />
@@ -215,48 +181,10 @@ export function InvoiceFormView({ ctx }: { ctx: ListContext }) {
           {`${l.description} · ${l.quantity} × ${l.unitPrice} · ${l.vatRate}%`}
         </Text>
       ))}
-      <Field
-        testID="line-description"
-        label={copyOf('firm.bill.lineDescription')}
-        value={line.description}
-        onChangeText={(description) => setL({ description })}
-        {...(lineIssue === 'description'
-          ? { error: copyOf('firm.bill.lineDescriptionMissing') }
-          : {})}
-      />
-      <Field
-        testID="line-quantity"
-        label={copyOf('firm.bill.lineQuantity')}
-        value={line.quantity}
-        onChangeText={(quantity) => setL({ quantity })}
-        keyboardType="decimal-pad"
-        {...(lineIssue === 'quantity' ? { error: copyOf('firm.bill.lineQuantityInvalid') } : {})}
-      />
-      <Field
-        testID="line-price"
-        label={copyOf('firm.bill.linePrice')}
-        hint={copyOf('firm.eng.currencyHint')}
-        value={line.unitPrice}
-        onChangeText={(unitPrice) => setL({ unitPrice })}
-        keyboardType="decimal-pad"
-        {...(lineIssue === 'price' ? { error: copyOf('firm.eng.amountInvalid') } : {})}
-      />
-      <ChoiceRow
-        id="line-vat"
-        choices={VAT_RATES.map((r) => ({ value: r, label: `${r}%` }))}
-        value={line.vatRate}
-        onChange={(vatRate) => setL({ vatRate })}
-      />
-      <ChipButton
-        testID="line-add"
-        label={copyOf('firm.bill.lineAdd')}
-        onPress={() => {
-          setLineShown(true);
-          if (lineProblem(line)) return;
-          setForm((f) => ({ ...f, lines: [...f.lines, line] }));
-          setLine(LINE_START);
-          setLineShown(false);
-        }}
+      <LineEditor
+        id="line"
+        vatRegistered={settings?.vatRegistered}
+        onAdd={(line) => setForm((f) => ({ ...f, lines: [...f.lines, line] }))}
       />
       {problem === 'lines' ? (
         <Text testID="inv-lines-error">{copyOf('firm.bill.linesMissing')}</Text>

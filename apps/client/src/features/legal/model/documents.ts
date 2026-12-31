@@ -1,16 +1,23 @@
 import type { MessageKey } from '../../../i18n/messages';
 
-/** The three documents every visitor can read signed out (V08); the BFF serves more, the app links these. */
+/** The three documents every visitor can read signed out (V08), linked from the footer. */
 export const LEGAL_DOCUMENTS = ['terms', 'privacy', 'cookies'] as const;
-export type LegalDocumentKey = (typeof LEGAL_DOCUMENTS)[number];
+/** V46: the contract of accountants and firms; public like the others (e-mails link them), but not in the footer. */
+export const ACCOUNTANT_DOCUMENTS = ['accountant-terms', 'data-processing-addendum'] as const;
+export type AccountantDocumentKey = (typeof ACCOUNTANT_DOCUMENTS)[number];
+export type LegalDocumentKey = (typeof LEGAL_DOCUMENTS)[number] | AccountantDocumentKey;
+
+const ALL_DOCUMENTS: readonly string[] = [...LEGAL_DOCUMENTS, ...ACCOUNTANT_DOCUMENTS];
 
 export const isLegalDocument = (value: unknown): value is LegalDocumentKey =>
-  typeof value === 'string' && (LEGAL_DOCUMENTS as readonly string[]).includes(value);
+  typeof value === 'string' && ALL_DOCUMENTS.includes(value);
 
 const TITLES: Record<LegalDocumentKey, MessageKey> = {
   terms: 'legal.terms',
   privacy: 'legal.privacy',
   cookies: 'legal.cookies',
+  'accountant-terms': 'legal.accountantTerms',
+  'data-processing-addendum': 'legal.dpa',
 };
 
 export const legalTitle = (document: LegalDocumentKey): MessageKey => TITLES[document];
@@ -22,6 +29,8 @@ const FILE_DOCUMENTS: Record<string, LegalDocumentKey> = {
   'terms-of-service': 'terms',
   'privacy-notice': 'privacy',
   'cookie-notice': 'cookies',
+  'accountant-terms': 'accountant-terms',
+  'data-processing-addendum': 'data-processing-addendum',
 };
 
 export type LinkTarget =

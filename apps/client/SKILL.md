@@ -68,6 +68,35 @@ The phone app is this code. The decision and its reasons are in [ADR 0001](../..
   (patterns equal to the server log pipeline's `log-patterns.json`, a test keeps them equal).
 - Certificate pinning: not used, see [ADR 0006](../../docs/adr/0006-no-certificate-pinning-on-the-phone.md).
 
+## Accountant terms and data processing addendum (V46)
+
+- Both texts are legal pages like the others (`/legal/accountant-terms`, `/legal/data-processing-addendum`, public; the
+  account screen's Legal section lists them, the footer does not). E-mails link to these addresses.
+- The acceptance block is `features/accountantTerms` (`useTermsChoice`, `TermsBoxes`): one unticked box per document, a
+  link with the version shown, a message beside a box that is missing on submit; it sends the versions served to this
+  person and, after `outdated_version`, reads them again and unticks.
+- "Become an accountant" asks for the accountant terms while none are on record (`useAccountantTerms`); a profile that can
+  no longer be changed accepts on its own card.
+- Firm workspace: `FirmTermsNotice` above every screen while something is missing (a partner: read and accept; others: a
+  neutral line; nothing is blocked) and `FirmTermsCard` on Settings, "Firm and profile" (accepted version, day, who).
+- The app has no screen that creates a firm; when one is added it uses the same block with both documents.
+- Tests `test/firmTerms.test.tsx`, `test/accountantProfile.test.tsx`; e2e `tests/firm/firm-terms.spec.ts`.
+
+## Powers of attorney, private persons' proposals and the public page (V45, V44, V47)
+
+- **Power of attorney** (`features/journey`, `PoaDetail`): the whole `text` in the app's language before the approval,
+  the tick, the typed name and the hash of the text shown; "I approve the text" with the line that this is not a
+  signature; `content_changed` reads it again and the form starts empty; the copy to save; withdrawal in two steps.
+- **A private person's proposal** (`ProposalRespond`, `ConsumerContractPanel`): `consumer.text` above "Order with
+  obligation to pay", the two early-start ticks (both or neither), the confirmation to read and save, the withdrawal in
+  two steps and its receipt.
+- **Public page** (`FirmIdentity`): the whole `trader`, the fee with or without VAT, the firm's privacy information before
+  the button, the line that the platform only provides the page with the terms. The platform operator's legal details are
+  not in the repository.
+- **Firm**: legal details on Settings, "Firm and profile" (`LegalDetailsCard`), the text of a power on its record
+  (`PoaTextSection`), a private person's contract and the settlement on the proposal (`ConsumerContractSection`), the
+  privacy fields of the public page (the page is saved whole). `clearance_required` has its own line in the firm app only.
+
 ## Firm tabs (AX14 first part)
 
 `src/app/firm/` (Today, Inbox, Clients, Calendar, More, plus the hidden record route) and `src/features/firm/`. The
@@ -258,6 +287,25 @@ TanStack Query (`queryKeys.portal.paymentMethods()`, `attempts(id)`); a 404 (fla
 "pause work for clients with overdue invoices" on or off and picks the days after the due date
 (`GET`/`PUT /api/firm/v1/billing-settings`, `queryKeys.firmBilling.settings()`); billing's 404 or 403 hides it. Text in
 `i18n/paymentMethodMessages.ts`; tests `test/paymentMethods.test.tsx`.
+
+## Issuing, credit and debit notes (V50)
+
+billing-service refuses to issue without both parties' details, the tax event date of a finished month and a ground on
+lines at 0%. Firm: `BillingSettingsCard` shows `IssuerSettings` (members with `firm.manage`); a draft's plain `issue` and
+`credit` moves are replaced, in the list and in the record sheet, by `InvoiceActions` (`IssueBox`, `CreditBox`,
+`DebitBox`, links to the notes). The client's name and number are prefilled from the entity; practice-service holds no
+address. The VAT rates offered are 20 and 0 (the service's defaults; it gives no list), 0 only for a firm that is not
+registered. A note's `Idempotency-Key` stays while its content stays (`useContentKey`). Open amount = total less
+`credited` less paid, in whole cents (`model/cents.ts`). Text `i18n/invoiceMessages.ts`; test `test/invoiceNotes.test.tsx`;
+browser `packages/e2e/tests/firm/month-end.spec.ts` 9c.
+
+## Paid plans: what is ordered and how it ends (V42, flag `billing.withdrawal`)
+
+`features/plans`: `OrderSummary` stands directly above the order button (name, content, final price with the VAT
+statement, end statement, trader; without them nothing can be ordered), `PlanTerms` reads the plan's own terms,
+`ReturnChoice` names the return of a one-return plan. `EndContract` (row and `ClosingPlans`, the list in "Delete your
+account", which never holds the deletion back) and `PlanConfirmationText` (also `/account?confirmation=<id>`, after a
+sign-in on the way). A firm file on hold says only that it is kept (V43); no screen says why.
 
 ## Portal entity switcher and firm branding (AF27)
 
@@ -1058,6 +1106,18 @@ number, "Опитът беше отказан." on a refusal) with "Покажи
 отварял данните ти.". The label comes from `relationship`/`bundle` (`model/dataAccess.ts`: accountant, support, platform staff, service); names
 come later. Test
 `test/dataAccess.test.tsx`.
+
+## Delete this return (V49, flag `privacy.draft_delete`)
+
+`features/caseDeletion`: on the review (`ReviewView` `deletion`, shown last) and on Home (`HomeDeletion`, one button per
+deletable return, abandoned ones included). Offered only in the app as oneself (not acting) and for `in_progress`,
+`ready_for_review`, `prepared`, `awaiting_client_approval` and `abandoned` (`model/caseDeletion.ts`). The first button
+reads the return again; the confirmation says what goes and that a return filed with the NRA is marked filed instead,
+offers the prepared copy when the review has one (web only, `api/preparedCopy.native.ts`), and focus lands on the step,
+never on the destructive button. `case_changed` reads again and asks again; `case_not_found` counts as deleted (a repeat
+after a lost answer). Afterwards `api/forgetReturn.ts` drops the queued answers, waiting uploads, the chosen return and
+the cached queries of that case and the lists are read again; focus goes to the main content. Texts
+`i18n/caseDeletionMessages.ts`; tests `test/caseDeletion.test.tsx` (both projects), `packages/e2e/tests/delete-draft.spec.ts`.
 
 ## Notification settings (O06)
 

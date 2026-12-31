@@ -1,8 +1,9 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
-import { LinkButton, Screen, Text } from '../../../components/ui';
+import { LinkButton, PrimaryButton, Screen, Text } from '../../../components/ui';
 import { useFlag } from '../../flags/useFlag';
+import { confirmationOf } from '../../plans';
 import { useClearQuery } from '../../links/navigation';
 import { useAuth, useColors, useI18n } from '../../../providers';
 import { useAccountDeletion } from '../hooks/useAccountDeletion';
@@ -45,6 +46,37 @@ function SignInFirst() {
   );
 }
 
+/** The link of a plan's confirmation opened while signed out (V42): sign in and come back to it. */
+function SignInForConfirmation({ confirmation }: Readonly<{ confirmation: string }>) {
+  const router = useRouter();
+  const { signIn } = useAuth();
+  const { t } = useI18n();
+  return (
+    <Screen
+      footer={
+        <LinkButton
+          testID="account-home"
+          label={t('account.home')}
+          onPress={() => {
+            router.replace('/');
+          }}
+        />
+      }
+    >
+      <Text accessibilityRole="alert" testID="confirmation-sign-in-first">
+        {t('plans.confirmation.signInFirst')}
+      </Text>
+      <PrimaryButton
+        testID="confirmation-sign-in"
+        label={t('plans.confirmation.signIn')}
+        onPress={() => {
+          signIn({ confirmation });
+        }}
+      />
+    </Screen>
+  );
+}
+
 /** Signed in: the account screen. Anyone else goes back to the start (or is told to sign in for an e-mail link). */
 export function AccountScreen() {
   const { state } = useAuth();
@@ -53,10 +85,16 @@ export function AccountScreen() {
   const { t } = useI18n();
   const { emailChange } = useLocalSearchParams<{ emailChange?: string | string[] }>();
   const emailLink = emailChangeTokenOf(emailChange) !== undefined;
+  const { confirmation } = useLocalSearchParams<{ confirmation?: string | string[] }>();
+  const contract = confirmationOf(confirmation);
+  const stays = emailLink || contract !== undefined;
   useEffect(() => {
-    if (state.status === 'signedOut' && !emailLink) router.replace('/');
-  }, [state.status, router, emailLink]);
+    if (state.status === 'signedOut' && !stays) router.replace('/');
+  }, [state.status, router, stays]);
   if (state.status === 'signedOut' && emailLink) return <SignInFirst />;
+  if (state.status === 'signedOut' && contract) {
+    return <SignInForConfirmation confirmation={contract} />;
+  }
   if (state.status !== 'signedIn') {
     return (
       <Screen>

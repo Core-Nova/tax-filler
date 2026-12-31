@@ -7,7 +7,7 @@ import { buildApp } from '../src/app.js';
 import type { IdentityDelegationClient } from '../src/clients/delegation.js';
 import type { PlansClient } from '../src/clients/plans.js';
 import { loadConfig, sessionCookieName } from '../src/config.js';
-import type { PlanPurchaseInput, PlanWithdrawalInput } from '../src/models/plans.js';
+import type { PlanLanguage, PlanPurchaseInput, PlanWithdrawalInput } from '../src/models/plans.js';
 import { ActingService, DelegationService } from '../src/services/delegation.js';
 import { PlansService } from '../src/services/plans.js';
 import { type ActingContext, MemorySessionStore } from '../src/session.js';
@@ -78,6 +78,18 @@ class FakePlans implements PlansClient {
   }
   checkout(token: string, id: string) {
     return this.reply('checkout', token, id);
+  }
+  terms(token: string, key: string, version: string, language: PlanLanguage) {
+    return this.reply('terms', token, key, version, language);
+  }
+  confirmation(token: string, id: string, language: PlanLanguage) {
+    return this.reply('confirmation', token, id, language);
+  }
+  end(token: string, id: string) {
+    return this.reply('end', token, id);
+  }
+  closingCheck(token: string) {
+    return this.reply('closingCheck', token);
   }
 }
 
@@ -472,5 +484,68 @@ describe('answers fit bff.yaml', () => {
     contract.check('post', '/api/v1/plan-purchases/{id}/withdrawal', await withdraw());
     billing.answer = { status: 409, body: { code: 'withdrawal_right_ended' } };
     contract.check('post', '/api/v1/plan-purchases/{id}/withdrawal', await withdraw());
+  });
+});
+
+describe('the contract of a plan: terms, confirmation, ending and the check before a deletion (V42)', () => {
+  const routes = [
+    ['GET', '/api/v1/plans/plus/terms/2026-12?language=en', 'terms', ['plus', '2026-12', 'en']],
+    ['GET', `/api/v1/plan-purchases/${ID}/confirmation`, 'confirmation', [ID, 'bg']],
+    ['POST', `/api/v1/plan-purchases/${ID}/termination`, 'end', [ID]],
+    ['GET', '/api/v1/plan-purchases/closing-check', 'closingCheck', []],
+  ] as const;
+
+  it.each(routes)(
+    '%s %s passes on to billing with the own token',
+    async (method, url, op, args) => {
+      const res = await app.inject({ method, url, headers });
+      expect(res.statusCode).toBe(200);
+      expect(res.headers['cache-control']).toBe('no-store');
+      expect(billing.calls).toEqual([{ op, token: 'access-session', args: [...args] }]);
+    },
+  );
+
+  it.each(routes)('%s %s is 404 with the flag off and 403 while acting', async (method, url) => {
+    flagOn = false;
+    expect((await app.inject({ method, url, headers })).statusCode).toBe(404);
+    flagOn = true;
+    await store.setActing('sess-1', ACTING, 1800);
+    const acting = await app.inject({ method, url, headers });
+    expect(acting.statusCode).toBe(403);
+    expect(acting.json<{ code: string }>().code).toBe('owner_in_person_required');
+    expect(billing.calls).toEqual([]);
+  });
+
+  it('checks the id, the language and CSRF, and keeps billing codes', async () => {
+    const bad = await app.inject({ url: '/api/v1/plan-purchases/nope/confirmation', headers });
+    expect(bad.statusCode).toBe(404);
+    const language = `/api/v1/plan-purchases/${ID}/confirmation?language=de`;
+    expect((await app.inject({ url: language, headers })).statusCode).toBe(400);
+    const end = `/api/v1/plan-purchases/${ID}/termination`;
+    const noCsrf = await app.inject({
+      method: 'POST',
+      url: end,
+      headers: { cookie: headers.cookie },
+    });
+    expect(noCsrf.statusCode).toBe(403);
+    expect(billing.calls).toEqual([]);
+    billing.answer = { status: 409, body: { code: 'plan_withdrawn' } };
+    const refused = await app.inject({ method: 'POST', url: end, headers });
+    expect(refused.json<{ code: string }>().code).toBe('plan_withdrawn');
+  });
+
+  it('passes the named return of a one-return plan on and keeps the field codes', async () => {
+    billing.answer = {
+      status: 400,
+      body: { code: 'validation_failed', errors: [{ field: 'taxYear', code: 'required' }] },
+    };
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/v1/plan-purchases',
+      headers,
+      payload: { planKey: 'plus', taxYear: 2026, country: 'BG' },
+    });
+    expect(billing.calls[0]?.args[0]).toEqual({ planKey: 'plus', taxYear: 2026, country: 'BG' });
+    expect(res.json()).toMatchObject({ errors: [{ field: 'taxYear', code: 'required' }] });
   });
 });

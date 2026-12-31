@@ -13,6 +13,8 @@ import {
   IdempotencyKey,
   IfMatch,
   PaymentBody,
+  CreditNoteBody,
+  DebitNoteBody,
   RecordIdParams,
   SortBody,
   SortQueueQuery,
@@ -293,6 +295,30 @@ function registerRequestRoutes(app: FastifyInstance, records: RecordProxy) {
   });
 }
 
+/** V50: a credit or debit note; `If-Match` and `Idempotency-Key` are required, billing-service decides the rest. */
+function registerNoteRoute(
+  app: FastifyInstance,
+  records: RecordProxy,
+  notes: 'credit-notes' | 'debit-notes',
+  schema: typeof CreditNoteBody | typeof DebitNoteBody,
+) {
+  app.post(`/api/firm/v1/invoices/:id/${notes}`, async (req, reply) => {
+    const params = RecordIdParams.safeParse(req.params);
+    if (!params.success) return notFound(req, reply);
+    const body = schema.safeParse(req.body);
+    const ifMatch = ifMatchOf(req);
+    const key = keyHeaders(req);
+    if (!body.success || !ifMatch || !key?.['idempotency-key']) return invalid(req, reply);
+    const call: RecordCall = {
+      method: 'POST',
+      path: `/v1/invoices/${params.data.id}/${notes}`,
+      body: body.data,
+      headers: { ...key, 'if-match': ifMatch },
+    };
+    return send(req, reply, records, 'billing', call);
+  });
+}
+
 function registerInvoiceRoutes(app: FastifyInstance, records: RecordProxy) {
   app.post('/api/firm/v1/invoices/:id/payments', async (req, reply) => {
     const params = RecordIdParams.safeParse(req.params);
@@ -321,6 +347,9 @@ function registerInvoiceRoutes(app: FastifyInstance, records: RecordProxy) {
     const call: RecordCall = { method: 'PUT', path: '/v1/settings', body: body.data, headers: {} };
     return send(req, reply, records, 'billing', call);
   });
+
+  registerNoteRoute(app, records, 'credit-notes', CreditNoteBody);
+  registerNoteRoute(app, records, 'debit-notes', DebitNoteBody);
 
   app.post('/api/firm/v1/invoices/:id/remind', async (req, reply) => {
     const params = RecordIdParams.safeParse(req.params);

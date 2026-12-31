@@ -61,7 +61,7 @@ describe('portal proposals (AF32)', () => {
       url: `/api/portal/v1/proposals/${JOB}`,
       headers: { cookie },
     });
-    expect(one.json().status).toBe('viewed');
+    expect(one.json<{ status: string }>().status).toBe('viewed');
     expect(ctx.upstream.seen.every((s) => s.service === 'practice')).toBe(true);
     const other = await ctx.app.inject({
       url: `/api/portal/v1/proposals?client=${OTHER_CLIENT}`,
@@ -117,7 +117,77 @@ describe('portal proposals (AF32)', () => {
     };
     const res = await post(`/api/portal/v1/proposals/${JOB}/decline`, { reason: 'Too expensive' });
     expect(res.statusCode).toBe(409);
-    expect(res.json().code).toBe('transition_not_allowed');
+    expect(res.json<{ code: string }>().code).toBe('transition_not_allowed');
     expect(ctx.upstream.seen[0]?.call.body).toEqual({ reason: 'Too expensive' });
+  });
+});
+
+const STATEMENT = { textVersion: '2027-01' };
+
+const problem = (status: number, code: string) => ({
+  status,
+  body: { type: 'about:blank', title: 'Refused', status, code },
+});
+
+describe('a private person (V44)', () => {
+  const accept = `/api/portal/v1/proposals/${JOB}/accept`;
+  const signed = { consent: true, signerName: 'Example Signer', contentHash: HASH };
+
+  it('passes the information hash and both statements on to practice-service', async () => {
+    ctx = await portalApp();
+    ctx.upstream.answers[`practice POST /v1/portal/proposals/${JOB}/accept`] = {
+      status: 200,
+      body: { id: JOB, status: 'signed' },
+    };
+    const body = {
+      ...signed,
+      consumerInformationHash: HASH,
+      expressRequest: STATEMENT,
+      withdrawalAcknowledgement: STATEMENT,
+    };
+    expect((await post(accept, body)).statusCode).toBe(200);
+    expect(ctx.upstream.seen[0]?.call.body).toMatchObject(body);
+    expect((await post(accept, { ...signed, expressRequest: {} })).statusCode).toBe(400);
+  });
+
+  it('never relays the firm hold to her (V47)', async () => {
+    ctx = await portalApp();
+    ctx.upstream.answers[`practice POST /v1/portal/proposals/${JOB}/accept`] = problem(
+      409,
+      'clearance_required',
+    );
+    const res = await post(accept, signed);
+    expect([res.statusCode, res.json<{ code: string }>().code]).toEqual([
+      409,
+      'transition_not_allowed',
+    ]);
+    expect(res.body).not.toContain('clearance');
+  });
+
+  it('gives the confirmation and takes the withdrawal, relaying its refusals', async () => {
+    ctx = await portalApp();
+    ctx.upstream.answers[`practice GET /v1/portal/proposals/${JOB}/contract`] = {
+      status: 200,
+      body: { proposalId: JOB, fileName: 'c.txt', mediaType: 'text/plain', document: 'x' },
+    };
+    const copy = await ctx.app.inject({
+      url: `/api/portal/v1/proposals/${JOB}/contract`,
+      headers: { cookie },
+    });
+    expect(copy.statusCode).toBe(200);
+    expect(copy.headers['cache-control']).toBe('no-store');
+    ctx.upstream.answers[`practice POST /v1/portal/proposals/${JOB}/withdrawal`] = problem(
+      409,
+      'withdrawal_period_over',
+    );
+    const url = `/api/portal/v1/proposals/${JOB}/withdrawal`;
+    const body = { statementVersion: '2027-01', consumerName: 'Example Signer' };
+    const over = await post(url, body);
+    expect([over.statusCode, over.json<{ code: string }>().code]).toEqual([
+      409,
+      'withdrawal_period_over',
+    ]);
+    expect(ctx.upstream.seen.at(-1)?.call.body).toEqual(body);
+    expect((await post(url, { statementVersion: '2027-01' })).statusCode).toBe(400);
   });
 });

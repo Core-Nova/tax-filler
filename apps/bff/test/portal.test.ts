@@ -109,6 +109,7 @@ describe('portal home order (AF51)', () => {
       status: 200,
       body: page([
         envelope('invoice', 'issued', { id: ENTITY, data: { number: '2', dueDate: '2026-12-30' } }),
+        envelope('invoice', 'issued', { id: JOB, data: { number: '3', kind: 'credit_note' } }),
         envelope('invoice', 'overdue', {
           id: ACCESS,
           data: { number: '1', dueDate: '2026-12-01' },

@@ -118,13 +118,18 @@ const openOf = (invoice: Row): Money | undefined => {
   const data = dataOf(invoice);
   const total = toCents(moneyOf(data.total)?.amount);
   const paid = toCents(moneyOf(data.paid)?.amount) ?? 0n;
+  // V50: credit notes to the invoice lower what is owed
+  const credited = toCents(moneyOf(data.credited)?.amount) ?? 0n;
   const currency = moneyOf(data.total)?.currency;
-  return total === undefined ? undefined : { amount: fromCents(total - paid), currency };
+  return total === undefined ? undefined : { amount: fromCents(total - credited - paid), currency };
 };
 
 /** What is still open on issued, part paid and overdue invoices; nothing owed is `0.00` in the first invoice's currency. */
 export function owedSection(body: unknown): Section[] {
-  const unpaid = itemsOf(body).filter((i) => OPEN_INVOICE.has(statusKey(i) ?? ''));
+  // a credit note is `issued` too but is not owed: what it takes back is in the invoice's `credited`
+  const unpaid = itemsOf(body).filter(
+    (i) => OPEN_INVOICE.has(statusKey(i) ?? '') && dataOf(i).kind !== 'credit_note',
+  );
   const total = sumMoney(unpaid.map(openOf));
   if (!total)
     return section('owed', { amount: '0.00', currency: 'EUR', invoices: 0, overdue: false });

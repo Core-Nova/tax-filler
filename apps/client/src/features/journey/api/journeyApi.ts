@@ -7,12 +7,13 @@ import type {
   PortalJourney,
   JourneyStep,
   PortalPoa,
+  PoaCopy,
 } from '../model/types';
 
-export type { PortalJourney, JourneyStep, PortalPoa, NewsConsent, NewsDecision };
+export type { PortalJourney, JourneyStep, PortalPoa, PoaCopy, NewsConsent, NewsDecision };
 
-/** What she types when she signs a power of attorney: the tick, the name as the signature, the hash of the text read. */
-interface SignBody {
+/** What she gives when she approves a text: the tick, the name typed and the hash of the text shown. */
+interface ApproveBody {
   consent: true;
   signerName: string;
   contentHash: string;
@@ -22,13 +23,17 @@ interface SignBody {
 export interface JourneyApi {
   journey(client?: string): Promise<PortalJourney>;
   poas(client?: string): Promise<{ items: PortalPoa[] }>;
-  signPoa(id: string, body: SignBody): Promise<PortalPoa>;
+  approvePoa(id: string, body: ApproveBody): Promise<PortalPoa>;
+  withdrawPoa(id: string): Promise<PortalPoa>;
+  /** Her copy of the approved text, to save. */
+  poaCopy(id: string): Promise<PoaCopy>;
   newsConsent(client?: string): Promise<NewsConsent>;
   decideNews(decision: NewsDecision, client?: string): Promise<NewsConsent>;
 }
 
 const BASE = '/api/portal/v1';
 const READ = { retries: 0 } as const;
+const seg = encodeURIComponent;
 const query = (client?: string) => (client ? `?client=${encodeURIComponent(client)}` : '');
 
 class HttpJourneyApi implements JourneyApi {
@@ -52,15 +57,16 @@ class HttpJourneyApi implements JourneyApi {
     );
   }
 
-  signPoa(id: string, body: SignBody) {
-    return this.api.request<PortalPoa>(
-      'POST',
-      `${BASE}/poas/${encodeURIComponent(id)}/sign`,
-      body,
-      {
-        retries: 0,
-      },
-    );
+  approvePoa(id: string, body: ApproveBody) {
+    return this.api.request<PortalPoa>('POST', `${BASE}/poas/${seg(id)}/approve`, body, READ);
+  }
+
+  withdrawPoa(id: string) {
+    return this.api.request<PortalPoa>('POST', `${BASE}/poas/${seg(id)}/withdraw`, undefined, READ);
+  }
+
+  poaCopy(id: string) {
+    return this.api.request<PoaCopy>('GET', `${BASE}/poas/${seg(id)}/copy`, undefined, READ);
   }
 
   newsConsent(client?: string) {

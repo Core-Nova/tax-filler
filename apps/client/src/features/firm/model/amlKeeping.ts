@@ -17,7 +17,7 @@ export interface AmlRound {
   data: AmlFileData;
 }
 
-export interface Keeping {
+interface Keeping {
   keepUntil: string | undefined;
   /** The ordinary end, when a partner has set a later one. */
   baseUntil: string | undefined;

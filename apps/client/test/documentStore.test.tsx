@@ -5,6 +5,7 @@ import { createElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FirmApi } from '../src/features/firm/api/firmApi';
 import { DocumentsScreen } from '../src/features/firm/components/DocumentsScreen';
+import { RetentionLine } from '../src/features/firm/components/FileRowTools';
 import {
   docStatusOf,
   dropTarget,
@@ -411,5 +412,16 @@ describe('Documents: bulk upload (AF11)', () => {
     click('bulk-pick');
     await waitFor(() => expect(completeFile).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(text('bulk-line-0')).toContain('a.pdf'));
+  });
+});
+
+describe('a file on hold with no end date (V43)', () => {
+  it('says it is kept, and never why', () => {
+    const held = record({
+      id: 'h',
+      data: { retention: { keepUntil: null, held: true, rule: 'hold' } },
+    });
+    renderFirm(<RetentionLine record={held} />, fakeApi());
+    expect(dom.getByTestId('retention-h').textContent).toBe('Файлът се пази и няма да се изтрие.');
   });
 });

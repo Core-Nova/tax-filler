@@ -23,6 +23,8 @@ export const EXPORT_PARTS = [
   'documents',
   'submission',
   'notifications',
+  'support',
+  'billing',
 ] as const;
 
 export type ExportPartName = (typeof EXPORT_PARTS)[number];

@@ -47,6 +47,8 @@ export interface ReviewViewProps {
   correction?: ReactNode;
   /** "Send the approval link" for a managed client (AC07); shown after the correction panel. */
   approvalLink?: ReactNode;
+  /** "Delete this return" (V49); shown last. */
+  deletion?: ReactNode;
   onHome: () => void;
   /** Window width; read from the device when not given (tests give it). */
   width?: number;
@@ -434,6 +436,7 @@ function PhoneReview({ props }: { props: ReviewViewProps }) {
         <VerifyLine review={review} />
         <WarningList props={props} />
         <CardList props={props} />
+        {props.deletion ?? null}
       </ScrollView>
     </Screen>
   );
@@ -482,6 +485,7 @@ function DesktopReview({ props }: { props: ReviewViewProps }) {
               <ErrorLine error={props.error} />
               <Notices props={props} />
               <WarningList props={props} />
+              {props.deletion ?? null}
             </View>
           </View>
         </ScrollView>

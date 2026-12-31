@@ -15,6 +15,7 @@ import type { AccountantWorkspaceDeps } from './routes/accountantWorkspaces.js';
 import type { ApprovalLinkDeps } from './routes/approvalLinks.js';
 import type { HandoffDeps } from './routes/handoff.js';
 import type { PortalLiveDeps } from './routes/portalChat.js';
+import type { CaseDeletionService } from './services/caseDeletion.js';
 import type { CaseHistoryService } from './services/caseHistory.js';
 import type { CorrectionService } from './services/corrections.js';
 import type { DocumentRequestService } from './services/documentRequests.js';
@@ -79,6 +80,8 @@ export interface Deps {
   caseHistory?: CaseHistoryService;
   /** Corrective returns (PV20); when absent those routes do not exist. */
   corrections?: CorrectionService;
+  /** `DELETE /api/v1/cases/{id}` (V49); absent in older wiring, then the route does not exist. */
+  caseDeletion?: CaseDeletionService;
   /** The jurisdictions a person may start a return in (CY17); when absent `/api/v1/jurisdictions` does not exist. */
   jurisdictions?: JurisdictionsService;
   /** The country wording of a pack's screens (CY18); when absent `/api/v1/jurisdictions/:country/:year/ui` does not exist. */

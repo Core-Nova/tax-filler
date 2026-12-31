@@ -90,7 +90,10 @@ export function registerCorsHook(app: FastifyInstance, config: Config): void {
     reply.header('vary', 'Origin');
     // the web app reads the file name of a download (the data export) and the wait after a 429/503
     // ...and a firm record's version and new address (ETag, Location)
-    reply.header('access-control-expose-headers', 'content-disposition,retry-after,etag,location');
+    reply.header(
+      'access-control-expose-headers',
+      'content-disposition,retry-after,etag,location,x-export-short',
+    );
     if (req.method === 'OPTIONS') {
       reply.header('access-control-allow-methods', 'GET,POST,PUT,PATCH,DELETE');
       reply.header(

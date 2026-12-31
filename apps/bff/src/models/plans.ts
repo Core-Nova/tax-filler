@@ -10,6 +10,11 @@ export type PlanPurchaseList = Billing['PlanPurchaseList'];
 export type PlanOfferList = Billing['PlanOfferList'];
 /** V31: the payment provider's page for a purchase's price (billing's `CheckoutLink`). */
 export type PlanCheckoutLink = Billing['CheckoutLink'];
+/** V42: the plan's terms, the stored confirmation of a purchase and what runs or is owed before a deletion. */
+export type PlanTermsText = Billing['PlanTermsText'];
+export type PlanConfirmation = Billing['PlanConfirmation'];
+export type PlanClosingCheck = Billing['PlanClosingCheck'];
+export type PlanLanguage = 'bg' | 'en';
 
 /** The caller of a plan route: the token is the person's own, never an acting one (in person only). */
 export interface PlanCaller {

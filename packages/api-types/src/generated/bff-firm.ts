@@ -1047,6 +1047,109 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/firm/v1/firm/acceptances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the firm accepted of its contract, and what is missing (V46)
+         * @description Passed on from identity-service `GET /v1/firms/current/acceptances`; every member may read it. 403 `owner_in_person_required` while acting.
+         */
+        get: operations["getFirmAcceptances"];
+        put?: never;
+        /**
+         * Accept for the firm (partner; V46)
+         * @description Passed on to identity-service `POST /v1/firms/current/acceptances`. Codes: 400 `validation_failed`,
+         *     `unknown_document`; 403 `partner_only`, `owner_in_person_required` (acting); 409 `outdated_version`.
+         */
+        post: operations["acceptForFirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/settings/legal-details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who the firm is in law (V45)
+         * @description 404 while none of `portal.journey`, `firm.proposals`, `portal.public_page` is on for the firm.
+         */
+        get: operations["getFirmLegalDetails"];
+        /**
+         * Set the legal details (V45)
+         * @description Replaces every value. `If-Match` is required once they exist (428; 409 `record_changed`).
+         */
+        put: operations["putFirmLegalDetails"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/poas/{id}/text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The full text of a power of attorney and the approval (V45) */
+        get: operations["getFirmPoaText"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/proposals/{id}/consumer-contract": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A private person's contract made from a proposal (V44) */
+        get: operations["getFirmConsumerContract"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/proposals/{id}/consumer-contract/settlement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say how much work was done before a withdrawal (V44)
+         * @description Codes: 400 `required`, `not_allowed`, `out_of_range`, `duplicate`; 409 `already_settled`.
+         */
+        post: operations["settleConsumerWithdrawal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/firm/v1/firm": {
         parameters: {
             query?: never;
@@ -2093,6 +2196,50 @@ export interface paths {
         put?: never;
         /** Record a payment received outside the portal */
         post: operations["recordInvoicePayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/invoices/{id}/credit-notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Issue a credit note, in full or in part (V50)
+         * @description billing-service's `POST /v1/invoices/{id}/credit-notes` with the member's token. `amount`, `lines` or neither (all that is left); more than is left is 422 `credit_too_high` (`creditable`).
+         *     422 `issuer_details_missing` / `recipient_details_missing` (`missing`), `vat_not_registered` /
+         *     `no_vat_reason_required` (`lines`, from 0). A retry with the same `Idempotency-Key` answers the first note.
+         */
+        post: operations["creditInvoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/invoices/{id}/debit-notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Issue a debit note for an increase (V50)
+         * @description billing-service's `POST /v1/invoices/{id}/debit-notes` with the member's token. A document of its own with its due date and payments.
+         *     422 `issuer_details_missing` / `recipient_details_missing` (`missing`), `vat_not_registered` /
+         *     `no_vat_reason_required` (`lines`, from 0). A retry with the same `Idempotency-Key` answers the first note.
+         */
+        post: operations["debitInvoice"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3576,6 +3723,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/portal/v1/proposals/{id}/contract": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The confirmation of a private person's contract (V44) */
+        get: operations["portalGetContractCopy"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/portal/v1/proposals/{id}/withdrawal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A private person withdraws from the contract (V44)
+         * @description Codes: 400 `validation_failed`, `unknown_version`; 409 `withdrawal_period_over`.
+         */
+        post: operations["portalWithdrawFromContract"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/portal/v1/proposals/{id}/decline": {
         parameters: {
             query?: never;
@@ -3593,7 +3777,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/portal/v1/poas/{id}/sign": {
+    "/api/portal/v1/poas/{id}/approve": {
         parameters: {
             query?: never;
             header?: never;
@@ -3603,14 +3787,52 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Accept a power of attorney online with a simple e-signature (AF59)
-         * @description Flag `portal.journey` (off: 404). practice-service `POST /v1/portal/poas/{id}/sign` with her own token
-         *     (`portal.sign`): her tick, the name she typed and the `contentHash` she read (409 `content_changed` when the text
-         *     changed since); the BFF adds the hash of her address (never the address). Only one out for signature (else 409
-         *     `transition_not_allowed`); signing again answers the same. The legal form an NRA power of attorney needs is
-         *     [verify]: the firm registers it with the NRA as before.
+         * Approve the full text of a power of attorney (AF59, V45)
+         * @description Flag `portal.journey` (off: 404). An approval of the text shown, not a signature. practice-service `POST
+         *     /v1/portal/poas/{id}/approve` with her own token; the BFF adds the hash of her address. 409 `content_changed`
+         *     (read it again) or `transition_not_allowed`.
          */
-        post: operations["portalSignPoa"];
+        post: operations["portalApprovePoa"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/portal/v1/poas/{id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Withdraw a power of attorney (V45)
+         * @description Flag `portal.journey` (off: 404). At any time and without a reason.
+         */
+        post: operations["portalWithdrawPoa"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/portal/v1/poas/{id}/copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Her copy of an approved power of attorney (V45)
+         * @description Flag `portal.journey` (off: 404). 404 when no full text was approved.
+         */
+        get: operations["portalGetPoaCopy"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -6523,6 +6745,275 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description V45: the full text of a power of attorney: parties, authority, each capability, term, right to withdraw */
+        PoaText: {
+            /** @description The version of the wording */
+            version: string;
+            /**
+             * @description The language that decides
+             * @enum {string}
+             */
+            governs: "bg";
+            /** @description Plain text; show it whole, with its line breaks */
+            bg: string;
+            en: string;
+        };
+        /** @description V45: the client's online approval of the text; not a signature before an authority [verify] */
+        PoaApproval: {
+            /** @description The name typed */
+            signerName: string;
+            /** Format: date-time */
+            approvedAt: string;
+            /** @description False: approved before the full text was shown (say so); then there is no text version or hash */
+            withFullText: boolean;
+            textVersion: string | null;
+            contentHash: string | null;
+            /** @description False: the power says something else now than what was approved (a renewed term) */
+            current: boolean;
+        };
+        PoaCopy: {
+            /** Format: uuid */
+            poaId: string;
+            /** @description A name for the saved file; nothing personal in it */
+            fileName: string;
+            /** @example text/plain; charset=utf-8 */
+            mediaType: string;
+            /** @description The whole content of the file */
+            document: string;
+            /** @description The hash of the approved text (not of the file) */
+            contentHash: string;
+            /** Format: date-time */
+            approvedAt: string;
+            /** Format: date-time */
+            withdrawnAt: string | null;
+        };
+        PoaTextView: {
+            /** Format: uuid */
+            poaId: string;
+            text: components["schemas"]["PoaText"] | null;
+            contentHash: string | null;
+            /**
+             * @example [
+             *       "capabilities",
+             *       "firm.registerEntry"
+             *     ]
+             */
+            missing: string[];
+            approval: components["schemas"]["PoaApproval"] | null;
+        };
+        LocalText: {
+            bg: string;
+            en: string;
+        };
+        /** @description V44: words the person states; send the version back */
+        ConsumerStatement: {
+            version: string;
+            bg: string;
+            en: string;
+        };
+        /** @description V44: who the contract is with (the firm's legal details when the proposal was sent) */
+        ConsumerTrader: {
+            name: string;
+            seat: string;
+            address: string;
+            phone: string;
+            email: string;
+            registerEntry: string;
+            vatRegistered: boolean;
+            vatNumber: string | null;
+        };
+        ConsumerLine: {
+            /** @description The place of the line in the proposal, from 0 */
+            index: number;
+            serviceKey: string;
+            name: string;
+            description: string | null;
+            entityName: string | null;
+            /** Format: date */
+            from: string | null;
+            /** Format: date */
+            to: string | null;
+            /** @description The one period the work is for (`2026`, `2026-Q1`, `2026-03`) */
+            period: string | null;
+            /** @enum {string} */
+            recurrence: "none" | "monthly" | "quarterly" | "yearly";
+            /**
+             * @description How the price is shared after a withdrawal
+             * @enum {string}
+             */
+            basis: "by_time" | "by_work" | "metered";
+            price: components["schemas"]["Money"];
+            /** @description The VAT rate in percent included in `price`; null: the firm charges no VAT */
+            vatRate: string | null;
+            /** @description What else the price depends on, in words */
+            priceTerms: components["schemas"]["LocalText"] | null;
+        };
+        ConsumerWithdrawalLine: {
+            index: number;
+            /** @enum {string} */
+            basis: "by_time" | "by_work" | "metered";
+            price: components["schemas"]["Money"];
+            /** @description What the firm said was done */
+            performedPercent: string | null;
+            /** @description What the person owes for it; null: the firm has not said yet, or the price is metered */
+            payable: components["schemas"]["Money"] | null;
+        };
+        /** @description V44: the receipt of the withdrawal */
+        ConsumerWithdrawal: {
+            /** Format: date-time */
+            receivedAt: string;
+            statementVersion: string;
+            consumerName: string;
+            lines: components["schemas"]["ConsumerWithdrawalLine"][];
+            payable: components["schemas"]["Money"] | null;
+            /** @description The rest of the price: paid back when it was paid. Billing records payments, not this service */
+            notOwed: components["schemas"]["Money"] | null;
+            /**
+             * Format: date
+             * @description The last day for the firm to pay back
+             */
+            refundBy: string;
+            /** @description False: the firm still has to say how much was done */
+            settled: boolean;
+        };
+        ConsumerContract: {
+            /** Format: date-time */
+            concludedAt: string;
+            /**
+             * Format: date-time
+             * @description Exclusive
+             */
+            withdrawalEndsAt: string;
+            /**
+             * Format: date
+             * @description The last day to withdraw
+             */
+            lastDay: string;
+            /** @description Both statements were given */
+            earlyStart: boolean;
+            /**
+             * Format: date-time
+             * @description The earliest the work may start
+             */
+            startsAt: string;
+            /** @description For the firm: the engagements were made. In the portal: the work may have started (`startsAt` has come); a hold inside the firm is never shown (V47) */
+            started: boolean;
+            /** @description Show "Withdraw from the contract here" */
+            canWithdraw: boolean;
+            withdrawal: components["schemas"]["ConsumerWithdrawal"] | null;
+        };
+        /**
+         * @description V44: what a private person must have before accepting (ЗЗП чл. 47 [verify]), frozen when the proposal was sent, and the
+         *     contract once accepted. `text` says all of it; the other fields are the same facts to lay out.
+         */
+        ConsumerBlock: {
+            informationVersion: string;
+            /** @description SHA-256 (hex) over the UTF-8 of `text.bg`, an empty line and `text.en`; the acceptance quotes it */
+            informationHash: string;
+            text: components["schemas"]["LocalText"];
+            trader: components["schemas"]["ConsumerTrader"];
+            lines: components["schemas"]["ConsumerLine"][];
+            /** @description All taxes included, one period of each service; null when a price depends on a quantity */
+            total: components["schemas"]["Money"] | null;
+            withdrawalDays: number;
+            refundDays: number;
+            expressRequest: components["schemas"]["ConsumerStatement"];
+            withdrawalAcknowledgement: components["schemas"]["ConsumerStatement"];
+            withdrawalStatement: components["schemas"]["ConsumerStatement"];
+            modelForm: components["schemas"]["LocalText"];
+            contract: components["schemas"]["ConsumerContract"] | null;
+        };
+        ConsumerTextConsent: {
+            /** @description The version of the words ticked */
+            textVersion: string;
+        };
+        ConsumerContractCopy: {
+            /** Format: uuid */
+            proposalId: string;
+            /** @description A name for the saved file; nothing personal in it */
+            fileName: string;
+            /** @example text/plain; charset=utf-8 */
+            mediaType: string;
+            /** @description The whole content of the file */
+            document: string;
+        };
+        FirmLegalDetailsUpdate: {
+            /** @description The name as registered */
+            name?: string | null;
+            seat?: string | null;
+            address?: string | null;
+            phone?: string | null;
+            /** Format: email */
+            email?: string | null;
+            /** @description The register and the number in it */
+            registerEntry?: string | null;
+            /** @description Null: not said yet */
+            vatRegistered?: boolean | null;
+            /** @description Only with `vatRegistered` true (400 `not_allowed`), and then needed to be complete */
+            vatNumber?: string | null;
+        };
+        FirmLegalDetails: {
+            name: string | null;
+            seat: string | null;
+            address: string | null;
+            phone: string | null;
+            email: string | null;
+            registerEntry: string | null;
+            vatRegistered: boolean | null;
+            vatNumber: string | null;
+            complete: boolean;
+            /** @description The names of the values still to fill in */
+            missing: string[];
+            version: number;
+            /** Format: date-time */
+            updatedAt: string | null;
+        };
+        SettleWithdrawalRequest: {
+            lines: components["schemas"]["PerformedLine"][];
+        };
+        PerformedLine: {
+            index: number;
+            /** @example 40 */
+            performedPercent: string;
+        };
+        /** @description V47: how the firm handles the data of the people who sign up, per language, plain text of at most 8000 characters */
+        PrivacyTexts: {
+            bg?: string;
+            en?: string;
+        };
+        AcceptedDocument: {
+            /** @description `accountant-terms` or `data-processing-addendum` */
+            document: string;
+            /** @description The version the person was shown */
+            version: string;
+        };
+        LegalAcceptanceRequest: {
+            acceptances: components["schemas"]["AcceptedDocument"][];
+        };
+        /** @description identity `LegalAcceptance` (V46) */
+        LegalAcceptance: {
+            document: string;
+            currentVersion: string;
+            /** Format: date */
+            effectiveDate: string | null;
+            /** Format: date */
+            appliesOn: string | null;
+            material: boolean;
+            /** @description What changed */
+            changes: {
+                [key: string]: string;
+            };
+            acceptedVersion: string | null;
+            /** Format: date-time */
+            acceptedAt: string | null;
+            /** @description Account id of the person who accepted */
+            acceptedBy: string | null;
+            requiresAcceptance: boolean;
+        };
+        LegalAcceptances: {
+            requiresAcceptance: boolean;
+            documents: components["schemas"]["LegalAcceptance"][];
+        };
         DocumentTypesPage: {
             /** @example BG */
             country: string;
@@ -7052,6 +7543,46 @@ export interface components {
             /** @enum {string} */
             control?: "shares" | "voting" | "other";
         };
+        /** @description A party on an invoice or note (billing-service `InvoiceParty`, V50) */
+        InvoiceParty: {
+            name?: string;
+            address?: string;
+            identificationNumber?: string;
+            vatNumber?: string;
+            /** @description The client is a private individual */
+            individual?: boolean;
+        };
+        CreditNoteInput: {
+            reason: string;
+            /** @description With VAT, in the invoice's currency; not together with `lines` */
+            amount?: {
+                amount: string;
+                currency: string;
+            };
+            lines?: {
+                /** Format: uuid */
+                lineId: string;
+                net?: string;
+            }[];
+            /** Format: date */
+            taxEventDate?: string;
+            recipient?: components["schemas"]["InvoiceParty"];
+        };
+        DebitNoteInput: {
+            reason: string;
+            lines: {
+                description: string;
+                quantity: string;
+                unitPrice: string;
+                vatRate: string;
+                noVatReason?: string;
+            }[];
+            /** Format: date */
+            dueDate?: string;
+            /** Format: date */
+            taxEventDate?: string;
+            recipient?: components["schemas"]["InvoiceParty"];
+        };
         PaymentInput: {
             /** @description Above zero, in the invoice's currency */
             amount: string;
@@ -7369,6 +7900,8 @@ export interface components {
                 files: number;
                 /** Format: date */
                 until: string | null;
+                /** @description Of these, files with no end date yet (V43) */
+                held?: number;
             };
             items: {
                 /** Format: uuid */
@@ -7679,6 +8212,13 @@ export interface components {
             version: number;
             /** Format: date-time */
             updatedAt?: string | null;
+            /** @description V47: the firm's own privacy information, an https link */
+            privacyUrl: string | null;
+            privacyText: components["schemas"]["PrivacyTexts"];
+            /** @description V47: open and nothing `missing`, so the public can read it */
+            served: boolean;
+            /** @description V47: `privacy`, and `firm.<detail>` for the legal details */
+            missing: string[];
         };
         FirmPublicPageUpdate: {
             enabled: boolean;
@@ -7690,8 +8230,9 @@ export interface components {
             leadOwnerId?: string | null;
             notifyMemberIds?: string[];
             poaWithProposal?: boolean;
+            privacyUrl?: string | null;
+            privacyText?: components["schemas"]["PrivacyTexts"];
         };
-        /** @description AF59: a power of attorney sent to her client group, as practice-service shows it to its portal contact */
         PortalPoa: {
             /** Format: uuid */
             id: string;
@@ -7703,15 +8244,25 @@ export interface components {
             scope: "general" | "tax_authority" | "social_security" | "vat";
             /** @enum {string} */
             holderKind: "member" | "firm";
-            /** @enum {string} */
-            status: "signing" | "signed" | "active" | "renewing";
+            /**
+             * @description V45: an online approval leaves it `signing`; `signed` is the signature the firm recorded
+             * @enum {string}
+             */
+            status: "signing" | "signed" | "active" | "renewing" | "revoked";
             /** Format: uuid */
             documentId?: string | null;
-            /** @description SHA-256 of what she signs */
-            contentHash: string;
-            signerName?: string | null;
-            /** Format: date-time */
-            acceptedAt?: string | null;
+            /** @description V45: what to show in full before the approval; null while the firm still has to complete its details */
+            text: components["schemas"]["PoaText"] | null;
+            /** @description SHA-256 (hex) over the UTF-8 of `text.bg`, an empty line (two line feeds) and `text.en`; the approval quotes it */
+            contentHash: string | null;
+            approval: components["schemas"]["PoaApproval"] | null;
+            /**
+             * Format: date-time
+             * @description When the client withdrew it in the portal
+             */
+            withdrawnAt: string | null;
+            canApprove: boolean;
+            canWithdraw: boolean;
         };
         PortalPoaPage: {
             items: components["schemas"]["PortalPoa"][];
@@ -8430,6 +8981,8 @@ export interface components {
             signerName?: string;
             /** Format: date-time */
             acceptedAt?: string;
+            /** @description V44: only for a client group that is a private person */
+            consumer?: components["schemas"]["ConsumerBlock"];
         };
         FirmFeeChangeRequest: {
             /**
@@ -8929,6 +9482,12 @@ export interface components {
             readonly seriesStarted?: boolean;
             /** @description Days between a direct debit's pre-notification and the collection `[verify]` */
             debitNoticeDays?: number;
+            /** @description The firm's own details for its invoices (V50); replaces all of them */
+            issuer?: components["schemas"]["InvoiceParty"];
+            /** @description Absent until stated; nothing is issued before */
+            vatRegistered?: boolean;
+            /** @description The ground on lines without VAT of a firm that is not registered; empty clears it */
+            noVatReason?: string;
         };
         StatementMatchingSettings: {
             /**
@@ -14205,6 +14764,218 @@ export interface operations {
             503: components["responses"]["AuditUnavailable"];
         };
     };
+    getFirmAcceptances: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The accountant terms and the data processing addendum with the newest acceptance of each */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegalAcceptances"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    acceptForFirm: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LegalAcceptanceRequest"];
+            };
+        };
+        responses: {
+            /** @description The documents with the newest acceptance of each */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegalAcceptances"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getFirmLegalDetails: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The details; `version` 0 while nothing is set */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmLegalDetails"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    putFirmLegalDetails: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                "If-Match"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FirmLegalDetailsUpdate"];
+            };
+        };
+        responses: {
+            /** @description The details after the change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmLegalDetails"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Problem"];
+            428: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getFirmPoaText: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The text */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PoaTextView"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getFirmConsumerContract: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The contract */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsumerBlock"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    settleConsumerWithdrawal: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettleWithdrawalRequest"];
+            };
+        };
+        responses: {
+            /** @description The contract with the settled withdrawal */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsumerBlock"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
     getFirm: {
         parameters: {
             query?: never;
@@ -16818,6 +17589,96 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    creditInvoice: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+                /** @description A client-made UUID; a retry with the same key returns the first answer and creates nothing new. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreditNoteInput"];
+            };
+        };
+        responses: {
+            /** @description The note */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordEnvelope"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    debitInvoice: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description The record `version` the caller last read, quoted (`"7"`). A stale value is 409 `record_changed`. */
+                "If-Match": components["parameters"]["IfMatch"];
+                /** @description A client-made UUID; a retry with the same key returns the first answer and creates nothing new. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DebitNoteInput"];
+            };
+        };
+        responses: {
+            /** @description The note */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordEnvelope"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["Problem"];
             422: components["responses"]["Problem"];
             503: components["responses"]["AuditUnavailable"];
         };
@@ -19546,6 +20407,10 @@ export interface operations {
                     consent: boolean;
                     signerName: string;
                     contentHash: string;
+                    /** @description V44, a private person: `consumer.informationHash` as shown */
+                    consumerInformationHash?: string;
+                    expressRequest?: components["schemas"]["ConsumerTextConsent"];
+                    withdrawalAcknowledgement?: components["schemas"]["ConsumerTextConsent"];
                 };
             };
         };
@@ -19564,6 +20429,73 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    portalGetContractCopy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The confirmation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsumerContractCopy"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    portalWithdrawFromContract: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    statementVersion: string;
+                    consumerName: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The contract with the withdrawal received */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsumerBlock"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Problem"];
             503: components["responses"]["AuditUnavailable"];
         };
     };
@@ -19607,7 +20539,7 @@ export interface operations {
             503: components["responses"]["AuditUnavailable"];
         };
     };
-    portalSignPoa: {
+    portalApprovePoa: {
         parameters: {
             query?: never;
             header?: {
@@ -19625,20 +20557,15 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    /**
-                     * @description She ticked that she gives the power of attorney
-                     * @constant
-                     */
+                    /** @constant */
                     consent: true;
-                    /** @description The name typed as the signature */
                     signerName: string;
-                    /** @description The `contentHash` she read */
                     contentHash: string;
                 };
             };
         };
         responses: {
-            /** @description The signed power of attorney */
+            /** @description The approved power of attorney */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -19651,15 +20578,69 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            /** @description `content_changed` (the text changed since she read it) or `transition_not_allowed` */
-            409: {
+            409: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    portalWithdrawPoa: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The withdrawn power of attorney */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/json": components["schemas"]["PortalPoa"];
                 };
             };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    portalGetPoaCopy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The copy */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PoaCopy"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             502: components["responses"]["Problem"];
             503: components["responses"]["AuditUnavailable"];
         };

@@ -72,6 +72,8 @@ test('--e2e turns on the flags the specs need', () => {
   );
   assert.match(serviceEnv('billing', true).BILLING_FLAGS_ENABLED, /(^|,)billing\.withdrawal(,|$)/);
   assert.match(serviceEnv('filing', true).FILING_FLAGS_ENABLED, /(^|,)consent\.health_data(,|$)/);
+  assert.match(serviceEnv('filing', true).FILING_FLAGS_ENABLED, /(^|,)privacy\.draft_delete(,|$)/);
+  assert.equal(serviceEnv('filing', false).FILING_FLAGS_ENABLED, undefined);
   assert.equal(
     serviceEnv('billing', true).TAXFILLER_BILLING_PLANS_CATALOGUE_TESTPLAN_PRICE,
     '1.23',

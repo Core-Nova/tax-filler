@@ -1,3 +1,5 @@
+import type { AcceptedDocument } from '@taxfiller/api-types';
+
 /** Where a request to work as an accountant stands (BFF `AccountantProfile`, N01). */
 export type AccountantStatus = 'pending' | 'verified' | 'rejected' | 'suspended';
 
@@ -13,6 +15,8 @@ export interface AccountantProfile {
 export interface AccountantApplication {
   displayName: string;
   registrationNumber: string | null;
+  /** V46: the accountant terms, while none are on record. */
+  acceptances?: AcceptedDocument[];
 }
 
 export type ApplicationErrorKey =

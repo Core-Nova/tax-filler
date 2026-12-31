@@ -69,7 +69,7 @@ export const planMessages = {
     'plans.checkout.right.title': 'Право на отказ',
     'plans.checkout.right.text':
       'Можеш да се откажеш от договора до 14 дни след сключването му, без да посочваш причина, оттук от страницата „Платени планове“. Ако поискаш услугата да започне по-рано (отметките по-долу), правото на отказ отпада, когато услугата бъде изпълнена изцяло; ако се откажеш преди това, плащаш частта от цената за вече изпълненото.',
-    'plans.checkout.terms': 'Прочети условията (версия {version})',
+    'plans.checkout.terms': 'Прочети условията на плана (версия {version})',
     'plans.checkout.noPayment':
       'Тук все още не се взема плащане: нищо не се удържа от карта. Поръчката само се записва.',
     'plans.checkout.buy': 'Поръчка със задължение за плащане',
@@ -106,6 +106,55 @@ export const planMessages = {
     'plans.consent.acknowledgement':
       'Знам, че губя правото си на отказ, когато услугата бъде изпълнена изцяло, и че ако се откажа преди това, ще платя частта от цената за вече изпълненото.',
     'plans.consent.mixed': 'Отбележи и двете полета, за да започнем веднага, или нито едно.',
+    'plans.status.ended': 'Прекратен',
+    'plans.row.endedOn': 'Договорът е прекратен на {when}',
+    'plans.row.performed': 'Услугата е изпълнена изцяло на {date}.',
+    'plans.end.open': 'Прекрати договора',
+    'plans.end.title': 'Прекратяване на договора',
+    'plans.end.text': 'Договорът приключва сега и не може да се възстанови. Профилът ти остава.',
+    'plans.end.refund': 'Ще получиш обратно: {amount}',
+    'plans.end.refundUnknown':
+      'Не успяхме да прочетем сумата за връщане. Можеш да прекратиш договора; сумата ще се види след това.',
+    'plans.end.yes': 'Прекрати договора сега',
+    'plans.ended.title': 'Договорът е прекратен',
+    'plans.error.ended': 'Договорът вече е прекратен.',
+    'plans.error.withdrawn': 'От този договор вече е направен отказ.',
+    'plans.error.endsWithTerm': 'План за период е изпълнен изцяло едва когато периодът изтече.',
+    'plans.confirmation.open': 'Виж потвърждението на договора',
+    'plans.confirmation.title': 'Потвърждение на договора',
+    'plans.confirmation.save': 'Свали като файл',
+    'plans.confirmation.close': 'Затвори потвърждението',
+    'plans.confirmation.notFound': 'Няма потвърждение за тази поръчка в този профил.',
+    'plans.confirmation.loadFailed': 'Не успяхме да заредим потвърждението. Опитай отново.',
+    'plans.confirmation.saveFailed': 'Не успяхме да запишем файла.',
+    'plans.confirmation.signInFirst': 'Влез в профила си, за да видиш потвърждението на договора.',
+    'plans.confirmation.signIn': 'Вход',
+    'plans.closing.intro':
+      'Преди да изтриеш профила: имаш платени планове. Можеш първо да се откажеш или да прекратиш договора оттук. Изтриването не зависи от това, а дължима сума се връща и след него.',
+    'plans.closing.ifWithdrawn': 'При отказ получаваш обратно: {amount}',
+    'plans.closing.ifEnded': 'При прекратяване получаваш обратно: {amount}',
+    'plans.closing.waiting': 'Дължим ти сума, която още не е върната.',
+    'plans.closing.unreadable':
+      'Не успяхме да проверим платените ти планове. Можеш да продължиш с изтриването.',
+    'plans.checkout.summary': 'Какво поръчваш',
+    'plans.checkout.includes': 'Включено в плана:',
+    'plans.checkout.trader.title': 'Търговец',
+    'plans.checkout.trader.number': 'ЕИК: {number}',
+    'plans.checkout.trader.vat': 'ДДС номер: {number}',
+    'plans.checkout.trader.email': 'Имейл: {email}',
+    'plans.checkout.trader.phone': 'Телефон: {phone}',
+    'plans.checkout.incomplete': 'Липсва информация за плана, затова не може да бъде поръчан сега.',
+    'plans.checkout.performed.term': 'Услугата е изпълнена изцяло, когато периодът изтече.',
+    'plans.checkout.performed.oneReturn':
+      'Услугата е изпълнена изцяло, когато декларацията за избраната година е изготвена и достъпна за изтегляне.',
+    'plans.checkout.return.title': 'За коя декларация е планът',
+    'plans.checkout.return.loadFailed': 'Не успяхме да заредим годините.',
+    'plans.checkout.termsHide': 'Скрий условията на плана (версия {version})',
+    'plans.checkout.termsFailed':
+      'Не успяхме да заредим условията на плана. Презареди страницата и опитай отново.',
+    'plans.checkout.error.returnRequired': 'Избери за коя декларация е планът.',
+    'plans.checkout.error.returnNotAllowed':
+      'Този план не е за една декларация. Презареди страницата и опитай отново.',
   },
   en: {
     'plans.title': 'Paid plans',
@@ -170,7 +219,7 @@ export const planMessages = {
     'plans.checkout.right.title': 'Right of withdrawal',
     'plans.checkout.right.text':
       'You can withdraw from the contract up to 14 days after it is made, without giving a reason, from the “Paid plans” section of your account. If you ask for the service to start earlier (the boxes below), the right of withdrawal ends once the service has been performed in full; if you withdraw before then, you pay the part of the price for what was already performed.',
-    'plans.checkout.terms': 'Read the terms (version {version})',
+    'plans.checkout.terms': 'Read the terms of the plan (version {version})',
     'plans.checkout.noPayment':
       'No payment is taken here yet: nothing is charged to a card. Your order is only recorded.',
     'plans.checkout.buy': 'Order with obligation to pay',
@@ -208,5 +257,56 @@ export const planMessages = {
     'plans.consent.acknowledgement':
       'I know that I lose my right of withdrawal once the service has been performed in full, and that if I withdraw before then I pay the part of the price for what was already performed.',
     'plans.consent.mixed': 'Tick both boxes to start at once, or neither.',
+    'plans.status.ended': 'Ended',
+    'plans.row.endedOn': 'The contract ended on {when}',
+    'plans.row.performed': 'The service was performed in full on {date}.',
+    'plans.end.open': 'End the contract',
+    'plans.end.title': 'Ending the contract',
+    'plans.end.text': 'The contract ends now and cannot be restored. Your account stays.',
+    'plans.end.refund': 'You get back: {amount}',
+    'plans.end.refundUnknown':
+      'We could not read the amount to be paid back. You can end the contract; the amount shows afterwards.',
+    'plans.end.yes': 'End the contract now',
+    'plans.ended.title': 'The contract has ended',
+    'plans.error.ended': 'The contract has already ended.',
+    'plans.error.withdrawn': 'This contract was already withdrawn from.',
+    'plans.error.endsWithTerm':
+      'A plan for a period is performed in full only when the period ends.',
+    'plans.confirmation.open': 'Read the confirmation of the contract',
+    'plans.confirmation.title': 'Confirmation of the contract',
+    'plans.confirmation.save': 'Download as a file',
+    'plans.confirmation.close': 'Close the confirmation',
+    'plans.confirmation.notFound': 'There is no confirmation for this order in this account.',
+    'plans.confirmation.loadFailed': 'We could not load the confirmation. Try again.',
+    'plans.confirmation.saveFailed': 'We could not save the file.',
+    'plans.confirmation.signInFirst': 'Sign in to read the confirmation of your contract.',
+    'plans.confirmation.signIn': 'Sign in',
+    'plans.closing.intro':
+      'Before you delete the account: you have paid plans. You can withdraw from the contract or end it here first. Deleting does not depend on it, and money we owe is paid back afterwards too.',
+    'plans.closing.ifWithdrawn': 'If you withdraw you get back: {amount}',
+    'plans.closing.ifEnded': 'If you end the contract you get back: {amount}',
+    'plans.closing.waiting': 'We owe you a refund that has not been paid yet.',
+    'plans.closing.unreadable':
+      'We could not check your paid plans. You can go on with the deletion.',
+    'plans.checkout.summary': 'What you order',
+    'plans.checkout.includes': 'The plan includes:',
+    'plans.checkout.trader.title': 'Trader',
+    'plans.checkout.trader.number': 'Registration number: {number}',
+    'plans.checkout.trader.vat': 'VAT number: {number}',
+    'plans.checkout.trader.email': 'E-mail: {email}',
+    'plans.checkout.trader.phone': 'Phone: {phone}',
+    'plans.checkout.incomplete':
+      'Information about the plan is missing, so it cannot be ordered right now.',
+    'plans.checkout.performed.term': 'The service has been performed in full when the period ends.',
+    'plans.checkout.performed.oneReturn':
+      'The service has been performed in full when the return for the chosen year is prepared and available to download.',
+    'plans.checkout.return.title': 'Which return the plan is for',
+    'plans.checkout.return.loadFailed': 'We could not load the years.',
+    'plans.checkout.termsHide': 'Hide the terms of the plan (version {version})',
+    'plans.checkout.termsFailed':
+      'We could not load the terms of the plan. Reload the page and try again.',
+    'plans.checkout.error.returnRequired': 'Choose which return the plan is for.',
+    'plans.checkout.error.returnNotAllowed':
+      'This plan is not for a single return. Reload the page and try again.',
   },
 } as const;

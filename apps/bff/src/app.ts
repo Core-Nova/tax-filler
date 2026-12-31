@@ -22,6 +22,7 @@ import { registerApprovalLinkRoutes } from './routes/approvalLinks.js';
 import { registerBootstrapRoute } from './routes/bootstrap.js';
 import { registerCalendarLinkRoute } from './routes/calendar.js';
 import { registerEmailUnsubscribeRoutes } from './routes/emailUnsubscribe.js';
+import { registerCaseDeletionRoutes } from './routes/caseDeletion.js';
 import { registerCaseDocumentRoutes } from './routes/caseDocumentRoutes.js';
 import { registerCaseHistoryRoutes } from './routes/caseHistory.js';
 import { registerCaseRoutes } from './routes/caseRoutes.js';
@@ -161,6 +162,7 @@ async function registerOptionalRoutes(ctx: AppContext, renewSession: RefreshSess
     registerBrokerImportRoutes(app, new BrokerImportService(ctx.filing, deps.brokerImport));
   if (deps.caseHistory) registerCaseHistoryRoutes(app, deps.caseHistory);
   if (deps.corrections) registerCorrectionRoutes(app, deps.corrections);
+  if (deps.caseDeletion) registerCaseDeletionRoutes(app, deps.caseDeletion);
   if (deps.jurisdictions) registerJurisdictionRoutes(app, deps.jurisdictions, deps.packUi);
   if (deps.obligations) registerObligationRoutes(app, deps.obligations);
   if (deps.advanceTax) registerAdvanceTaxRoutes(app, deps.advanceTax);

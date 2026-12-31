@@ -16,7 +16,9 @@ import {
   invoiceTotals,
   totalText,
 } from '../model/tabAreas';
-import { CreditBox, ExtraFormView, InvoiceFormView, PaymentBox } from './BillingForms';
+import { invoiceFacts, issuedLate } from '../model/invoiceFacts';
+import { ExtraFormView, InvoiceFormView, PaymentBox } from './BillingForms';
+import { InvoiceActions } from './InvoiceActions';
 import { ChipButton } from './FirmParts';
 import { AreaPage } from './AreaTabs';
 import { StatementMatchesView } from './StatementMatchesView';
@@ -60,6 +62,13 @@ function FilterChips({
   );
 }
 
+/** The heading of a numbered document by its kind. */
+const HEADS = {
+  invoice: 'firm.bill.invoiceNo',
+  credit_note: 'firm.bill.creditNote',
+  debit_note: 'firm.bill.debitNote',
+} as const;
+
 function Invoices({ onOpen }: { onOpen: (type: string, id: string) => void }) {
   const copyOf = useCopy();
   const { lang } = useI18n();
@@ -70,9 +79,7 @@ function Invoices({ onOpen }: { onOpen: (type: string, id: string) => void }) {
     (record: Parameters<typeof invoiceRow>[0]): RowInfo => {
       const r = invoiceRow(record, today);
       const head = r.number
-        ? copyOf(r.kind === 'credit_note' ? 'firm.bill.creditNote' : 'firm.bill.invoiceNo', {
-            number: r.number,
-          })
+        ? copyOf(HEADS[r.kind], { number: r.number })
         : copyOf('firm.bill.draft');
       return {
         title: `${head} · ${r.clientId ? directory.clientName(r.clientId) : ''}`,
@@ -80,10 +87,15 @@ function Invoices({ onOpen }: { onOpen: (type: string, id: string) => void }) {
           [r.statusLabel, r.period ?? '', r.total].filter(Boolean).join(' · '),
           r.dueDate ? copyOf('firm.bill.due', { date: formatDate(r.dueDate, lang) }) : '',
           copyOf('firm.eng.lines', { n: String(r.lines) }),
+          ...invoiceFacts(record, copyOf, lang),
         ],
-        warn: r.overdueDays
-          ? copyOf('firm.bill.overdue', { days: String(r.overdueDays) })
-          : undefined,
+        warn:
+          [
+            r.overdueDays ? copyOf('firm.bill.overdue', { days: String(r.overdueDays) }) : '',
+            issuedLate(record) ? copyOf('firm.bill.issuedLate') : '',
+          ]
+            .filter(Boolean)
+            .join(' ') || undefined,
         severe: true,
       };
     },
@@ -99,7 +111,7 @@ function Invoices({ onOpen }: { onOpen: (type: string, id: string) => void }) {
       arrange={(all) => inFilter(all, filter, today)}
       describe={describe}
       onOpen={onOpen}
-      hideMoves={['credit']}
+      hideMoves={['issue', 'credit']}
       empty={copyOf('firm.bill.empty')}
       head={(all) => <FilterChips all={all} today={today} filter={filter} onFilter={setFilter} />}
       rowExtra={(record, ctx) => {
@@ -107,7 +119,7 @@ function Invoices({ onOpen }: { onOpen: (type: string, id: string) => void }) {
         return (
           <>
             {row.payable ? <PaymentBox row={row} ctx={ctx} /> : null}
-            <CreditBox record={record} ctx={ctx} />
+            <InvoiceActions record={record} onDone={ctx.reload} />
           </>
         );
       }}

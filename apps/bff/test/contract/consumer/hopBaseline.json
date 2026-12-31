@@ -1,6 +1,16 @@
 {
   "entries": [
     {
+      "key": "answer practice.yaml POST /v1/portal/poas/{id}/approve 409 body does not fit",
+      "test": "journey.test.ts",
+      "reason": "practice-service never sends this to a portal route; the test feeds it to prove the BFF hides the firm's hold (V47)."
+    },
+    {
+      "key": "answer practice.yaml POST /v1/portal/proposals/{id}/accept 409 body does not fit",
+      "test": "portalProposals.test.ts",
+      "reason": "practice-service never sends this to a portal route; the test feeds it to prove the BFF hides the firm's hold (V47)."
+    },
+    {
       "key": "answer work.yaml GET /v1/booking/settings 200 body does not fit",
       "test": "booking.test.ts",
       "reason": "Partial fixture: the test fills only the fields the BFF reads from this 200 answer; required properties of the contract's schema are missing. Not a recorded service answer."

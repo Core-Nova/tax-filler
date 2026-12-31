@@ -18,6 +18,8 @@ export interface ExportLimits {
 export interface BuiltExport {
   file: ExportFile;
   fileName: string;
+  /** document-service says its part is short (`complete: false`, a very large account). */
+  short: boolean;
 }
 
 const isUsable = (r: PartResult) =>
@@ -76,6 +78,7 @@ export class AccountExportService {
       value: {
         file: assembleExport(results, userId, at.toISOString()),
         fileName: exportFileName(at),
+        short: results.some((r) => r.part === 'documents' && asObject(r.body).complete === false),
       },
     };
   }

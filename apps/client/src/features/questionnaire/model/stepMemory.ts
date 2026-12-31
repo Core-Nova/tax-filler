@@ -43,6 +43,16 @@ export function unchooseCase(): void {
   handoff = undefined;
 }
 
+/** Forgets what is remembered about one return (it was deleted). */
+export function dropCase(caseId: string): void {
+  if (known?.caseId === caseId) known = undefined;
+  if (chosen?.caseId === caseId) chosen = undefined;
+  if (handoff?.case.id === caseId) handoff = undefined;
+  for (const key of [...blockEntries.keys()]) {
+    if (key.startsWith(caseId)) blockEntries.delete(key);
+  }
+}
+
 export function forgetCase(): void {
   known = undefined;
   chosen = undefined;

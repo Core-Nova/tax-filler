@@ -1,5 +1,6 @@
 import type { RecordEnvelope } from '@taxfiller/api-types';
 import { invoiceRow } from './billing';
+import { fromCents, toCents } from '../../../i18n/cents';
 
 /** The two areas of the firm workspace whose pages are tabs with an address of their own (AF49). */
 export type Area = 'settings' | 'billing';
@@ -58,7 +59,7 @@ export function filterOf(
   today: string,
 ): Exclude<InvoiceFilter, 'all'> | null {
   const row = invoiceRow(record, today);
-  if (row.kind !== 'invoice') return null;
+  if (row.kind === 'credit_note') return null;
   if (row.statusKey === 'draft') return 'draft';
   if (row.statusKey === 'paid') return 'paid';
   if (row.statusKey === 'overdue' || row.overdueDays !== undefined) return 'overdue';
@@ -68,10 +69,10 @@ export function filterOf(
 export interface FilterTotal {
   count: number;
   /** Totals per currency, in cents, so mixed currencies are never added together. */
-  cents: Record<string, number>;
+  cents: Record<string, bigint>;
 }
 
-/** The count and the total (invoice totals, VAT included) of each filter over the invoices read. */
+/** The count and the total (VAT included, less what was credited) of each filter over the documents read. */
 export function invoiceTotals(
   records: RecordEnvelope[],
   today: string,
@@ -81,13 +82,17 @@ export function invoiceTotals(
   ) as Record<InvoiceFilter, FilterTotal>;
   for (const record of records) {
     const filter = filterOf(record, today);
-    const total = (record.data as { total?: { amount?: string; currency?: string } }).total;
-    const cents = Math.round(Number(total?.amount ?? '0') * 100) || 0;
+    const data = record.data as {
+      total?: { amount?: string; currency?: string };
+      credited?: { amount?: string };
+    };
+    const total = data.total;
+    const cents = toCents(total?.amount) - toCents(data.credited?.amount);
     const currency = total?.currency ?? '';
     for (const key of filter ? (['all', filter] as const) : (['all'] as const)) {
       const slot = out[key];
       slot.count += 1;
-      if (filter) slot.cents[currency] = (slot.cents[currency] ?? 0) + cents;
+      if (filter) slot.cents[currency] = (slot.cents[currency] ?? 0n) + cents;
     }
   }
   return out;
@@ -96,8 +101,8 @@ export function invoiceTotals(
 /** "120.00 EUR" or "120.00 EUR + 40.00 BGN"; empty for a filter with no amounts. */
 export function totalText(total: FilterTotal): string {
   return Object.entries(total.cents)
-    .filter(([, cents]) => cents !== 0)
-    .map(([currency, cents]) => `${(cents / 100).toFixed(2)} ${currency}`.trim())
+    .filter(([, cents]) => cents !== 0n)
+    .map(([currency, cents]) => `${fromCents(cents)} ${currency}`.trim())
     .join(' + ');
 }
 

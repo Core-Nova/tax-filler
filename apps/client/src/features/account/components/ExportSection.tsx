@@ -42,6 +42,11 @@ export function ExportSection({ state, onStart }: { state: ExportState; onStart:
           })}
         </Text>
       ) : null}
+      {state.status === 'done' && state.short ? (
+        <Text aria-live="polite" testID="export-short">
+          {t('account.export.short')}
+        </Text>
+      ) : null}
       {state.status === 'failed' ? (
         <Text color={colors.error} accessibilityRole="alert" testID="export-error">
           {state.code === 'export_incomplete'

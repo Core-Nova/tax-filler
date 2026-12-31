@@ -25,7 +25,7 @@ export const RECORD_STATUSES: Record<RecordType, readonly string[]> = {
   timesheets: ['open', 'submitted', 'approved'],
   automations: ['on', 'off'],
   'job-templates': ['active', 'paused'],
-  clients: ['prospect', 'client', 'leaving', 'former'],
+  clients: ['prospect', 'client', 'leaving', 'former', 'lost'],
   entities: ['active', 'dormant', 'closed'],
   contacts: ['active', 'inactive'],
   services: ['live', 'retired'],

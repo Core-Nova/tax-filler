@@ -50,6 +50,8 @@ const fakeApi = (over: Partial<ProposalsApi> = {}): ProposalsApi => ({
   decline: never(),
   feeLetter: never(),
   feeLetters: never(),
+  contractCopy: never(),
+  withdraw: never(),
   ...over,
 });
 
@@ -152,5 +154,165 @@ describe('Proposals in the portal (AF32)', () => {
     await waitFor(() => dom.getByTestId('proposal-signed'));
     expect(dom.queryByTestId('accept')).toBeNull();
     expect(dom.queryByTestId('decline')).toBeNull();
+  });
+});
+
+const INFO = 'c'.repeat(64);
+const statement = (bg: string) => ({ version: '2027-01', bg, en: bg });
+type Consumer = NonNullable<PortalProposal['consumer']>;
+const consumer = (over: Partial<Consumer> = {}): Consumer => ({
+  informationVersion: '2027-01',
+  informationHash: INFO,
+  text: { bg: 'Примерна информация', en: 'Example information' },
+  trader: {
+    name: 'Test Firm Ltd',
+    seat: 'Example City',
+    address: '1 Example Street',
+    phone: '+359 2 000 000',
+    email: 'office@example.test',
+    registerEntry: 'Register 000000000',
+    vatRegistered: true,
+    vatNumber: 'BG000000000',
+  },
+  lines: [],
+  total: { amount: '186.30', currency: 'EUR' },
+  withdrawalDays: 14,
+  refundDays: 14,
+  expressRequest: statement('Искам работата да започне веднага'),
+  withdrawalAcknowledgement: statement('Знам какво значи това'),
+  withdrawalStatement: statement('Отказвам се от договора'),
+  modelForm: { bg: 'Формуляр', en: 'Form' },
+  contract: null,
+  ...over,
+});
+const contract = (over: Record<string, unknown> = {}) => ({
+  concludedAt: '2027-01-01T10:00:00Z',
+  withdrawalEndsAt: '2027-01-16T00:00:00Z',
+  lastDay: '2027-01-15',
+  earlyStart: false,
+  startsAt: '2027-01-16T00:00:00Z',
+  started: false,
+  canWithdraw: true,
+  withdrawal: null,
+  ...over,
+});
+
+const fill = () => {
+  type('signer-name', 'Example Signer');
+  click('consent');
+};
+
+const withConsumer = () => proposal({ consumer: consumer() });
+const signedWith = (over: Record<string, unknown>) =>
+  proposal({ status: 'signed', open: false, consumer: consumer({ contract: contract(over) }) });
+
+describe('a private person (V44)', () => {
+  it('reads the information above the order button, with both early-start boxes unticked', async () => {
+    const accept = ok(proposal({ status: 'signed', open: false }));
+    show(fakeApi({ get: ok(withConsumer()), accept }), <ProposalScreen id={ID} />);
+    await dom.findByTestId('consumer-text');
+    expect(dom.getByTestId('consumer-text').textContent).toBe('Примерна информация');
+    expect(dom.getByTestId('accept').textContent).toBe('Поръчка със задължение за плащане');
+    expect(dom.getByTestId('consumer-early-note').textContent).toContain('14 дни');
+    for (const id of ['consumer-express', 'consumer-acknowledge']) {
+      expect(dom.getByTestId(id).getAttribute('aria-checked')).toBe('false');
+    }
+    fill();
+    click('accept');
+    await waitFor(() => {
+      expect(accept).toHaveBeenCalledWith(ID, {
+        consent: true,
+        signerName: 'Example Signer',
+        contentHash: HASH,
+        consumerInformationHash: INFO,
+      });
+    });
+  });
+
+  it('takes both early-start statements or neither', async () => {
+    const accept = ok(proposal({ status: 'signed', open: false }));
+    show(fakeApi({ get: ok(withConsumer()), accept }), <ProposalScreen id={ID} />);
+    await dom.findByTestId('consumer-text');
+    fill();
+    click('consumer-express');
+    click('accept');
+    expect(await dom.findByTestId('consumer-acknowledge-error')).toBeTruthy();
+    expect(accept).not.toHaveBeenCalled();
+    click('consumer-acknowledge');
+    click('accept');
+    await waitFor(() => {
+      expect(accept).toHaveBeenCalledWith(
+        ID,
+        expect.objectContaining({
+          expressRequest: { textVersion: '2027-01' },
+          withdrawalAcknowledgement: { textVersion: '2027-01' },
+        }),
+      );
+    });
+  });
+
+  it('reads the proposal again after content_changed', async () => {
+    const get = ok(withConsumer());
+    const accept = vi.fn(async () => Promise.reject(new ApiError(409, 'content_changed')));
+    show(fakeApi({ get, accept }), <ProposalScreen id={ID} />);
+    await dom.findByTestId('consumer-text');
+    fill();
+    click('accept');
+    expect((await dom.findByTestId('proposal-problem')).textContent).toBeTruthy();
+    await waitFor(() => {
+      expect(get.mock.calls.length).toBeGreaterThan(1);
+    });
+  });
+
+  it('withdraws in two steps and shows the receipt', async () => {
+    const done = contract({
+      canWithdraw: false,
+      withdrawal: {
+        receivedAt: '2027-01-02T10:00:00Z',
+        statementVersion: '2027-01',
+        consumerName: 'Example Signer',
+        lines: [],
+        payable: { amount: '0.00', currency: 'EUR' },
+        notOwed: { amount: '186.30', currency: 'EUR' },
+        refundBy: '2027-01-16',
+        settled: true,
+      },
+    });
+    const get = vi
+      .fn()
+      .mockResolvedValueOnce(signedWith({}))
+      .mockResolvedValue(
+        proposal({ status: 'signed', open: false, consumer: consumer({ contract: done }) }),
+      );
+    const withdraw = ok(consumer({ contract: done }));
+    show(fakeApi({ get, withdraw }), <ProposalScreen id={ID} />);
+    expect((await dom.findByTestId('consumer-last-day')).textContent).toContain('15.01.2027');
+    expect(dom.getByTestId('withdraw-start').textContent).toBe('Откажете се от договора тук');
+    click('withdraw-start');
+    expect(withdraw).not.toHaveBeenCalled();
+    expect(dom.getByTestId('withdraw-confirm').textContent).toBe('Потвърждавам отказа от договора');
+    type('withdraw-name', 'Example Signer');
+    click('withdraw-confirm');
+    await waitFor(() => {
+      expect(withdraw).toHaveBeenCalledWith(ID, {
+        statementVersion: '2027-01',
+        consumerName: 'Example Signer',
+      });
+    });
+    expect((await dom.findByTestId('withdraw-refund-by')).textContent).toContain('16.01.2027');
+  });
+
+  it('shows the confirmation of the contract to read and save', async () => {
+    const copy = ok({ proposalId: ID, fileName: 'c.txt', mediaType: 'text/plain', document: 'Д' });
+    const signed = proposal({
+      status: 'signed',
+      open: false,
+      consumer: consumer({ contract: contract() }),
+    });
+    show(fakeApi({ get: ok(signed), contractCopy: copy }), <ProposalScreen id={ID} />);
+    await dom.findByTestId('contract-read');
+    click('contract-read');
+    expect((await dom.findByTestId('contract-document')).textContent).toBe('Д');
+    expect(dom.getByTestId('contract-save')).toBeTruthy();
   });
 });

@@ -44,6 +44,12 @@ const T = {
   earlyStart: text('по твое изрично искане', 'at your express request'),
   withdrawn: text('Отказан', 'Withdrawn'),
   mixed: text('Отбележи и двете полета', 'Tick both boxes'),
+  name: text('Измислен план testplan', 'Fictional plan testplan'),
+  includes: text('Измислена услуга за тестове', 'A fictional service for tests'),
+  vat: text('с включени ДДС', 'including VAT'),
+  ends: text('не се подновява автоматично', 'does not renew automatically'),
+  terms: text('Измислени условия за тестове', 'Fictional terms for tests'),
+  ended: text('Прекратен', 'Ended'),
 };
 
 /** The BFF's flag comes from admin-service: switch `billing.withdrawal` on for everyone in the run's environment. */
@@ -73,6 +79,19 @@ async function openCheckout(page: Page): Promise<void> {
     'aria-checked',
     'false',
   );
+  // V42: directly above the order button: what is ordered, the final price, when it ends and who sells it
+  const summary = page.getByTestId('plan-checkout-summary');
+  for (const said of [T.name, T.includes, T.price, T.vat, T.ends]) {
+    await expect(summary).toContainText(said);
+  }
+  await expect(summary).toContainText('Example Trader Ltd');
+  await expect(page.locator('[data-testid="plan-checkout-summary"] + *')).toHaveAttribute(
+    'data-testid',
+    'plan-checkout-buy',
+  );
+  // the plan's own terms, at the version sold, read in place
+  await page.getByTestId('plan-checkout-terms').click();
+  await expect(page.getByTestId('plan-terms-text')).toContainText(T.terms, LOADED);
 }
 
 /** Confirms the order and goes back to the account page, where the plan is the only row of "Paid plans". */
@@ -107,6 +126,16 @@ test.describe('paid plans', () => {
     await expect(row.getByTestId('plan-last-day')).toContainText(T.lastDay);
     await expect(row).toContainText(T.earlyStart);
     await expectAccessible(page, 'account, paid plans');
+
+    // V42: the stored confirmation opens from the row, and from the address the e-mail links to
+    await row.getByTestId(/^plan-confirmation-[0-9a-f-]+$/).click();
+    const confirmation = page.getByTestId('plan-confirmation-text');
+    await expect(confirmation).toContainText('Example Trader Ltd', LOADED);
+    const purchaseId = (await row.getAttribute('data-testid'))?.replace('plan-', '') ?? '';
+    await page.goto(`/account?confirmation=${purchaseId}`);
+    await expect(confirmation.first()).toContainText('Example Trader Ltd', LOADED);
+    await page.getByTestId('plan-confirmation-close').click();
+    await expect(confirmation).toBeHidden();
 
     // withdrawing asks first, with the statement and, after an early start, what is owed for the part performed
     await withdrawButton(page).click();
@@ -158,5 +187,21 @@ test.describe('paid plans', () => {
     await expect(row.getByTestId('plan-status')).not.toContainText(T.withdrawn);
     await expect(withdrawButton(page)).toBeVisible();
     await expect(page.getByTestId('plan-received')).toHaveCount(0);
+  });
+
+  test('ending the contract: the refund, one confirmation, then the result', async ({ page }) => {
+    test.setTimeout(SLOW);
+    await openCheckout(page);
+    await buyAndReturn(page);
+    const row = purchaseRow(page);
+    await row.getByTestId(/^plan-end-[0-9a-f-]+$/).click(LOADED);
+    // nothing was paid yet, so nothing comes back
+    await expect(page.getByTestId('plan-end-refund')).toContainText(/0[.,]00/, LOADED);
+    await expectAccessible(page, 'ending a plan');
+    await page.getByTestId('plan-end-yes').click();
+    await expect(page.getByTestId('plan-ended')).toBeVisible(LOADED);
+    await expect(row.getByTestId('plan-status')).toContainText(T.ended);
+    await expect(row.getByTestId('plan-ended-on')).toBeVisible();
+    await expect(row.getByTestId(/^plan-end-[0-9a-f-]+$/)).toHaveCount(0);
   });
 });

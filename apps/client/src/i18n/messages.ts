@@ -9,6 +9,7 @@ import { notificationMessages } from './notificationMessages';
 import { phoneMessages } from './phoneMessages';
 import { countryUi } from './countryUi';
 import { accountantProfileMessages } from './accountantProfileMessages';
+import { accountantTermsMessages } from './accountantTermsMessages';
 import { consentMessages } from './consentMessages';
 import { healthConsentMessages } from './healthConsentMessages';
 import { legalMessages } from './legalMessages';
@@ -21,6 +22,7 @@ import { documentRequestMessages } from './documentRequestMessages';
 import { firmInviteMessages } from './firmInviteMessages';
 import { handoffPanelMessages } from './handoffPanelMessages';
 import { approvalLinkMessages } from './approvalLinkMessages';
+import { caseDeletionMessages } from './caseDeletionMessages';
 import { correctionMessages } from './correctionMessages';
 import { historyMessages } from './historyMessages';
 import { errorMessages } from './errorMessages';
@@ -314,10 +316,12 @@ const core = {
     ...advanceTaxMessages.bg,
     ...documentTypeMessages.bg,
     ...accountantProfileMessages.bg,
+    ...accountantTermsMessages.bg,
     ...delegationMessages.bg,
     ...documentRequestMessages.bg,
     ...historyMessages.bg,
     ...correctionMessages.bg,
+    ...caseDeletionMessages.bg,
     ...firmInviteMessages.bg,
     ...handoffPanelMessages.bg,
     ...approvalLinkMessages.bg,
@@ -596,10 +600,12 @@ const core = {
     ...advanceTaxMessages.en,
     ...documentTypeMessages.en,
     ...accountantProfileMessages.en,
+    ...accountantTermsMessages.en,
     ...delegationMessages.en,
     ...documentRequestMessages.en,
     ...historyMessages.en,
     ...correctionMessages.en,
+    ...caseDeletionMessages.en,
     ...firmInviteMessages.en,
     ...handoffPanelMessages.en,
     ...approvalLinkMessages.en,

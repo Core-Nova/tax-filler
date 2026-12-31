@@ -127,6 +127,7 @@ export function fakeApi(over: Partial<FirmApi> = {}): FirmApi {
     addAmlOwner: never(),
     recordPayment: never(),
     remindInvoice: never(),
+    addInvoiceNote: never(),
     preferences: never(),
     updatePreferences: never(),
     controls: never(),

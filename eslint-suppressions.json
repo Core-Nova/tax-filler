@@ -2054,9 +2054,6 @@
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     },
-    "@typescript-eslint/no-unsafe-member-access": {
-      "count": 2
-    },
     "sonarjs/no-hardcoded-ip": {
       "count": 4
     }
@@ -3616,7 +3613,7 @@
   },
   "apps/client/src/features/firm/components/BillingForms.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
-      "count": 17
+      "count": 14
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 1
@@ -3625,14 +3622,11 @@
       "count": 3
     },
     "sonarjs/prefer-read-only-props": {
-      "count": 4
+      "count": 3
     }
   },
   "apps/client/src/features/firm/components/BillingScreen.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    },
-    "sonarjs/no-nested-conditional": {
       "count": 1
     },
     "sonarjs/prefer-read-only-props": {
@@ -5208,7 +5202,7 @@
       "count": 2
     },
     "sonarjs/no-nested-conditional": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/client/src/features/notifications/api/notificationsApi.ts": {
@@ -5381,13 +5375,13 @@
   },
   "apps/client/src/features/portal/components/ProposalsScreen.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
-      "count": 7
+      "count": 1
     },
     "sonarjs/cognitive-complexity": {
       "count": 1
     },
     "sonarjs/prefer-read-only-props": {
-      "count": 3
+      "count": 2
     }
   },
   "apps/client/src/features/portal/components/RequestChecklist.tsx": {
@@ -6149,7 +6143,7 @@
   },
   "apps/client/test/accountantProfile.test.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
-      "count": 7
+      "count": 1
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
@@ -6973,7 +6967,7 @@
   },
   "apps/client/test/firmRecordsScreens.test.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
-      "count": 37
+      "count": 36
     },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1

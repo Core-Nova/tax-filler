@@ -32,8 +32,8 @@ export interface JourneyOptions {
   enabled: FlagCheck;
 }
 
-/** What the signing route sends practice-service: her tick, her typed name, the hash she read and her address hash. */
-export interface PoaSignature {
+/** What the approval sends practice-service: her tick, her typed name, the hash she read and her address hash. */
+export interface PoaApproval {
   consent: boolean;
   signerName: string;
   contentHash: string;
@@ -50,7 +50,7 @@ type Part<T> = { ok: boolean; value: T };
 
 /**
  * The individual client's journey in the portal (AF59): the stepper, the one thing to do first (ranked with the home's
- * rules) and what the firm is doing; her powers of attorney and their signing, and her consent to the firm's news
+ * rules) and what the firm is doing; her powers of attorney and their approval, and her consent to the firm's news
  * (practice-service decides each with her own token and its own flags). Nothing she typed is logged.
  */
 export class JourneyService {
@@ -79,13 +79,31 @@ export class JourneyService {
     });
   }
 
-  /** Signs one power of attorney online (practice `POST /v1/portal/poas/{id}/sign`; 409 `content_changed`). */
-  signPoa(caller: PortalCaller, id: string, signature: PoaSignature): Promise<UpstreamResponse> {
+  /** Approves the text of one power of attorney (practice `POST .../approve`; not a signature, V45). */
+  approvePoa(caller: PortalCaller, id: string, approval: PoaApproval): Promise<UpstreamResponse> {
     return this.call('practice', caller.token, {
       method: 'POST',
-      path: `/v1/portal/poas/${seg(id)}/sign`,
+      path: `/v1/portal/poas/${seg(id)}/approve`,
       headers: {},
-      body: signature,
+      body: approval,
+    });
+  }
+
+  /** Withdraws a power of attorney, at any time and without a reason. */
+  withdrawPoa(caller: PortalCaller, id: string): Promise<UpstreamResponse> {
+    return this.call('practice', caller.token, {
+      method: 'POST',
+      path: `/v1/portal/poas/${seg(id)}/withdraw`,
+      headers: {},
+    });
+  }
+
+  /** Her copy of the text she approved (plain text to save). */
+  poaCopy(caller: PortalCaller, id: string): Promise<UpstreamResponse> {
+    return this.call('practice', caller.token, {
+      method: 'GET',
+      path: `/v1/portal/poas/${seg(id)}/copy`,
+      headers: {},
     });
   }
 

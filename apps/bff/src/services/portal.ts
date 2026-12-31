@@ -101,6 +101,7 @@ export function payTodos(body: unknown): PortalTodo[] {
     if (!status || !PAYABLE_INVOICE_STATUSES.has(status.key) || typeof item.id !== 'string')
       continue;
     const data = isObject(item.data) ? item.data : {};
+    if (data.kind === 'credit_note') continue; // `issued`, but there is nothing to pay on it
     const todo: PortalTodo = {
       kind: 'pay',
       id: item.id,
@@ -503,12 +504,20 @@ export class PortalService {
     return this.call('practice', caller, { method: 'GET', path, headers: {} });
   }
 
-  acceptProposal(
-    caller: PortalCaller,
-    id: string,
-    body: { consent: boolean; signerName: string; contentHash: string; ipHash: string },
-  ): Promise<UpstreamResponse> {
+  /** V44 adds what a private person's acceptance carries; practice-service checks it. */
+  acceptProposal(caller: PortalCaller, id: string, body: object): Promise<UpstreamResponse> {
     const path = `/v1/portal/proposals/${encodeURIComponent(id)}/accept`;
+    return this.call('practice', caller, { method: 'POST', path, headers: {}, body });
+  }
+
+  /** V44: a private person's contract: the confirmation to keep, and withdrawing from it. */
+  contractCopy(caller: PortalCaller, id: string): Promise<UpstreamResponse> {
+    const path = `/v1/portal/proposals/${encodeURIComponent(id)}/contract`;
+    return this.call('practice', caller, { method: 'GET', path, headers: {} });
+  }
+
+  withdrawContract(caller: PortalCaller, id: string, body: object): Promise<UpstreamResponse> {
+    const path = `/v1/portal/proposals/${encodeURIComponent(id)}/withdrawal`;
     return this.call('practice', caller, { method: 'POST', path, headers: {}, body });
   }
 

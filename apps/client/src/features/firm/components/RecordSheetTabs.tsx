@@ -17,7 +17,9 @@ import { commentRef, nextSteps } from '../model/recordSheet';
 import { CommentsCard } from './JobReview';
 import { JobReviewSection } from './JobReviewSection';
 import { RegistrationSection } from './RegistrationSheet';
+import { InvoiceActions } from './InvoiceActions';
 import { InboxToolsSection } from './InboxToolsSection';
+import { PoaTextSection } from './PoaTextSection';
 import { TimerCard } from './TimerControl';
 import { LoadGate } from './FirmParts';
 import { SheetTabBar } from './SideSheet';
@@ -30,6 +32,9 @@ import { kindOf } from '../model/workflows';
 import { WorkflowKindHow } from './WorkflowKindHow';
 import type { SheetData } from '../model/sheetData';
 import { SHEET_TABS, type SheetTab } from '../model/recordSheet';
+
+/** Moves that need input of their own, so the panel's plain button cannot make them (V50). */
+const INVOICE_MOVES = ['issue', 'credit'];
 
 /** Details: the record panel with its next steps and edit (history has its own tab), and what the full screen adds. */
 export function DetailsTab({ data }: { data: SheetData }) {
@@ -47,7 +52,9 @@ export function DetailsTab({ data }: { data: SheetData }) {
         language={lang}
         {...(type === 'jobs' ? { hideActions: REVIEW_MOVES } : {})}
         {...(registration ? { hideActions: REGISTRATION_MOVES } : {})}
+        {...(type === 'invoices' ? { hideActions: INVOICE_MOVES } : {})}
       />
+      {type === 'invoices' ? <InvoiceActions record={record} onDone={onReload} /> : null}
       {type === 'jobs' || type === 'tasks' ? (
         <TimerCard target={type === 'jobs' ? { jobId: record.id } : { taskId: record.id }} />
       ) : null}
@@ -60,6 +67,7 @@ export function DetailsTab({ data }: { data: SheetData }) {
         />
       ) : null}
       {registration ? <RegistrationSection data={data} /> : null}
+      {type === 'poas' ? <PoaTextSection id={record.id} version={record.version} /> : null}
       {type === 'triage-items' ? <InboxToolsSection item={record} onReload={onReload} /> : null}
     </View>
   );

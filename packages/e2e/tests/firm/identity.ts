@@ -291,12 +291,27 @@ export async function newAccount(label: string, withMfa = true): Promise<Account
   return account;
 }
 
+/** V46: each accountant document at the version the service serves now, as a person who read it would send it. */
+export async function acceptancesOf(
+  ...documents: ('accountant-terms' | 'data-processing-addendum')[]
+): Promise<{ document: string; version: string }[]> {
+  return Promise.all(
+    documents.map(async (document) => {
+      const res = await fetch(`${IDENTITY}/v1/legal/${document}`);
+      const version = res.headers.get('legal-version');
+      if (!res.ok || !version) throw new Error(`legal ${document}: ${String(res.status)}`);
+      return { document, version };
+    }),
+  );
+}
+
 /** The accountant profile of the account, asked for through identity (owner in person), waiting for staff. */
 export async function submitAccountantProfile(target: Account, displayName: string): Promise<void> {
   const tokens = await signInMobile(target);
   const res = await api(IDENTITY, tokens.accessToken, 'POST', '/v1/users/me/accountant-profile', {
     displayName,
     registrationNumber: null,
+    acceptances: await acceptancesOf('accountant-terms'),
   });
   if (res.status >= 300 && res.body?.code !== 'accountant_profile_locked')
     throw new Error(`accountant profile: ${res.status} ${JSON.stringify(res.body).slice(0, 200)}`);

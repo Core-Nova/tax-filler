@@ -18,6 +18,7 @@ import { FirmProvider, useFirm, useHttpFirmApi } from '../hooks/FirmProvider';
 import { useCopy } from '../../../i18n/useCopy';
 import { useFirmAccess } from '../hooks/useFirmAccess';
 import { useUpdates } from '../hooks/useUpdates';
+import { FirmTermsNotice } from './FirmTermsNotice';
 import { RunningTimerBar } from './RunningTimerBar';
 import { hiddenTabOptions } from './hiddenTab';
 import { WorkspaceFrame } from './WorkspaceFrame';
@@ -156,6 +157,16 @@ export function CountedTabs({ frame = false }: Readonly<{ frame?: boolean }>) {
   return <FirmTabs frame={frame} unread={updates.unread} />;
 }
 
+/** What stands above every firm screen: a missing acceptance (V46) and the running timer. */
+function FirmBanners() {
+  return (
+    <>
+      <FirmTermsNotice />
+      <RunningTimerBar />
+    </>
+  );
+}
+
 /** The tabs, in the workspace frame (flag `firm.workspace_frame`, web from 1024 px) or alone (phone, tablet). */
 function FirmBody() {
   const router = useRouter();
@@ -167,10 +178,10 @@ function FirmBody() {
   // one tree at every width: turning a tablet keeps the open screens and what was typed in them
   return (
     <View style={{ flex: 1 }}>
-      {framed ? <RunningTimerBar /> : null}
+      {framed ? <FirmBanners /> : null}
       <WorkspaceFrame
         framed={framed}
-        banner={framed ? null : <RunningTimerBar />}
+        banner={framed ? null : <FirmBanners />}
         pathname={pathname}
         onNavigate={(href) => router.navigate(toHref(href))}
         sheet={parseSheet(params.record)}

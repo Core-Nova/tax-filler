@@ -675,7 +675,15 @@ export interface paths {
         get: operations["getCase"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete one own draft return for good (V49)
+         * @description filing-service `DELETE /v1/cases/{id}` with the caller's own token and the `If-Match` sent here. The taxpayer
+         *     **in person** only: a session that acts for a client is refused by the BFF itself (403
+         *     `owner_in_person_required`, nothing called), as for consents and paid plans. Flag `privacy.draft_delete` is
+         *     filing-service's to read (off: 404 `not_found`). The documents and prepared copies of the case are deleted too;
+         *     nothing can be restored. A repeated call answers 404 `case_not_found`: after a lost answer the case is deleted.
+         */
+        delete: operations["deleteCase"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2254,9 +2262,37 @@ export interface paths {
          * Ask to be verified as an accountant, or change a waiting or rejected request (N01)
          * @description Passed on to identity-service `POST /v1/users/me/accountant-profile`. Each submission waits for staff as
          *     `pending`; a verified or suspended profile is 409 `accountant_profile_locked`. Values are trimmed; an empty
-         *     registration number is sent as null. Nothing typed here is logged.
+         *     registration number is sent as null. Nothing typed here is logged. V46: the first submission needs `acceptances`
+         *     with the accountant terms (400 `terms_not_accepted`, `unknown_document`; 409 `outdated_version`). 403
+         *     `owner_in_person_required` while the session acts for a client.
          */
         post: operations["submitAccountantProfile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accountant/profile/acceptances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether I accepted the accountant terms (V46)
+         * @description Passed on from identity-service `GET /v1/users/me/accountant-profile/acceptances`. 404
+         *     `accountant_profile_not_found` before the first request; 403 `owner_in_person_required` while acting.
+         */
+        get: operations["getAccountantAcceptances"];
+        put?: never;
+        /**
+         * Accept the accountant terms for myself (V46)
+         * @description Passed on to identity-service. Codes: 400 `validation_failed`, `terms_not_accepted`, `unknown_document`; 409
+         *     `outdated_version`; 404 `accountant_profile_not_found`; 403 `owner_in_person_required` while acting.
+         */
+        post: operations["acceptAccountantTerms"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2297,7 +2333,7 @@ export interface paths {
          * Ask to become an accountant (AC02)
          * @description Passed on to identity-service `POST /v1/users/me/tier/upgrade`: the accountant profile request, `pending` until
          *     staff approve it (the tier stays `personal` until then). 409 `accountant_profile_locked` for a verified or a
-         *     staff-suspended profile. Values are trimmed; an empty registration number is sent as null. Nothing typed here is
+         *     staff-suspended profile. V46: `acceptances` as on the profile submission, with the same codes. Values are trimmed; an empty registration number is sent as null. Nothing typed here is
          *     logged.
          */
         post: operations["requestAccountantTier"];
@@ -2500,7 +2536,7 @@ export interface paths {
         };
         /**
          * Download everything stored about the caller as one JSON file (GDPR art. 15 and 20)
-         * @description The BFF asks identity, filing, document, submission and notification services for their owner-only
+         * @description The BFF asks identity, filing, document, submission, notification, admin (support) and billing services for their owner-only
          *     `GET /v1/users/me/export` with the caller's own token, all at once, and joins the answers (see
          *     `contracts/events/export.md`). **All or nothing**: when any part cannot answer, there is no file; the
          *     answer is 502 `export_incomplete` with `parts` naming the services that failed. A delegated token is
@@ -2563,6 +2599,90 @@ export interface paths {
         get: operations["listPlans"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plans/{key}/terms/{version}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The plan's own terms at the version sold (V42)
+         * @description billing-service's terms of a plan on offer; another plan or version is 404. Same flag (`billing.withdrawal`, off: 404 `not_found`) and in-person rule as the list
+         *     (403 `owner_in_person_required` while acting for a client). `Cache-Control: no-store`.
+         */
+        get: operations["getPlanTerms"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plan-purchases/closing-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What still runs or is owed before the account is deleted (V42)
+         * @description billing-service's closing check; deleting is never held back by it. Same flag (`billing.withdrawal`, off: 404 `not_found`) and in-person rule as the list
+         *     (403 `owner_in_person_required` while acting for a client). `Cache-Control: no-store`.
+         */
+        get: operations["checkPlansBeforeClosing"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plan-purchases/{id}/confirmation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The stored confirmation of the contract (V42)
+         * @description billing-service's confirmation as stored when the contract was made; another account's is 404. Same flag (`billing.withdrawal`, off: 404 `not_found`) and in-person rule as the list
+         *     (403 `owner_in_person_required` while acting for a client). `Cache-Control: no-store`.
+         */
+        get: operations["getPlanConfirmation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plan-purchases/{id}/termination": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End the contract of a paid plan (V42)
+         * @description billing-service ends the contract and computes the refund; no body. Ending again answers the first ending; 409 `plan_withdrawn` when withdrawn from before. Same flag (`billing.withdrawal`, off: 404 `not_found`) and in-person rule as the list
+         *     (403 `owner_in_person_required` while acting for a client). `Cache-Control: no-store`.
+         */
+        post: operations["endPlanContract"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4320,6 +4440,17 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description V47: who the firm is in law */
+        FirmTrader: {
+            name: string;
+            seat: string;
+            address: string;
+            phone: string;
+            email: string;
+            registerEntry: string;
+            vatRegistered: boolean;
+            vatNumber: string | null;
+        };
         /** @description AF56: a firm text per language (`bg`, `en`), at most 2000 characters each */
         FirmPageTexts: {
             [key: string]: string;
@@ -4336,6 +4467,8 @@ export interface components {
                 amount: string;
                 currency: string;
             } | null;
+            /** @description V47: the VAT in percent included in `feeFrom`; null: the firm is not VAT registered */
+            vatRate: string | null;
         };
         /** @description AF56: a firm's open public page; no client data */
         PublicFirmPage: {
@@ -4351,6 +4484,10 @@ export interface components {
             services: components["schemas"]["PublicFirmService"][];
             signUpOpen: boolean;
             pageVersion: number;
+            trader: components["schemas"]["FirmTrader"];
+            /** @description V47: the firm's privacy information */
+            privacyUrl: string | null;
+            privacyText: components["schemas"]["FirmPageTexts"];
         };
         FirmSignUpRequest: {
             /** Format: email */
@@ -4439,6 +4576,39 @@ export interface components {
             canDowngrade: boolean;
             /** @enum {string|null} */
             downgradeBlockedBy: "downgrade_blocked_active_grants" | "downgrade_blocked_firm_partner" | null;
+        };
+        AcceptedDocument: {
+            /** @description `accountant-terms` or `data-processing-addendum` */
+            document: string;
+            /** @description The version the person was shown */
+            version: string;
+        };
+        LegalAcceptanceRequest: {
+            acceptances: components["schemas"]["AcceptedDocument"][];
+        };
+        /** @description identity `LegalAcceptance` (V46) */
+        LegalAcceptance: {
+            document: string;
+            currentVersion: string;
+            /** Format: date */
+            effectiveDate: string | null;
+            /** Format: date */
+            appliesOn: string | null;
+            material: boolean;
+            /** @description What changed */
+            changes: {
+                [key: string]: string;
+            };
+            acceptedVersion: string | null;
+            /** Format: date-time */
+            acceptedAt: string | null;
+            /** @description Account id of the person who accepted */
+            acceptedBy: string | null;
+            requiresAcceptance: boolean;
+        };
+        LegalAcceptances: {
+            requiresAcceptance: boolean;
+            documents: components["schemas"]["LegalAcceptance"][];
         };
         /** @description identity `AccountantProfile` (N01) */
         AccountantProfile: {
@@ -4630,6 +4800,10 @@ export interface components {
             termsVersion?: string;
             expressRequest?: components["schemas"]["PlanTextConsent"];
             withdrawalAcknowledgement?: components["schemas"]["PlanTextConsent"];
+            /** @description V42: with a `one_return` plan the tax year of the return (400 `required` without it); with a plan for a term 400 `not_allowed` */
+            taxYear?: number;
+            /** @description V42: with `taxYear`, the country of that return */
+            country?: string;
         };
         PlanWithdrawalInput: {
             /** @example 2027-01 */
@@ -4679,7 +4853,7 @@ export interface components {
             planKey: string;
             price: components["schemas"]["PlanMoney"];
             /**
-             * @description `active` or `withdrawn` (an open enum)
+             * @description `active`, `withdrawn` or `ended` (V42; an open enum)
              * @example active
              */
             status: string;
@@ -4707,6 +4881,67 @@ export interface components {
              */
             performedAt?: string;
             payment?: components["schemas"]["PlanPayment"];
+            /**
+             * @description V42: `term` or `one_return` (an open enum)
+             * @example term
+             */
+            type?: string;
+            /** @description V42: the tax year of the return a one-return plan covers */
+            taxYear?: number;
+            /** @description V42: the country of that return */
+            country?: string;
+            /** @description V42: active and not performed in full: the contract may be ended early */
+            canEnd?: boolean;
+            ending?: components["schemas"]["PlanEnding"];
+        };
+        /** @description The contract ended early (V42), the refund it gives and where paying it back stands */
+        PlanEnding: {
+            /** Format: date-time */
+            endedAt: string;
+            refund: components["schemas"]["PlanMoney"];
+            /** @description `owed`, `paid` or `failed` (an open enum); absent when nothing comes back */
+            refundStatus?: string;
+            /** Format: date-time */
+            refundPaidAt?: string;
+        };
+        PlanClosingItem: {
+            /** Format: uuid */
+            id: string;
+            planKey: string;
+            status: string;
+            canWithdraw: boolean;
+            canEnd: boolean;
+            /** Format: date-time */
+            withdrawalEndsAt: string;
+            /** @description With `canWithdraw` */
+            refundIfWithdrawn?: components["schemas"]["PlanMoney"];
+            /** @description With `canEnd` */
+            refundIfEnded?: components["schemas"]["PlanMoney"];
+            /** @description A refund is owed and not paid back yet */
+            refundWaiting: boolean;
+        };
+        PlanClosingCheck: {
+            items: components["schemas"]["PlanClosingItem"][];
+            activePlans: boolean;
+            refundWaiting: boolean;
+        };
+        PlanConfirmation: {
+            /** Format: uuid */
+            purchaseId: string;
+            /** Format: date-time */
+            createdAt: string;
+            language: string;
+            /** @description A name to save it under */
+            fileName: string;
+            /** @description Plain text */
+            text: string;
+        };
+        PlanTermsText: {
+            planKey: string;
+            termsVersion: string;
+            language: string;
+            /** @description Plain text */
+            text: string;
         };
         /** @description Where paying for the purchase through the payment provider stands (V31); absent when billing takes no payment */
         PlanPayment: {
@@ -4748,11 +4983,37 @@ export interface components {
              * @example 2026-12
              */
             termsVersion: string;
+            /** @description V42, always sent: `term` or `one_return` (then `taxYear` and `country` are needed to buy) */
+            type?: string;
+            /** @description V42, always sent: false */
+            renews?: boolean;
+            /** @description V42, always sent: true */
+            priceIncludesVat?: boolean;
+            /** @description V42, always sent: what the buyer must be told, by language (`bg`, `en`) */
+            texts?: {
+                [key: string]: components["schemas"]["PlanOfferTexts"];
+            };
+        };
+        PlanOfferTexts: {
+            name: string;
+            includes: string[];
+            vatStatement: string;
+            termStatement: string;
+        };
+        PlanTrader: {
+            name: string;
+            address: string;
+            registrationNumber: string;
+            email: string;
+            phone: string;
+            /** @description Only when registered for VAT */
+            vatNumber?: string;
         };
         PlanOfferList: {
             items: components["schemas"]["PlanOffer"][];
             /** @description V31: a purchase is then paid on the payment provider's page (`POST .../plan-purchases/{id}/checkout`); false while purchases are only recorded */
             takesPayment?: boolean;
+            trader?: components["schemas"]["PlanTrader"];
         };
         DataAccessPage: {
             items: components["schemas"]["DataAccessEntry"][];
@@ -4797,6 +5058,10 @@ export interface components {
             submission: Record<string, unknown>;
             /** @description notification-service `GET /v1/users/me/export` */
             notifications: Record<string, unknown>;
+            /** @description admin-service `GET /v1/users/me/export`: the person's support requests and the answers to them */
+            support: Record<string, unknown>;
+            /** @description billing-service `GET /v1/users/me/export`: every paid plan purchase of the person */
+            billing: Record<string, unknown>;
         };
         Problem: {
             type: string;
@@ -7514,6 +7779,8 @@ export interface operations {
     login: {
         parameters: {
             query?: {
+                /** @description V42: after sign-in return to `/account?confirmation=<id>`, the stored confirmation of a plan purchase; anything but a UUID is ignored */
+                confirmation?: string;
                 /** @description The app's language, passed on to the authorize request as OIDC `ui_locales` so the sign-in page opens in it. A value other than `bg` or `en` is left out (the sign-in page then follows Accept-Language). */
                 ui_locales?: string;
             };
@@ -8250,6 +8517,58 @@ export interface operations {
             404: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
             503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    deleteCase: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The case `version` the client last saw, e.g. `"7"`. Passed to filing-service; a mismatch is 409 `case_changed`. */
+                "If-Match"?: components["parameters"]["IfMatch"];
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                /** @description Case id. A value that is not a UUID is 404 `case_not_found` (or `document_not_found`, `page_not_found` where the route has a document). */
+                id: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            /** @description `case_not_deletable`, `case_held_by_workspace` or `case_changed` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            502: components["responses"]["Problem"];
+            /** @description `audit_unavailable`: nothing was deleted (or `session_refresh_busy`) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            504: components["responses"]["Problem"];
         };
     };
     getInterview: {
@@ -11177,6 +11496,8 @@ export interface operations {
                 "application/json": {
                     displayName: string;
                     registrationNumber?: string | null;
+                    /** @description V46, the accountant terms (`accountant-terms`) at the version shown; needed while none is on record */
+                    acceptances?: components["schemas"]["AcceptedDocument"][];
                 };
             };
         };
@@ -11193,6 +11514,66 @@ export interface operations {
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
+            409: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    getAccountantAcceptances: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The accountant terms with the newest acceptance */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegalAcceptances"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+        };
+    };
+    acceptAccountantTerms: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/v1/me` or `GET /api/admin/me`,
+                 *     `csrfToken`); else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LegalAcceptanceRequest"];
+            };
+        };
+        responses: {
+            /** @description The accountant terms with the newest acceptance */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegalAcceptances"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
         };
@@ -11238,6 +11619,8 @@ export interface operations {
                 "application/json": {
                     displayName: string;
                     registrationNumber?: string | null;
+                    /** @description V46, the accountant terms (`accountant-terms`) at the version shown; needed while none is on record */
+                    acceptances?: components["schemas"]["AcceptedDocument"][];
                 };
             };
         };
@@ -11563,6 +11946,8 @@ export interface operations {
                 headers: {
                     /** @description attachment; filename="taxfiller-export-2026-11-24.json" */
                     "Content-Disposition"?: string;
+                    /** @description Sent only when the documents part says `complete: false`: the file does not hold everything for every document */
+                    "X-Export-Short"?: "true";
                     [name: string]: unknown;
                 };
                 content: {
@@ -11579,7 +11964,7 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
-                        parts?: ("identity" | "filing" | "documents" | "submission" | "notifications")[];
+                        parts?: ("identity" | "filing" | "documents" | "submission" | "notifications" | "support" | "billing")[];
                     };
                 };
             };
@@ -11633,6 +12018,122 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            504: components["responses"]["Problem"];
+        };
+    };
+    getPlanTerms: {
+        parameters: {
+            query?: {
+                language?: "bg" | "en";
+            };
+            header?: never;
+            path: {
+                key: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The plan's own terms at the version sold (V42) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanTermsText"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            504: components["responses"]["Problem"];
+        };
+    };
+    checkPlansBeforeClosing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What still runs or is owed before the account is deleted (V42) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanClosingCheck"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            504: components["responses"]["Problem"];
+        };
+    };
+    getPlanConfirmation: {
+        parameters: {
+            query?: {
+                language?: "bg" | "en";
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The stored confirmation of the contract (V42) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanConfirmation"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            504: components["responses"]["Problem"];
+        };
+    };
+    endPlanContract: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description End the contract of a paid plan (V42) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanPurchase"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
             504: components["responses"]["Problem"];
         };

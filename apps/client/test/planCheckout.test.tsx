@@ -43,14 +43,39 @@ interface Call {
 const PLANS = '/api/v1/plans';
 const BUY = '/api/v1/plan-purchases';
 const bg = planMessages.bg;
+const said = {
+  bg: {
+    name: 'Измислен план',
+    includes: ['Измислена услуга'],
+    vatStatement: 'С ДДС.',
+    termStatement: 'Не се подновява.',
+  },
+  en: {
+    name: 'Fictional plan',
+    includes: ['A fictional service'],
+    vatStatement: 'With VAT.',
+    termStatement: 'Does not renew.',
+  },
+};
+const trader = {
+  name: 'Example Trader Ltd',
+  address: '1 Example Street',
+  registrationNumber: '000000000',
+  email: 'plans@example.test',
+  phone: '+359 2 000 0000',
+};
 const plus = {
   key: 'plus',
+  type: 'term',
+  texts: said,
   price: { amount: '19.90', currency: 'EUR' },
   termDays: 30,
   termsVersion: '2026-12',
 };
 const pro = {
   key: 'pro',
+  type: 'term',
+  texts: { bg: { ...said.bg, name: 'Втори план pro' }, en: said.en },
   price: { amount: '9007199254740993.10', currency: 'BGN' },
   termDays: 1,
   termsVersion: '2026-12',
@@ -81,7 +106,7 @@ beforeEach(() => {
       status: 200,
       body: { id: 'u1', roles: ['TAX_USER'], tier: 'personal', via: 'cookie', csrfToken: 'csrf-1' },
     },
-    [`GET ${PLANS}`]: { status: 200, body: { items: [plus] } },
+    [`GET ${PLANS}`]: { status: 200, body: { items: [plus], trader } },
     [`GET ${BUY}`]: { status: 200, body: { items: [] } },
     [`POST ${BUY}`]: { status: 201, body: bought },
   };
@@ -151,14 +176,14 @@ describe('the checkout screen: states', () => {
     replies[`GET ${PLANS}`] = 'network';
     renderDom(<PlanCheckoutScreen />);
     await shown('plan-checkout-load-error');
-    replies[`GET ${PLANS}`] = { status: 200, body: { items: [plus] } };
+    replies[`GET ${PLANS}`] = { status: 200, body: { items: [plus], trader } };
     click('plan-checkout-retry');
     await shown('plan-checkout-form');
   });
 
   it('shows the plan with its price and term, the right of withdrawal, the terms link and unticked boxes', async () => {
     await form();
-    const offer = screen.getByRole('radio', { name: /plus/ });
+    const offer = screen.getByTestId('plan-offer-plus');
     expect(offer.textContent).toContain('19,90 € за 30 дни');
     expect(offer.getAttribute('aria-checked')).toBe('true'); // the only plan is chosen
     expect(text('plan-checkout-right')).toBe(bg['plans.checkout.right.text']);
@@ -173,13 +198,38 @@ describe('the checkout screen: states', () => {
         .getByRole('checkbox', { name: bg['plans.consent.acknowledgement'] })
         .getAttribute('aria-checked'),
     ).toBe('false');
-    expect(text('plan-checkout-terms')).toBe('Прочети условията (версия 2026-12)');
+    expect(text('plan-checkout-terms')).toBe('Прочети условията на плана (версия 2026-12)');
+    // the plan's own terms at the version sold, read in place
+    replies[`GET ${PLANS}/plus/terms/2026-12`] = {
+      status: 200,
+      body: {
+        planKey: 'plus',
+        termsVersion: '2026-12',
+        language: 'bg',
+        text: 'Измислени условия.',
+      },
+    };
     click('plan-checkout-terms');
-    expect(router.push).toHaveBeenCalledWith('/legal/terms');
+    await shown('plan-terms-text');
+    expect(text('plan-terms-text')).toBe('Измислени условия.');
+    expect(router.push).not.toHaveBeenCalled();
+    // directly above the order button: name, content, final price with VAT, end and trader
+    const summary = screen.getByTestId('plan-checkout-summary');
+    for (const part of [
+      'Измислен план',
+      'Измислена услуга',
+      '19,90 €',
+      'С ДДС.',
+      'Не се подновява.',
+    ]) {
+      expect(summary.textContent).toContain(part);
+    }
+    expect(summary.textContent).toContain('1 Example Street');
+    expect(summary.nextElementSibling?.getAttribute('data-testid')).toBe('plan-checkout-buy');
   });
 
   it('makes the person choose when there are several plans; the price is never a number', async () => {
-    replies[`GET ${PLANS}`] = { status: 200, body: { items: [plus, pro] } };
+    replies[`GET ${PLANS}`] = { status: 200, body: { items: [plus, pro], trader } };
     await form();
     expect(
       screen.getAllByRole('radio').every((r) => r.getAttribute('aria-checked') === 'false'),
@@ -297,7 +347,7 @@ describe('the checkout screen: buying', () => {
     // the terms change after the page was read; the 409 makes the screen read them again
     replies[`GET ${PLANS}`] = {
       status: 200,
-      body: { items: [{ ...plus, termsVersion: '2027-01' }] },
+      body: { items: [{ ...plus, termsVersion: '2027-01' }], trader },
     };
     click('plan-checkout-buy');
     await shown('plan-checkout-terms-changed');
@@ -305,7 +355,7 @@ describe('the checkout screen: buying', () => {
     expect(screen.queryByTestId('plan-checkout-error')).toBeNull();
     replies[`POST ${BUY}`] = { status: 201, body: bought };
     await waitFor(() => {
-      expect(text('plan-checkout-terms')).toBe('Прочети условията (версия 2027-01)');
+      expect(text('plan-checkout-terms')).toBe('Прочети условията на плана (версия 2027-01)');
     });
     click('plan-checkout-buy');
     await shown('plan-checkout-done');
@@ -358,7 +408,13 @@ describe('"Choose a plan" on the account screen', () => {
 
 describe('the purchases list: V31 facts', () => {
   it('says why there is no withdraw button once the service was fully performed', async () => {
-    list({ canWithdraw: false, performedAt: '2026-12-25T10:00:00Z' });
+    const earlyStart = {
+      requestVersion: '2026-12',
+      requestedAt: '2026-12-21T09:00:00Z',
+      acknowledgementVersion: '2026-12',
+      acknowledgedAt: '2026-12-21T09:00:00Z',
+    };
+    list({ canWithdraw: false, performedAt: '2026-12-25T10:00:00Z', earlyStart });
     await openAccount();
     await shown('plan-right-ended');
     expect(text('plan-right-ended')).toBe(
@@ -417,7 +473,7 @@ describe('the checkout screen: paying on the provider page (V31)', () => {
     checkoutUrl: 'https://pay.example.test/checkout/5b9f4c6e-0a1d-4f7b-9c1e-2d3a4b5c6d7e',
   };
   beforeEach(() => {
-    replies[`GET ${PLANS}`] = { status: 200, body: { items: [plus], takesPayment: true } };
+    replies[`GET ${PLANS}`] = { status: 200, body: { items: [plus], takesPayment: true, trader } };
     replies[`POST ${BUY}`] = { status: 201, body: due };
     replies[`POST ${PAY}`] = { status: 200, body: link };
   });
@@ -474,5 +530,47 @@ describe('the checkout screen: paying on the provider page (V31)', () => {
     await shown('plan-checkout-pay-error');
     expect(text('plan-checkout-pay-error')).toBe(bg['plans.payment.error.unavailable']);
     expect(opened).toEqual([]);
+  });
+});
+
+describe('the checkout screen: a plan for one return (V42)', () => {
+  const single = { ...plus, type: 'one_return' };
+  beforeEach(() => {
+    replies[`GET ${PLANS}`] = { status: 200, body: { items: [single], trader } };
+    replies['GET /api/v1/jurisdictions'] = {
+      status: 200,
+      body: {
+        jurisdictions: [{ country: 'BG', taxYear: 2026, status: 'open' }],
+        default: null,
+      },
+    };
+  });
+
+  it('chooses nothing beforehand, then sends the year and country and words the refusal', async () => {
+    await form();
+    await shown('plan-return-BG-2026');
+    expect(screen.getByTestId('plan-return-BG-2026').getAttribute('aria-checked')).toBe('false');
+    expect(screen.getByTestId('plan-checkout-buy').getAttribute('aria-disabled')).toBe('true');
+    click('plan-return-BG-2026');
+    replies[`POST ${BUY}`] = {
+      status: 400,
+      body: { code: 'validation_failed', errors: [{ field: 'taxYear', code: 'not_allowed' }] },
+    };
+    click('plan-checkout-buy');
+    await shown('plan-checkout-error');
+    expect(text('plan-checkout-error')).toBe(bg['plans.checkout.error.returnNotAllowed']);
+    expect(posts()[0]?.body).toEqual({
+      planKey: 'plus',
+      termsVersion: '2026-12',
+      taxYear: 2026,
+      country: 'BG',
+    });
+  });
+
+  it('cannot be ordered while the trader is unknown', async () => {
+    replies[`GET ${PLANS}`] = { status: 200, body: { items: [plus] } };
+    await form();
+    expect(text('plan-checkout-incomplete')).toBe(bg['plans.checkout.incomplete']);
+    expect(screen.getByTestId('plan-checkout-buy').getAttribute('aria-disabled')).toBe('true');
   });
 });

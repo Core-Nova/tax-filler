@@ -8,6 +8,7 @@ import { space } from '../../../theme/tokens';
 import type { PublicPageApi } from '../api/publicPageApi';
 import { useHttpPublicPageApi } from '../hooks/usePublicPageApi';
 import {
+  feeKey,
   feeText,
   joinPath,
   pageText,
@@ -16,6 +17,7 @@ import {
   type PublicFirmPage,
   type PublicFirmService,
 } from '../model/publicPage';
+import { PlatformLine, PrivacyBlock, TraderBlock } from './FirmIdentity';
 import { PageGate } from './PageGate';
 
 function ServiceRow({ service }: Readonly<{ service: PublicFirmService }>) {
@@ -24,7 +26,7 @@ function ServiceRow({ service }: Readonly<{ service: PublicFirmService }>) {
   const copyOf = useCopy();
   const fee = feeText(service, lang);
   const repeats = recurrenceKey(service);
-  const feeLine = fee ? copyOf('pub.fee', { fee }) : copyOf('pub.fee.ask');
+  const feeLine = fee ? copyOf(feeKey(service), { fee }) : copyOf('pub.fee.ask');
   const line = fee && repeats ? `${feeLine} · ${copyOf(repeats)}` : feeLine;
   return (
     <View testID={`pub-service-${service.key}`} style={{ gap: 2 }} accessibilityRole="text">
@@ -127,7 +129,10 @@ function PageBody({ page, slug }: Readonly<{ page: PublicFirmPage; slug: string 
             </View>
           </Card>
         ) : null}
+        <PrivacyBlock page={page} />
         <Actions page={page} slug={slug} />
+        <TraderBlock page={page} />
+        <PlatformLine page={page} />
       </View>
     </Screen>
   );

@@ -103,7 +103,7 @@ function registerActingHook(app: FastifyInstance, { acting }: DelegationDeps): v
     const session = req.auth?.session;
     const path = req.url.split('?')[0] ?? '';
     if (!req.auth || !session) return;
-    if (ownerInPersonOnly(path)) {
+    if (ownerInPersonOnly(path, req.method)) {
       if (!(await acting.current(session.id))) return;
       reply.header('cache-control', 'no-store');
       return problemWith(req, reply, OWNER_IN_PERSON);

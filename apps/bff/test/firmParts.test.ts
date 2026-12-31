@@ -309,3 +309,82 @@ describe('a refused invoice reminder (rate limit)', () => {
     },
   );
 });
+
+describe('credit and debit notes and the firm details (V50)', () => {
+  const version = { 'if-match': '"4"', 'idempotency-key': KEY };
+  const credit = { reason: 'Discount', amount: { amount: '60.00', currency: 'EUR' } };
+  const debit = {
+    reason: 'Extra hours',
+    lines: [{ description: 'Advice', quantity: '1', unitPrice: '10.00', vatRate: '20' }],
+  };
+
+  it.each([
+    ['credit-notes', credit],
+    ['debit-notes', debit],
+  ])('passes %s to billing with the version, the key and the member token', async (notes, body) => {
+    ctx = await firmApp();
+    const res = await inject('POST', `/api/firm/v1/invoices/${JOB}/${notes}`, version, body);
+    expect(res.statusCode).toBeLessThan(300);
+    expect(ctx.upstream.seen[0]).toMatchObject({
+      service: 'billing',
+      token: memberToken,
+      call: {
+        method: 'POST',
+        path: `/v1/invoices/${JOB}/${notes}`,
+        body,
+        headers: version,
+      },
+    });
+  });
+
+  it('refuses a note without a version, a key or a known body, calling nothing', async () => {
+    ctx = await firmApp();
+    const url = `/api/firm/v1/invoices/${JOB}/credit-notes`;
+    expect((await inject('POST', url, { 'if-match': '"4"' }, credit)).statusCode).toBe(400);
+    expect((await inject('POST', url, { 'idempotency-key': KEY }, credit)).statusCode).toBe(400);
+    expect((await inject('POST', url, version, { ...credit, extra: 1 })).statusCode).toBe(400);
+    const debits = `/api/firm/v1/invoices/${JOB}/debit-notes`;
+    expect((await inject('POST', debits, version, { reason: 'x', lines: [] })).statusCode).toBe(
+      400,
+    );
+    expect(ctx.upstream.seen).toHaveLength(0);
+  });
+
+  it('relays why a note was refused, with what can still be credited', async () => {
+    ctx = await firmApp();
+    const problem = {
+      type: 'about:blank',
+      title: 'More than is left',
+      status: 422,
+      code: 'credit_too_high',
+      creditable: '30.00',
+    };
+    ctx.upstream.answers[`billing POST /v1/invoices/${JOB}/credit-notes`] = {
+      status: 422,
+      body: problem,
+    };
+    const res = await inject('POST', `/api/firm/v1/invoices/${JOB}/credit-notes`, version, credit);
+    expect(res.statusCode).toBe(422);
+    expect(res.json()).toEqual(problem);
+  });
+
+  it('takes the firm details of the billing settings, and nothing unknown in them', async () => {
+    ctx = await firmApp();
+    const settings = {
+      issuer: {
+        name: 'Example Firm Ltd',
+        address: '1 Example Street',
+        identificationNumber: '000000000',
+        vatNumber: 'BG000000000',
+      },
+      vatRegistered: true,
+      noVatReason: '',
+    };
+    const url = '/api/firm/v1/billing-settings';
+    expect((await inject('PUT', url, {}, settings)).statusCode).toBeLessThan(300);
+    expect(ctx.upstream.seen[0]?.call).toMatchObject({ path: '/v1/settings', body: settings });
+    const unknown = await inject('PUT', url, {}, { issuer: { iban: 'x' } });
+    expect(unknown.statusCode).toBe(400);
+    expect(ctx.upstream.seen).toHaveLength(1);
+  });
+});

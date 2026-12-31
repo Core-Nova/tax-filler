@@ -4,9 +4,9 @@ import { View } from 'react-native';
 import { SecondaryButton, Text } from '../../../components/ui';
 import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
-import { LEGAL_DOCUMENTS, legalPath, legalTitle } from '../model/documents';
+import { ACCOUNTANT_DOCUMENTS, LEGAL_DOCUMENTS, legalPath, legalTitle } from '../model/documents';
 
-/** "Legal" on the account screen: the three texts, on the phone and on the web. */
+/** "Legal" on the account screen: every text, on the phone and on the web. */
 export function LegalSection() {
   const { t } = useI18n();
   const colors = useColors();
@@ -17,7 +17,7 @@ export function LegalSection() {
         {t('legal.account.title')}
       </Text>
       <Text>{t('legal.account.intro')}</Text>
-      {LEGAL_DOCUMENTS.map((document) => (
+      {[...LEGAL_DOCUMENTS, ...ACCOUNTANT_DOCUMENTS].map((document) => (
         <SecondaryButton
           key={document}
           testID={`open-legal-${document}`}

@@ -20,15 +20,11 @@ function SignedInCheckout({ enabled }: Readonly<{ enabled: boolean }>) {
   const back = useCallback(() => {
     router.replace('/account');
   }, [router]);
-  const terms = useCallback(() => {
-    router.push('/legal/terms');
-  }, [router]);
   return (
     <PlanCheckoutView
       offers={enabled ? offers.state : HIDDEN}
       checkout={checkout}
       onRetry={offers.reload}
-      onTerms={terms}
       onBack={back}
       payment={payment}
     />

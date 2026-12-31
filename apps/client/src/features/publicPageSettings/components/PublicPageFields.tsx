@@ -48,6 +48,41 @@ function Texts({ form, disabled, onChange }: Readonly<Omit<Props, 'services' | '
   );
 }
 
+/** V47: the firm's privacy information, an https link or its own text; one is needed to open the page. */
+function Privacy({ form, disabled, onChange }: Readonly<Omit<Props, 'services' | 'people'>>) {
+  const copyOf = useCopy();
+  return (
+    <>
+      <Caption text={copyOf('firm.pp.privacy')} />
+      <Field
+        testID="pp-privacyUrl"
+        label={copyOf('firm.pp.privacyUrl')}
+        value={form.privacyUrl}
+        maxLength={500}
+        autoCapitalize="none"
+        editable={!disabled}
+        onChangeText={(privacyUrl) => {
+          onChange({ privacyUrl });
+        }}
+      />
+      {(['privacyBg', 'privacyEn'] as const).map((key) => (
+        <Field
+          key={key}
+          testID={`pp-${key}`}
+          label={copyOf(`firm.pp.${key}`)}
+          value={form[key]}
+          multiline
+          maxLength={8000}
+          editable={!disabled}
+          onChangeText={(text) => {
+            onChange({ [key]: text });
+          }}
+        />
+      ))}
+    </>
+  );
+}
+
 function Who({ form, people, disabled, onChange }: Readonly<Omit<Props, 'services'>>) {
   const copyOf = useCopy();
   return (
@@ -117,6 +152,7 @@ export function PublicPageFields({ form, services, people, disabled, onChange }:
         />
       )}
       <Who form={form} people={people} disabled={disabled} onChange={onChange} />
+      <Privacy form={form} disabled={disabled} onChange={onChange} />
       <ChipButton
         testID="pp-poa"
         label={copyOf('firm.pp.poa')}

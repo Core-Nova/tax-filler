@@ -45,6 +45,24 @@ function defineSignInTests(h: AppHarness) {
     }
   });
 
+  it('returns to the confirmation of a plan after sign-in, and only to a purchase id', async () => {
+    const id = '0f8fad5b-d9cb-469f-a165-70867728950e';
+    const app = h.config.APP_URL;
+    const cases: [string, string][] = [
+      [id, `${app}/account?confirmation=${id}`],
+      ['https://elsewhere.example.test', app],
+    ];
+    for (const [confirmation, expected] of cases) {
+      const query = new URLSearchParams({ confirmation }).toString();
+      const login = await h.app.inject({ url: `/api/v1/auth/login?${query}` });
+      const state = new URL(login.headers.location as string).searchParams.get('state') ?? '';
+      const cookie = `tf_login=${state}`;
+      const url = `/api/v1/auth/callback?code=c1&state=${state}`;
+      const done = await h.app.inject({ url, headers: { cookie } });
+      expect(done.headers.location).toBe(expected);
+    }
+  });
+
   it('callback creates a session cookie that scripts cannot read', async () => {
     const { cb } = await h.signIn();
     expect(cb.statusCode).toBe(302);

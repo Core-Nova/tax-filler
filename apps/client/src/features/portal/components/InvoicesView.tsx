@@ -7,13 +7,38 @@ import { useCopy } from '../../../i18n/useCopy';
 import { type InvoiceRow, invoiceRow } from '../model/invoices';
 import type { RecordEnvelope } from '../model/types';
 
+/** The heading of a document by its kind. */
+const HEADS = {
+  invoice: 'portal.invoices.number',
+  credit_note: 'portal.invoices.creditNote',
+  debit_note: 'portal.invoices.debitNote',
+} as const;
+
 function RowBody({ row }: { row: InvoiceRow }) {
   const colors = useColors();
   const copyOf = useCopy();
   return (
     <View style={{ gap: space.xs }}>
-      <Text variant="answer">{copyOf('portal.invoices.number', { number: row.number })}</Text>
+      <Text variant="answer">{copyOf(HEADS[row.kind], { number: row.number })}</Text>
+      {row.reference ? (
+        <Text variant="caption" color={colors.textSecondary}>
+          {copyOf('portal.invoices.toInvoice', { ...row.reference })}
+        </Text>
+      ) : null}
       {row.total ? <Text variant="amountLarge">{row.total}</Text> : null}
+      {row.credited ? (
+        <Text variant="caption">
+          {copyOf('portal.invoices.credited', { amount: row.credited })}
+        </Text>
+      ) : null}
+      {row.open ? (
+        <Text variant="answer">{copyOf('portal.invoices.open', { amount: row.open })}</Text>
+      ) : null}
+      {row.formerTotal ? (
+        <Text variant="caption" color={colors.textSecondary}>
+          {copyOf('portal.invoices.formerTotal', { amount: row.formerTotal })}
+        </Text>
+      ) : null}
       {row.due ? (
         <Text variant="caption" color={colors.textSecondary}>
           {copyOf('portal.todo.due', { date: row.due })}
@@ -49,7 +74,7 @@ export function InvoicesView({
             <Tap
               testID={`invoice-${row.id}`}
               accessibilityRole="button"
-              accessibilityLabel={row.number}
+              accessibilityLabel={copyOf(HEADS[row.kind], { number: row.number })}
               onPress={() => onOpen(row.id)}
             >
               <RowBody row={row} />

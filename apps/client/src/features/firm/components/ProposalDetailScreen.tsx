@@ -10,6 +10,7 @@ import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { lockText } from '../../records';
 import { HistoryList } from '../../records/components/PanelParts';
+import { ConsumerContractSection } from './ConsumerContractSection';
 import { useFirm } from '../hooks/FirmProvider';
 import { useDirectory } from '../hooks/useDirectory';
 import { useRecord } from '../hooks/useRecord';
@@ -113,6 +114,7 @@ function ProposalBody({
         entityName={(id) => nameIn(entities, id)}
       />
       <Actions record={record} onChanged={reload} />
+      <ConsumerContractSection id={record.id} />
       <FeeLetterSection proposal={record} serviceName={serviceName} onChanged={reload} />
       <Card>
         <HistoryList history={history} fields={fieldsFor('proposals', record)} language={lang} />

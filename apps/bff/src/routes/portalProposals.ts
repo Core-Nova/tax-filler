@@ -1,7 +1,12 @@
 import { createHash } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { PortalIdParams } from '../schemas/portal.js';
-import { AcceptProposalBody, DeclineProposalBody } from '../schemas/portalProposals.js';
+import {
+  AcceptProposalBody,
+  DeclineProposalBody,
+  WithdrawContractBody,
+} from '../schemas/portalProposals.js';
+import { withoutFirmHold } from '../services/firmHold.js';
 import type { PortalService } from '../services/portal.js';
 import { upstreamOr502 } from './firmContext.js';
 import { portalCallerOf } from './portalContext.js';
@@ -18,6 +23,29 @@ export function addressHash(proposalId: string, ip: string): string {
   return createHash('sha256').update(`${proposalId}|${ip}`).digest('hex');
 }
 
+/** V44: the confirmation of a private person's contract and the withdrawal from it. */
+function registerContractRoutes(app: FastifyInstance, portal: PortalService): void {
+  app.get('/api/portal/v1/proposals/:id/contract', async (req, reply) => {
+    const params = PortalIdParams.safeParse(req.params);
+    if (!params.success) return notFound(req, reply);
+    reply.header('cache-control', 'no-store');
+    return upstreamOr502(req, reply, () =>
+      portal.contractCopy(portalCallerOf(req), params.data.id),
+    );
+  });
+
+  app.post('/api/portal/v1/proposals/:id/withdrawal', async (req, reply) => {
+    const params = PortalIdParams.safeParse(req.params);
+    if (!params.success) return notFound(req, reply);
+    const body = WithdrawContractBody.safeParse(req.body);
+    if (!body.success) return invalid(req, reply);
+    reply.header('cache-control', 'no-store');
+    return upstreamOr502(req, reply, () =>
+      portal.withdrawContract(portalCallerOf(req), params.data.id, body.data),
+    );
+  });
+}
+
 /**
  * AF32 (flag `firm.proposals`, practice-service answers 404 when off): the proposals sent to the contact's client
  * groups, reading one (the first read marks it viewed), its fee-change letter and the letters of a client group,
@@ -26,6 +54,8 @@ export function addressHash(proposalId: string, ip: string): string {
  * own, bounds the bodies and adds the hash of the caller's address. Registered inside the portal routes.
  */
 export function registerProposalRoutes(app: FastifyInstance, portal: PortalService): void {
+  registerContractRoutes(app, portal);
+
   app.get('/api/portal/v1/proposals', async (req, reply) => {
     const caller = portalCallerOf(req);
     const wanted = (req.query as { client?: string } | undefined)?.client;
@@ -66,8 +96,10 @@ export function registerProposalRoutes(app: FastifyInstance, portal: PortalServi
     const body = AcceptProposalBody.safeParse(req.body);
     if (!body.success) return invalid(req, reply);
     const ipHash = addressHash(params.data.id, req.ip);
-    return upstreamOr502(req, reply, () =>
-      portal.acceptProposal(portalCallerOf(req), params.data.id, { ...body.data, ipHash }),
+    return upstreamOr502(req, reply, async () =>
+      withoutFirmHold(
+        await portal.acceptProposal(portalCallerOf(req), params.data.id, { ...body.data, ipHash }),
+      ),
     );
   });
 

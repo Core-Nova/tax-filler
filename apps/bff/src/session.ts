@@ -42,6 +42,8 @@ export interface ActingContext {
 export interface LoginAttempt {
   verifier: string;
   createdAt: number;
+  /** V42: the plan purchase whose stored confirmation the sign-in was started to read. */
+  confirmation?: string;
 }
 
 /** Server-side state. The browser only ever holds the random session id. */

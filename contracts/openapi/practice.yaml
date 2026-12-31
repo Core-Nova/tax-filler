@@ -1764,7 +1764,7 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
+        '409': { $ref: '#/components/responses/PortalConflict' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
   /v1/portal/proposals/{id}/contract:
     get:
@@ -1818,7 +1818,7 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
+        '409': { $ref: '#/components/responses/PortalConflict' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
   /v1/proposals/{id}/consumer-contract:
     get:
@@ -1893,7 +1893,7 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
+        '409': { $ref: '#/components/responses/PortalConflict' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
   /v1/portal/news-consent:
     get:
@@ -2013,7 +2013,7 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
+        '409': { $ref: '#/components/responses/PortalConflict' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
   /v1/portal/poas/{id}/copy:
     get:
@@ -2057,7 +2057,7 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
+        '409': { $ref: '#/components/responses/PortalConflict' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
   /v1/poas/{id}/text:
     get:
@@ -3551,10 +3551,21 @@ components:
       description: |
         `record_changed` (stale `If-Match`), `record_locked` (with `lockReason`), `transition_not_allowed`,
         `delete_not_allowed` (with `reason`), `duplicate`, `content_changed` (the text signed is not the one now stored)
-        or `slug_taken` (another firm's public page has the address)
+        or `slug_taken` (another firm's public page has the address, or a deleted firm's had it), `proposal_expired`,
+        `firm_details_incomplete` (with `missing`), `clearance_required` (the firm's own check of the client is not finished),
+        `consumer_information_missing`, `withdrawal_period_over`, `already_settled`
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/ConflictProblem' }
+    PortalConflict:
+      description: |
+        What a client's portal contact may get: `transition_not_allowed` (also while the firm is not ready, without saying why),
+        `record_changed`, `record_locked`, `content_changed` (the text read is not the one now stored), `proposal_expired`,
+        `consumer_information_missing` or `withdrawal_period_over`. Never `clearance_required`: the firm's own checks are not
+        the client's to know (V47).
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/PortalConflictProblem' }
     Problem:
       description: Error (problem details with a stable `code`)
       content:
@@ -3937,13 +3948,47 @@ components:
       type: string
       description: Why a record no longer changes. Open list; the client shows an unknown code with a generic text.
       enum: [invoice_issued, proposal_sent, proposal_signed, job_filed, mail_sent, timesheet_submitted, client_former, file_booked]
+    PortalConflictProblem:
+      description: A 409 of a portal route
+      allOf:
+        - $ref: '#/components/schemas/Problem'
+        - type: object
+          properties:
+            code:
+              type: string
+              enum:
+                - record_changed
+                - record_locked
+                - transition_not_allowed
+                - content_changed
+                - proposal_expired
+                - consumer_information_missing
+                - withdrawal_period_over
+            lockReason: { $ref: '#/components/schemas/LockReason' }
+            currentVersion: { type: integer, description: With `record_changed` }
     ConflictProblem:
       description: A 409
       allOf:
         - $ref: '#/components/schemas/Problem'
         - type: object
           properties:
-            code: { type: string, enum: [record_changed, record_locked, transition_not_allowed, delete_not_allowed, duplicate, content_changed, slug_taken] }
+            code:
+              type: string
+              enum:
+                - record_changed
+                - record_locked
+                - transition_not_allowed
+                - delete_not_allowed
+                - duplicate
+                - content_changed
+                - slug_taken
+                - proposal_expired
+                - firm_details_incomplete
+                - clearance_required
+                - consumer_information_missing
+                - withdrawal_period_over
+                - already_settled
+            missing: { type: array, items: { type: string }, description: 'With `firm_details_incomplete`: the legal details that are not set' }
             lockReason: { $ref: '#/components/schemas/LockReason' }
             reason: { type: string, description: 'Why a delete is not allowed (`has_invoices`, `has_filed_jobs`, ...)' }
             currentVersion: { type: integer, description: With `record_changed` }

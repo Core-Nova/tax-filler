@@ -82,6 +82,12 @@ export function guardKey(problem: PanelProblem): { key: string; reload: boolean 
   if (problem.status === 503 && problem.code === 'filers_unavailable') {
     return { key: 'firm.guard.filers_unavailable', reload: false };
   }
+  if (problem.code === 'clearance_required') {
+    return { key: 'firm.clearance.required', reload: false };
+  }
+  if (problem.code === 'firm_details_incomplete') {
+    return { key: 'firm.legal.incomplete', reload: false };
+  }
   if (problem.status === 409 || problem.status === 428) return conflictMessage(problem);
   return { key: 'firm.guard.failed', reload: false };
 }

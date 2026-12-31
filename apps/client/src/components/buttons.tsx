@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { useColors } from '../providers';
 import { radius, size, space } from '../theme/tokens';
 import { BUTTON_LABEL } from './buttonLabel';
-import { ButtonSpinner, Tap, Text } from './ui';
+import { ButtonSpinner, Tap, Text, type TapRef } from './ui';
 
 /**
  * The four button variants (AF48). The hierarchy: one `primary` per area, `secondary` for rows and further actions,
@@ -52,6 +52,7 @@ export function DangerButton({
   loading,
   compact,
   accessibilityLabel,
+  buttonRef,
 }: {
   label: string;
   onPress: () => void;
@@ -61,11 +62,14 @@ export function DangerButton({
   /** The small form for the row of a list. */
   compact?: boolean;
   accessibilityLabel?: string;
+  /** Lets a screen move focus back to the button (web). */
+  buttonRef?: React.Ref<TapRef>;
 }) {
   const colors = useColors();
   const inactive = disabled || loading;
   return (
     <Tap
+      ref={buttonRef}
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? (loading ? label : undefined)}

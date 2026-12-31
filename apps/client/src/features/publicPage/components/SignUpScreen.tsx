@@ -12,6 +12,7 @@ import type { PublicPageApi } from '../api/publicPageApi';
 import { useFirmSignUp, type Shown } from '../hooks/useFirmSignUp';
 import { useHttpPublicPageApi } from '../hooks/usePublicPageApi';
 import { EMPTY_FORM, pagePath, type PublicFirmPage, type SignUpForm } from '../model/publicPage';
+import { PlatformLine, PrivacyBlock, TraderBlock } from './FirmIdentity';
 import { PageGate } from './PageGate';
 
 type Change = <K extends keyof SignUpForm>(key: K, value: SignUpForm[K]) => void;
@@ -196,6 +197,9 @@ function Form({
         }}
       />
       <Boxes form={form} shown={flow.shown} onChange={onChange} />
+      <PrivacyBlock page={page} />
+      <TraderBlock page={page} />
+      <PlatformLine page={page} />
       {formError ? (
         <Text color={colors.error} accessibilityRole="alert" testID="pub-form-error">
           {formError}

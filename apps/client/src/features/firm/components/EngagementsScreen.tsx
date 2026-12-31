@@ -27,8 +27,10 @@ const TABS = ['services', 'engagements', 'proposals'] as const;
 type Tab = (typeof TABS)[number];
 
 /** The line of a refused write: conflict (reload), forbidden, invalid or generic. */
-export function writeProblem(problem: { status: number }): CallNotice {
-  const { status } = problem;
+export function writeProblem(problem: { status: number; code?: string }): CallNotice {
+  const { status, code } = problem;
+  if (code === 'clearance_required') return { key: 'firm.clearance.required', reload: false };
+  if (code === 'firm_details_incomplete') return { key: 'firm.legal.incomplete', reload: false };
   if (status === 409 || status === 428) return { key: 'firm.eng.conflict', reload: true };
   if (status === 403) return { key: 'firm.guard.forbidden', reload: false };
   const invalid = status === 400 || status === 422;

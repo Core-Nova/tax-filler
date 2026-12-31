@@ -129,6 +129,8 @@ const FILES: Record<(typeof EXPORT_PARTS)[number], string> = {
   documents: 'document.yaml',
   submission: 'submission.yaml',
   notifications: 'notification.yaml',
+  support: 'admin.yaml',
+  billing: 'billing.yaml',
 };
 const exportCase = (part: (typeof EXPORT_PARTS)[number]): ClientCase<Exports> => ({
   method: 'fetchPart',
@@ -140,7 +142,7 @@ const exportCase = (part: (typeof EXPORT_PARTS)[number]): ClientCase<Exports> =>
   },
 });
 
-describe('the five export parts', () => {
+describe('the export parts', () => {
   defineClientSuite({
     name: 'HttpExportClient',
     contract: 'identity.yaml',

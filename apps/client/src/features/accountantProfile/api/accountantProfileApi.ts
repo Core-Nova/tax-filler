@@ -1,3 +1,4 @@
+import type { AcceptedDocument, LegalAcceptances } from '@taxfiller/api-types';
 import { type Api, ApiError } from '../../../api/client';
 import type { AccountantApplication, AccountantProfile } from '../model/accountantProfile';
 
@@ -18,4 +19,16 @@ export function submitAccountantProfile(
   application: AccountantApplication,
 ): Promise<AccountantProfile> {
   return api.request<AccountantProfile>('POST', PATH, application);
+}
+
+/** V46: whether the person still has to accept the accountant terms (asked once a profile exists). */
+export function fetchAccountantAcceptances(api: Api): Promise<LegalAcceptances> {
+  return api.request<LegalAcceptances>('GET', `${PATH}/acceptances`);
+}
+
+export function acceptAccountantTerms(
+  api: Api,
+  acceptances: AcceptedDocument[],
+): Promise<LegalAcceptances> {
+  return api.request<LegalAcceptances>('POST', `${PATH}/acceptances`, { acceptances });
 }

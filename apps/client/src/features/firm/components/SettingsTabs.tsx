@@ -18,6 +18,8 @@ import { CapacitySettings } from './CapacitySettings';
 import { FirmDefaults } from './FirmDefaults';
 import { FirmExportCard } from './FirmExportCard';
 import { FirmMailCard } from './FirmMailCard';
+import { FirmTermsCard } from './FirmTermsCard';
+import { LegalDetailsCard } from './LegalDetailsCard';
 import { FirstReplyCard } from './FirstReplySetting';
 import { SettingsCard } from './MoreView';
 import { StatementMatchingSetting } from './StatementMatchingSetting';
@@ -64,6 +66,8 @@ function Profile() {
     <>
       <SettingsCard settings={state} onRetry={reload} />
       <StatementMatchingSetting />
+      <FirmTermsCard />
+      <LegalDetailsCard />
     </>
   );
 }

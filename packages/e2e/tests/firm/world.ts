@@ -8,6 +8,7 @@ import {
   type Tokens,
   api,
   devAdmin,
+  acceptancesOf,
   grantAccountant,
   newAccount,
   signInMobile,
@@ -154,6 +155,7 @@ export async function makeFirm(): Promise<{
     await api(IDENTITY, t0.accessToken, 'POST', '/v1/firms', {
       name: firmName,
       mailDomain: 'kantora.example',
+      acceptances: await acceptancesOf('accountant-terms', 'data-processing-addendum'),
     }),
     'create firm',
   );
@@ -467,6 +469,23 @@ export async function timesheet(firm: Firm, job: any) {
   return { week, sheet };
 }
 
+/** Fictional details for the firm's documents; nothing is issued before the firm has stated its own (V50). */
+export const ISSUER = {
+  issuer: {
+    name: 'Примерна Кантора ЕООД',
+    address: 'гр. Пример, ул. Тестова 1',
+    identificationNumber: '000000000',
+    vatNumber: 'BG000000000',
+  },
+  vatRegistered: true,
+};
+
+export const RECIPIENT = {
+  name: 'Примерен Клиент ООД',
+  address: 'гр. Пример, ул. Тестова 2',
+  identificationNumber: '000000000',
+};
+
 /** An invoice for the filed job's engagement, issued; the firm records a first part paid by bank transfer. */
 export async function invoiceAndPartPay(
   firm: Firm,
@@ -483,7 +502,15 @@ export async function invoiceAndPartPay(
     }),
     'invoice',
   ).body;
-  inv = must(await boss.move('invoices', inv, 'issued'), 'issue').body;
+  must(await api(SVC.billing, boss.token, 'PUT', '/v1/settings', ISSUER), 'billing settings');
+  inv = must(
+    await boss.move('invoices', inv, 'issued', {
+      // the billed month is over, so the date of the tax event is stated
+      taxEventDate: '2026-11-30',
+      recipient: RECIPIENT,
+    }),
+    'issue',
+  ).body;
   const total = inv.data.total;
   const part = { ...total, amount: (Number(total.amount) / 3).toFixed(2) };
   const paid = must(
@@ -701,6 +728,7 @@ export async function inviteOwnerToPortal(firm: Firm, practice: Practice) {
     await api(IDENTITY, own.accessToken, 'POST', '/v1/firms', {
       name: `Втора кантора ${randomInt(100_000)}`,
       mailDomain: 'vtora.example',
+      acceptances: await acceptancesOf('accountant-terms', 'data-processing-addendum'),
     }),
     'create the second firm',
   ).body;

@@ -45,8 +45,15 @@ const help = keyFactory('help');
 const obligations = keyFactory('obligations');
 const advanceTax = keyFactory('advanceTax');
 const documentTypes = keyFactory('documentTypes');
+const legalAcceptance = keyFactory('legalAcceptance');
 
 export const queryKeys = {
+  /** V46: what the firm accepted of the accountant documents, and the members to name who did. */
+  legalAcceptance: {
+    all: legalAcceptance.all,
+    firm: () => legalAcceptance.of('firm'),
+    members: () => legalAcceptance.of('members'),
+  },
   /** Everything: for sign-out and a workspace switch. */
   root: [] as QueryKey,
   session: { all: session.all, me: () => session.of('me') },
@@ -69,6 +76,11 @@ export const queryKeys = {
     textSettings: () => account.of('text-settings'),
     planPurchases: () => account.of('plan-purchases'),
     plans: () => account.of('plans'),
+    planReturns: () => account.of('plan-returns'),
+    planTerms: (key: string, version: string, lang: string) =>
+      account.of('plan-terms', key, version, lang),
+    planConfirmation: (id: string, lang: string) => account.of('plan-confirmation', id, lang),
+    planClosing: () => account.of('plan-closing-check'),
   },
   delegations: {
     all: delegations.all,

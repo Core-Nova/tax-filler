@@ -9,6 +9,8 @@ import { fetchDetails, fetchMissing, fetchReview, nextAfter } from '../api/loade
 import { runApprove, runPrepare } from '../api/prepare';
 import { useCaseData } from '../hooks/useCaseData';
 import { HealthConsentStep } from '../../account';
+import { ReviewDeletion } from '../../caseDeletion';
+import { focusMain } from '../../../components/SkipToMain';
 import { useDetailsForm } from '../hooks/useDetailsForm';
 import { fieldForKey } from '../model/details';
 import { toggleTicked } from '../model/review';
@@ -190,6 +192,15 @@ export function ReviewScreen() {
           onChanged={() => void reload(true)}
           onContinue={() => open('/interview')}
           onOpenOriginal={(id) => open(`/review?case=${id}`)}
+        />
+      }
+      deletion={
+        <ReviewDeletion
+          theCase={review.case}
+          onDeleted={() => {
+            home();
+            setTimeout(focusMain, 0);
+          }}
         />
       }
       approvalLink={

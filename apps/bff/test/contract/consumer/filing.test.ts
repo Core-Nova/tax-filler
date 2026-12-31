@@ -2,6 +2,7 @@
 // document requests, the break-glass reads), against contracts/openapi/filing.yaml (Q02).
 import { describe } from 'vitest';
 import { HttpBreakGlassReader } from '../../../src/clients/breakGlass.js';
+import { HttpCaseDeletionClient } from '../../../src/clients/caseDeletion.js';
 import { HttpCaseHistoryClient } from '../../../src/clients/caseHistory.js';
 import { HttpCorrectionsClient } from '../../../src/clients/corrections.js';
 import { HttpDocumentRequestClient } from '../../../src/clients/documentRequests.js';
@@ -158,6 +159,20 @@ describe('filing-service: history, corrections, document requests, break-glass r
         method: 'restore',
         hits: 'POST /v1/cases/{id}/restore',
         call: (c) => c.restore(TOKEN, CASE, { version: 2 }, IF_MATCH),
+      },
+    ],
+  });
+  defineClientSuite({
+    name: 'HttpCaseDeletionClient',
+    contract: filing,
+    make: () => new HttpCaseDeletionClient(BASE),
+    clientClass: HttpCaseDeletionClient,
+    helpers: [],
+    cases: [
+      {
+        method: 'remove',
+        hits: 'DELETE /v1/cases/{id}',
+        call: (c) => c.remove(TOKEN, CASE, IF_MATCH),
       },
     ],
   });

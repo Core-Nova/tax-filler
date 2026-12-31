@@ -1,9 +1,12 @@
 import type { InvoiceData, RecordEnvelope } from '@taxfiller/api-types';
 import { ApiError } from '../../../api/client';
 import { daysUntil } from './registers';
+import { fromCents, grossCents, netCents, toCents } from '../../../i18n/cents';
 
 export const PAYMENT_METHODS = ['bank_transfer', 'cash', 'card', 'other'] as const;
-export const VAT_RATES = ['20', '9', '0'];
+/** The rates billing-service accepts by default (it gives no list of them); a firm not registered for VAT has 0 only. */
+export const vatRates = (vatRegistered: boolean | undefined): string[] =>
+  vatRegistered === false ? ['0'] : ['20', '0'];
 
 const money = (m: { amount?: string; currency?: string } | undefined) =>
   m?.amount ? `${m.amount} ${m.currency ?? ''}`.trim() : '';
@@ -37,11 +40,13 @@ export interface InvoiceRow {
   id: string;
   version: number;
   number: string;
-  kind: 'invoice' | 'credit_note';
+  kind: 'invoice' | 'credit_note' | 'debit_note';
   clientId: string | undefined;
   period: string | undefined;
   total: string;
   paid: string;
+  /** What its credit notes took so far; empty while there is none. */
+  credited: string;
   open: string | undefined;
   dueDate: string | undefined;
   overdueDays: number | undefined;
@@ -53,14 +58,14 @@ export interface InvoiceRow {
   record: RecordEnvelope;
 }
 
-/** What is still open on an invoice (total minus paid), as a decimal string; undefined without a total. */
+/** What is still open (total less credit notes less payments), as a decimal string; undefined without a total. */
 export function openAmount(
   total: string | undefined,
   paid: string | undefined,
+  credited?: string,
 ): string | undefined {
   if (!total) return undefined;
-  const cents = Math.round(Number(total) * 100) - Math.round(Number(paid ?? '0') * 100);
-  return (cents / 100).toFixed(2);
+  return fromCents(toCents(total) - toCents(credited) - toCents(paid));
 }
 
 export function invoiceRow(record: RecordEnvelope, today: string): InvoiceRow {
@@ -76,7 +81,8 @@ export function invoiceRow(record: RecordEnvelope, today: string): InvoiceRow {
     period: d.period,
     total: money(d.total),
     paid: money(d.paid),
-    open: openAmount(d.total?.amount, d.paid?.amount),
+    credited: toCents(d.credited?.amount) === 0n ? '' : money(d.credited),
+    open: openAmount(d.total?.amount, d.paid?.amount, d.credited?.amount),
     dueDate: d.dueDate,
     overdueDays:
       days !== undefined && days < 0 && ['issued', 'partial', 'overdue'].includes(key)
@@ -95,6 +101,8 @@ export interface LineForm {
   quantity: string;
   unitPrice: string;
   vatRate: string;
+  /** The ground for no VAT, on a line at 0%. */
+  noVatReason?: string;
 }
 
 export const LINE_START: LineForm = {
@@ -115,21 +123,28 @@ export function lineProblem(line: LineForm): 'description' | 'quantity' | 'price
 }
 
 export function lineBody(line: LineForm) {
+  const reason = toCents(line.vatRate) === 0n ? line.noVatReason?.trim().slice(0, 200) : '';
   return {
     description: line.description.trim().slice(0, 200),
     quantity: dot(line.quantity),
-    unitPrice: Number(dot(line.unitPrice)).toFixed(2),
+    unitPrice: fromCents(toCents(dot(line.unitPrice))),
     vatRate: line.vatRate,
+    ...(reason ? { noVatReason: reason } : {}),
   };
 }
 
-/** A line's net amount in cents (quantity x unit price), for the draft's running total. */
-export function lineNetCents(line: LineForm): number {
-  return Math.round(Number(dot(line.quantity)) * Number(dot(line.unitPrice)) * 100) || 0;
+export function linesTotal(lines: LineForm[]): string {
+  return fromCents(lines.reduce((sum, l) => sum + netCents(dot(l.quantity), dot(l.unitPrice)), 0n));
 }
 
-export function linesTotal(lines: LineForm[]): string {
-  return (lines.reduce((sum, l) => sum + lineNetCents(l), 0) / 100).toFixed(2);
+/** The lines with VAT, added: what a debit note must be above zero. */
+export function linesGross(lines: LineForm[]): string {
+  return fromCents(
+    lines.reduce(
+      (sum, l) => sum + grossCents(netCents(dot(l.quantity), dot(l.unitPrice)), l.vatRate),
+      0n,
+    ),
+  );
 }
 
 export interface InvoiceForm {
@@ -162,15 +177,15 @@ export function paymentProblem(
   open: string | undefined,
   today: string,
 ): 'amount' | 'overpayment' | 'date' | null {
-  if (!/^\d+([.,]\d{1,2})?$/.test(form.amount.trim()) || Number(dot(form.amount)) <= 0)
+  if (!/^\d+([.,]\d{1,2})?$/.test(form.amount.trim()) || toCents(dot(form.amount)) <= 0n)
     return 'amount';
-  if (open !== undefined && Number(dot(form.amount)) > Number(open)) return 'overpayment';
+  if (open !== undefined && toCents(dot(form.amount)) > toCents(open)) return 'overpayment';
   return /^\d{4}-\d{2}-\d{2}$/.test(form.paidOn) && form.paidOn <= today ? null : 'date';
 }
 
 export function paymentBody(form: PaymentForm) {
   return {
-    amount: Number(dot(form.amount)).toFixed(2),
+    amount: fromCents(toCents(dot(form.amount))),
     paidOn: form.paidOn,
     method: form.method,
     ...(form.reference.trim() ? { reference: form.reference.trim().slice(0, 100) } : {}),
@@ -192,7 +207,9 @@ export function extraProblem(
   if (f.description.trim() === '') return 'description';
   if (!/^\d{4}-\d{2}-\d{2}$/.test(f.workDate)) return 'date';
   if (f.hours.trim() !== '' && !/^\d{1,4}([.,]\d{1,2})?$/.test(f.hours.trim())) return 'hours';
-  return /^\d+([.,]\d{1,2})?$/.test(f.amount.trim()) && Number(dot(f.amount)) > 0 ? null : 'amount';
+  return /^\d+([.,]\d{1,2})?$/.test(f.amount.trim()) && toCents(dot(f.amount)) > 0n
+    ? null
+    : 'amount';
 }
 
 /** The currency follows the year (BGN up to 2025, EUR from 2026); the work date decides. */
@@ -206,6 +223,6 @@ export function extraBody(f: ExtraForm) {
     description: f.description.trim().slice(0, 200),
     workDate: f.workDate,
     ...(f.hours.trim() ? { hours: dot(f.hours) } : {}),
-    amount: { amount: Number(dot(f.amount)).toFixed(2), currency: currencyOfDate(f.workDate) },
+    amount: { amount: fromCents(toCents(dot(f.amount))), currency: currencyOfDate(f.workDate) },
   };
 }

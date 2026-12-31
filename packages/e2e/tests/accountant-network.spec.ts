@@ -191,6 +191,8 @@ async function people(
   await accountant.page.goto('/account');
   await accountant.page.getByTestId('open-accountant-profile').click();
   await accountant.page.getByTestId('accountant-name').fill('E2E Test Accountant');
+  // V46: the accountant terms, unticked until the person accepts them
+  await accountant.page.getByTestId('terms-accept-accountant-terms').click();
   await accountant.page.getByTestId('accountant-send').click();
   await expect(accountant.page.getByTestId('accountant-status')).toContainText(
     'Заявката ти чака проверка',

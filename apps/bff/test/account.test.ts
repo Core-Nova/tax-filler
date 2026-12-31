@@ -37,6 +37,14 @@ const defaults = (): Record<ExportPart, UpstreamResponse> => ({
     status: 200,
     body: { messages: [{ template: 'verify_email', status: 'sent' }] },
   },
+  support: {
+    status: 200,
+    body: { requests: [{ id: 'r1', message: 'help-marker', status: 'open' }] },
+  },
+  billing: {
+    status: 200,
+    body: { planPurchases: [{ id: 'pp1', plan: 'plan-marker' }] },
+  },
 });
 
 class FakeExport implements ExportClient {
@@ -190,7 +198,7 @@ describe('GET /api/v1/account/export', () => {
     expect(exporter.calls).toEqual([]);
   });
 
-  it('asks all five services with the user own token and returns one json attachment', async () => {
+  it('asks every service with the user own token and returns one json attachment', async () => {
     const res = await exportRequest();
     expect(res.statusCode).toBe(200);
     expect(res.headers['content-type']).toContain('application/json');
@@ -210,13 +218,64 @@ describe('GET /api/v1/account/export', () => {
       'documents',
       'submission',
       'notifications',
+      'support',
+      'billing',
     ]);
     expect(file.generatedAt).toBe('2026-11-24T10:00:00.000Z');
     expect(file.userId).toBe('user-1');
     expect(file.filing.cases[0].answers.Q1).toBe('answer-marker');
     expect(file.documents.documents[0].downloadUrl).toBe('https://s3.test/d1?sig=1');
   });
+});
 
+describe('the export parts of V49', () => {
+  it('passes the newer fields of filing, identity and support on unchanged (V49)', async () => {
+    const identityBody = {
+      account: { id: 'user-1' },
+      linkedAccounts: [{ provider: 'google', subject: 'sub-1', linkedAt: '2026-11-01T10:00:00Z' }],
+      accountantProfile: null,
+      accessGiven: [{ grantee: 'firm', status: 'ended' }],
+      acceptances: [{ document: 'accountant_terms', version: '1.0' }],
+    };
+    const filingBody = {
+      cases: [
+        {
+          id: CASE,
+          kind: 'corrective',
+          originalCaseId: PREP,
+          originalVersion: 3,
+          history: [{ seq: 1, kind: 'answer', actorRole: 'owner', before: null, after: 'x' }],
+          documentRequests: [{ id: 'req-1', note: 'note-marker' }],
+          somethingNewer: { kept: true },
+        },
+      ],
+    };
+    exporter.by.identity = { status: 200, body: identityBody };
+    exporter.by.filing = { status: 200, body: filingBody };
+    const file = (await exportRequest()).json<Record<string, unknown>>();
+    expect(file.identity).toEqual(identityBody);
+    expect(file.filing).toEqual(filingBody);
+    expect(file.support).toEqual(defaults().support.body);
+    expect(file.billing).toEqual(defaults().billing.body);
+  });
+
+  it('says in a header when the documents part is short, and only then', async () => {
+    expect((await exportRequest()).headers['x-export-short']).toBeUndefined();
+    exporter.by.documents = { status: 200, body: { documents: [], complete: false } };
+    const res = await exportRequest();
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['x-export-short']).toBe('true');
+  });
+
+  it.each(['support', 'billing'] as const)('%s down: 502 naming it, and no file', async (part) => {
+    exporter.by[part] = { status: 503, body: undefined };
+    const res = await exportRequest();
+    expect(res.statusCode).toBe(502);
+    expect(res.json<{ parts: string[] }>().parts).toEqual([part]);
+  });
+});
+
+describe('GET /api/v1/account/export: the file', () => {
   it('points the prepared return at the BFF PDF route, not at the service', async () => {
     const file = (await exportRequest()).json();
     const prep = file.submission.preparations[0];
@@ -273,7 +332,13 @@ describe('GET /api/v1/account/export', () => {
     const log = lines.join('');
     expect(log).toContain('account data export requested');
     expect(log).toContain('user-1');
-    for (const secret of ['answer-marker', 'ana@example.test', 'access-session', 'sig=1']) {
+    for (const secret of [
+      'answer-marker',
+      'help-marker',
+      'ana@example.test',
+      'access-session',
+      'sig=1',
+    ]) {
       expect(log).not.toContain(secret);
     }
   });

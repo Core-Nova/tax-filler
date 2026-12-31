@@ -10,6 +10,7 @@ import {
   ReportQuery,
   SearchQuery,
 } from '../schemas/firm.js';
+import { AcceptanceRequestBody } from '../schemas/legalAcceptance.js';
 import type { FirmAccountService } from '../services/firmAccount.js';
 import {
   isoWeekMonday,
@@ -23,6 +24,7 @@ import { registerFirmAccountingRoutes } from './firmAccounting.js';
 import { registerFirmBookRoutes } from './firmBooks.js';
 import { registerFirmVatRoutes, type VatImportLimit } from './firmVat.js';
 import { registerFirmChatRoutes } from './firmChat.js';
+import { registerFirmConsumerRoutes } from './firmConsumer.js';
 import { registerFirmEventRoute, type FirmEventDeps } from './firmEvents.js';
 import { registerFirmPayrollRoutes } from './firmPayroll.js';
 import { registerFirmPartRoutes } from './firmParts.js';
@@ -164,6 +166,18 @@ function registerAccountRoutes(app: FastifyInstance, { account }: FirmDeps) {
     upstreamOr502(req, reply, () => account.firm(callerOf(req).token)),
   );
 
+  app.get('/api/firm/v1/firm/acceptances', async (req, reply) => {
+    reply.header('cache-control', 'no-store');
+    return upstreamOr502(req, reply, () => account.acceptances(callerOf(req).token));
+  });
+
+  app.post('/api/firm/v1/firm/acceptances', async (req, reply) => {
+    const body = AcceptanceRequestBody.safeParse(req.body);
+    if (!body.success) return invalid(req, reply);
+    reply.header('cache-control', 'no-store');
+    return upstreamOr502(req, reply, () => account.accept(callerOf(req).token, body.data));
+  });
+
   app.patch('/api/firm/v1/firm', async (req, reply) => {
     const ifMatch = IfMatch.safeParse(req.headers['if-match']);
     const body = RecordBody.safeParse(req.body);
@@ -192,6 +206,7 @@ export function registerFirmRoutes(app: FastifyInstance, deps: FirmDeps): void {
   registerFirmServiceRoutes(app, deps.records, deps.today ?? utcToday);
   registerFirmFeeLetterRoutes(app, deps.records);
   registerFirmPublicPageRoutes(app, deps.records);
+  registerFirmConsumerRoutes(app, deps.records);
   registerFirmRequestLineRoutes(app, deps.records);
   registerFirmCatalogueRoutes(app, deps.records, deps.today ?? utcToday);
   registerFirmRegistrationRoutes(app, deps.records);

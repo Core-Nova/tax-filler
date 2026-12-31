@@ -86,11 +86,13 @@ export const accountMessages = {
     'error.not_allowed_for_staff': 'Служебните профили не могат да влизат с Google.',
     'account.export.title': 'Твоите данни',
     'account.export.body':
-      'Можеш да свалиш всичко, което пазим за теб, в един файл (JSON): профила, декларациите и отговорите, личните данни, документите, подготвените декларации и съобщенията. Връзките към документите във файла работят 15 минути. Данните могат да се свалят до 3 пъти на час.',
+      'Можеш да свалиш в един файл (JSON) профила и съгласията си, връзката с Google, профила на счетоводител, дадените достъпи и приетите условия, декларациите с отговорите, личните данни и историята на промените, заявките за документи от счетоводител, документите с разпознатия от тях текст, подготвените декларации, съобщенията, въпросите си до поддръжката с отговорите и платените планове с отказите и възстановяванията. Връзките към документите във файла работят 15 минути. Данните могат да се свалят до 3 пъти на час.',
     'account.export.button': 'Свали моите данни',
     'account.export.working': 'Събираме данните ти',
     'account.export.done': 'Свалихме файла „{file}“.',
     'account.export.shared': 'Файлът „{file}“ е готов. Избери къде да го запазиш.',
+    'account.export.short':
+      'Файлът не съдържа всичко за всички документи. Останалото е в приложението или ни го поискай.',
     'account.export.partial':
       'Не успяхме да съберем всичко (липсва: {parts}). Нищо не е свалено. Опитай отново след малко.',
     'account.export.part.identity': 'профил',
@@ -98,6 +100,8 @@ export const accountMessages = {
     'account.export.part.documents': 'документи',
     'account.export.part.submission': 'подготвени декларации',
     'account.export.part.notifications': 'съобщения',
+    'account.export.part.support': 'въпроси до поддръжката',
+    'account.export.part.billing': 'платени планове',
     'account.delete.title': 'Изтриване на профила',
     'account.delete.intro':
       'Ако изтриеш профила си, изтриваме завинаги: профила и входа ти, декларациите и отговорите ти, личните ти данни, качените документи, подготвените декларации и историята на съобщенията. Това не може да се върне.',
@@ -241,11 +245,13 @@ export const accountMessages = {
     'error.not_allowed_for_staff': 'Staff accounts cannot sign in with Google.',
     'account.export.title': 'Your data',
     'account.export.body':
-      'You can download everything we keep about you in one file (JSON): your account, returns and answers, personal details, documents, prepared returns and messages. The links to documents in the file work for 15 minutes. You can download your data up to 3 times an hour.',
+      'You can download one file (JSON) with your account and consents, the Google link, your accountant profile, access you have given and terms you accepted, returns with answers, personal details and history of changes, document requests from an accountant, documents with the text recognised in them, prepared returns, messages, your support requests with the answers, and paid plans with withdrawals and refunds. The links to documents in the file work for 15 minutes. You can download your data up to 3 times an hour.',
     'account.export.button': 'Download my data',
     'account.export.working': 'Collecting your data',
     'account.export.done': 'We downloaded the file “{file}”.',
     'account.export.shared': 'The file “{file}” is ready. Choose where to save it.',
+    'account.export.short':
+      'The file does not hold everything for every document. The rest is in the app, or ask us for it.',
     'account.export.partial':
       'We could not collect everything (missing: {parts}). Nothing was downloaded. Try again in a moment.',
     'account.export.part.identity': 'account',
@@ -253,6 +259,8 @@ export const accountMessages = {
     'account.export.part.documents': 'documents',
     'account.export.part.submission': 'prepared returns',
     'account.export.part.notifications': 'messages',
+    'account.export.part.support': 'support requests',
+    'account.export.part.billing': 'paid plans',
     'account.delete.title': 'Delete your account',
     'account.delete.intro':
       'If you delete your account, we delete for good: your account and sign-in, your returns and answers, your personal details, uploaded documents, prepared returns and the history of messages. This cannot be undone.',

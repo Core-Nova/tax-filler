@@ -12,8 +12,8 @@ export const ClientOnlyQuery = z.object({ client: Uuid.optional() });
 
 export const PoaParams = z.object({ id: Uuid });
 
-/** `SignPoaRequest` without the address hash (the BFF adds it): she ticked, typed her name, and read this text. */
-export const PoaSignBody = z
+/** `ApprovePoaRequest` without the address hash (the BFF adds it): she ticked, typed her name, and read this text. */
+export const PoaApproveBody = z
   .object({
     consent: z.literal(true),
     signerName: z.string().trim().min(2).max(120),

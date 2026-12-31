@@ -12,7 +12,9 @@ import { fill } from '../../../documents/logic';
 import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { formatWhen } from '../../account';
+import { TermsBoxes } from '../../accountantTerms';
 import type { ProfileState } from '../hooks/useAccountantProfile';
+import type { AccountantTermsState } from '../hooks/useAccountantTerms';
 import {
   type AccountantProfile,
   type ApplicationErrorKey,
@@ -35,6 +37,8 @@ export interface AccountantProfileViewProps {
   onSend: () => void;
   onRetry: () => void;
   onBack: () => void;
+  /** V46: the accountant terms; asked while `needed`. */
+  terms?: AccountantTermsState;
 }
 
 function StatusCard({ profile }: { profile: AccountantProfile }) {
@@ -78,9 +82,12 @@ function ProfileForm(props: AccountantProfileViewProps & { again: boolean }) {
         onChangeText={props.onNumber}
         {...(numberError ? { error: t(numberError) } : {})}
       />
+      {props.terms?.needed ? <TermsBoxes choice={props.terms.choice} /> : null}
       {props.error ? (
         <Text color={colors.error} accessibilityRole="alert" testID="accountant-error">
-          {errorText(props.error)}
+          {props.error === 'terms_not_accepted'
+            ? t('accountant.terms.needed')
+            : errorText(props.error)}
         </Text>
       ) : null}
       <PrimaryButton
@@ -88,6 +95,37 @@ function ProfileForm(props: AccountantProfileViewProps & { again: boolean }) {
         label={t(props.again ? 'accountant.profile.update' : 'accountant.profile.send')}
         loading={props.sending}
         onPress={props.onSend}
+      />
+    </View>
+  );
+}
+
+/** V46: a profile that may no longer be changed accepts a missing or newer version on its own. */
+function AcceptTerms({ terms }: Readonly<{ terms: AccountantTermsState }>) {
+  const { t, errorText } = useI18n();
+  const colors = useColors();
+  if (terms.accepted) {
+    return (
+      <Text accessibilityRole="alert" testID="accountant-terms-done">
+        {t('accountant.terms.done')}
+      </Text>
+    );
+  }
+  if (!terms.needed) return null;
+  return (
+    <View style={{ gap: space.md }} testID="accountant-terms">
+      <Text>{t('accountant.terms.needed')}</Text>
+      <TermsBoxes choice={terms.choice} />
+      {terms.error ? (
+        <Text color={colors.error} accessibilityRole="alert" testID="accountant-terms-error">
+          {errorText(terms.error)}
+        </Text>
+      ) : null}
+      <PrimaryButton
+        testID="accountant-terms-accept"
+        label={t('accountant.terms.accept')}
+        loading={terms.accepting}
+        onPress={() => void terms.accept()}
       />
     </View>
   );
@@ -116,6 +154,7 @@ function Body(props: AccountantProfileViewProps) {
     <>
       {state.profile ? <StatusCard profile={state.profile} /> : null}
       {canEdit(state.profile) ? <ProfileForm {...props} again={state.profile !== null} /> : null}
+      {!canEdit(state.profile) && props.terms ? <AcceptTerms terms={props.terms} /> : null}
     </>
   );
 }

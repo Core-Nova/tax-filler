@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Outcome } from '../models/finish.js';
 import { AccountantApplicationBody } from '../schemas/accountant.js';
+import { AcceptanceRequestBody } from '../schemas/legalAcceptance.js';
 import type { AccountantProfileService } from '../services/accountants.js';
 import { invalid, problem, problemWith } from './problem.js';
 
@@ -30,7 +31,23 @@ export function registerAccountantProfileRoutes(
     return send(req, reply, await profiles.submit(req.auth.token, application));
   });
 
+  registerAcceptanceRoutes(app, profiles);
   registerTierRoutes(app, profiles);
+}
+
+/** V46: whether the person accepted the accountant terms for themselves, and accepting them. */
+function registerAcceptanceRoutes(app: FastifyInstance, profiles: AccountantProfileService): void {
+  app.get('/api/v1/accountant/profile/acceptances', async (req, reply) => {
+    if (!req.auth) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
+    return send(req, reply, await profiles.acceptances(req.auth.token));
+  });
+
+  app.post('/api/v1/accountant/profile/acceptances', async (req, reply) => {
+    if (!req.auth) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
+    const body = AcceptanceRequestBody.safeParse(req.body);
+    if (!body.success) return invalid(req, reply);
+    return send(req, reply, await profiles.accept(req.auth.token, body.data));
+  });
 }
 
 /** The trimmed application, or undefined when the body is not one (an empty registration number is sent as null). */
@@ -40,6 +57,7 @@ function applicationOf(raw: unknown) {
   return {
     displayName: body.data.displayName,
     registrationNumber: body.data.registrationNumber?.trim() || null,
+    ...(body.data.acceptances ? { acceptances: body.data.acceptances } : {}),
   };
 }
 

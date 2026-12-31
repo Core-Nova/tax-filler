@@ -3,7 +3,12 @@ import type { Api } from '../../../api/client';
 import { useAuth } from '../../../providers';
 import type { FeeLetter, FeeLetterPage } from '../../feeLetter';
 
-import type { PortalProposal, PortalProposalPage } from '../model/proposalTypes';
+import type {
+  ConsumerBlock,
+  ConsumerContractCopy,
+  PortalProposal,
+  PortalProposalPage,
+} from '../model/proposalTypes';
 
 export type { PortalProposal, PortalProposalPage };
 
@@ -12,6 +17,10 @@ export interface AcceptBody {
   consent: boolean;
   signerName: string;
   contentHash: string;
+  /** V44, a private person: the information shown, and the two early-start statements (both or neither). */
+  consumerInformationHash?: string;
+  expressRequest?: { textVersion: string };
+  withdrawalAcknowledgement?: { textVersion: string };
 }
 
 /**
@@ -23,6 +32,13 @@ export interface ProposalsApi {
   get(id: string): Promise<PortalProposal>;
   accept(id: string, body: AcceptBody): Promise<PortalProposal>;
   decline(id: string, reason: string): Promise<PortalProposal>;
+  /** V44: the confirmation of the contract, to read and keep. */
+  contractCopy(id: string): Promise<ConsumerContractCopy>;
+  /** V44: withdraws from the contract; the answer is the receipt. */
+  withdraw(
+    id: string,
+    body: { statementVersion: string; consumerName: string },
+  ): Promise<ConsumerBlock>;
   /** The sent fee-change letter of a proposal (`GET /proposals/{id}/fee-letter`); 404 when it has none. */
   feeLetter(id: string): Promise<FeeLetter>;
   /** The sent fee-change letters of a client group, newest first (`GET /fee-letters`). */
@@ -52,6 +68,16 @@ export class HttpProposalsApi implements ProposalsApi {
 
   decline(id: string, reason: string) {
     return this.api.request<PortalProposal>('POST', `${BASE}/${seg(id)}/decline`, { reason });
+  }
+
+  contractCopy(id: string) {
+    return this.api.request<ConsumerContractCopy>('GET', `${BASE}/${seg(id)}/contract`, undefined, {
+      retries: 0,
+    });
+  }
+
+  withdraw(id: string, body: { statementVersion: string; consumerName: string }) {
+    return this.api.request<ConsumerBlock>('POST', `${BASE}/${seg(id)}/withdrawal`, body);
   }
 
   feeLetter(id: string) {

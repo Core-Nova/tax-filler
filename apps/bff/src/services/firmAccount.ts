@@ -5,6 +5,7 @@ import type { UpstreamResponse } from '../upstream.js';
 import type { ScreenOutcome } from './firmScreens.js';
 
 const FIRM_PATH = '/v1/firms/current';
+const ACCEPTANCES_PATH = '/v1/firms/current/acceptances';
 const MERGE_PATCH = 'application/merge-patch+json';
 
 /** The permissions the member's firm roles hold outright (catalogue order, no duplicates); conditional ones are left out. */
@@ -73,6 +74,24 @@ export class FirmAccountService {
       path: FIRM_PATH,
       body: patch,
       headers: { 'if-match': ifMatch, 'content-type': MERGE_PATCH },
+    });
+  }
+
+  /** V46: what the firm accepted of its contract (accountant terms, data processing addendum) and what is missing. */
+  async acceptances(token: string): Promise<UpstreamResponse> {
+    return this.upstream.call('identity', token, {
+      method: 'GET',
+      path: ACCEPTANCES_PATH,
+      headers: {},
+    });
+  }
+
+  async accept(token: string, body: unknown): Promise<UpstreamResponse> {
+    return this.upstream.call('identity', token, {
+      method: 'POST',
+      path: ACCEPTANCES_PATH,
+      body,
+      headers: { 'content-type': 'application/json' },
     });
   }
 

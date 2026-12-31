@@ -3,6 +3,7 @@ import { Field, LinkButton, PrimaryButton, SecondaryButton, Text } from '../../.
 import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import type { MessageKey } from '../../../i18n/messages';
+import { ClosingPlans } from '../../plans';
 import type { DeletionNotice, DeletionStep } from '../hooks/useAccountDeletion';
 
 export interface DeleteSectionProps {
@@ -101,6 +102,7 @@ export function DeleteSection(props: DeleteSectionProps) {
         />
       ) : (
         <View style={{ gap: space.md }}>
+          <ClosingPlans />
           <ProofStep {...props} />
           {withGoogle && !googleConfirmed ? null : (
             <PrimaryButton

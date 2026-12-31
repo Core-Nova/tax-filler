@@ -2,6 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { useFlag } from '../../flags/useFlag';
 import { useClearQuery } from '../../links/navigation';
+import { useEnding } from '../hooks/useEnding';
 import { usePlanOffers } from '../hooks/usePlanOffers';
 import { usePlanPayment } from '../hooks/usePlanPayment';
 import { usePlanPurchases } from '../hooks/usePlanPurchases';
@@ -37,6 +38,7 @@ export function PlansSection() {
   const plans = usePlanPurchases(on);
   const offers = usePlanOffers(on);
   const flow = useWithdrawal();
+  const ending = useEnding();
   const payment = usePlanPayment();
   const { reload } = plans;
   // refetch ignores `enabled`: with the flag off billing is not asked
@@ -54,6 +56,7 @@ export function PlansSection() {
     <PlansView
       state={plans.state}
       flow={flow}
+      ending={ending}
       onRetry={plans.reload}
       payment={payment}
       {...(paymentReturn ? { paymentReturn } : {})}

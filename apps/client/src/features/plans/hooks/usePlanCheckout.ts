@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useRef, useState } from 'react';
+import { ApiError } from '../../../api/client';
 import { newIdempotencyKey } from '../../../api/retryPolicy';
 import { errorCodeOf } from '../../../api/query/apiError';
 import { queryKeys } from '../../../api/query/keys';
@@ -10,8 +11,11 @@ import {
   NO_CONSENT,
   type PlanOffer,
   type PlanPurchase,
+  type PlanReturn,
   type PurchaseConsentValue,
+  needsReturn,
   purchaseBody,
+  returnErrorKey,
 } from '../model/plans';
 
 export interface PlanCheckout {
@@ -25,7 +29,12 @@ export interface PlanCheckout {
   termsChanged: boolean;
   /** The purchase just concluded. */
   done: PlanPurchase | undefined;
-  /** False while one box alone is ticked, no plan is chosen or a call runs. */
+  /** The return a one-return plan is bought for; nothing is chosen for the person. */
+  target: PlanReturn | undefined;
+  chooseReturn: (target: PlanReturn) => void;
+  /** Billing's refusal of the named return, kept next to the choice. */
+  returnError: ReturnType<typeof returnErrorKey>;
+  /** False while one box alone is ticked, no plan (or its return) is chosen or a call runs. */
   canBuy: boolean;
   choose: (key: string) => void;
   setConsent: (next: PurchaseConsentValue) => void;
@@ -43,6 +52,8 @@ export function usePlanCheckout(offers: PlanOffer[]): PlanCheckout {
   const [chosen, setChosen] = useState<string>();
   const [consent, setConsentState] = useState(NO_CONSENT);
   const [error, setError] = useState<string>();
+  const [target, setTarget] = useState<PlanReturn>();
+  const [returnError, setReturnError] = useState<PlanCheckout['returnError']>();
   const [termsChanged, setTermsChanged] = useState(false);
   const [done, setDone] = useState<PlanPurchase>();
   const attempt = useRef<string | null>(null);
@@ -54,12 +65,22 @@ export function usePlanCheckout(offers: PlanOffer[]): PlanCheckout {
   });
   const offer =
     offers.find((o) => o.key === chosen) ?? (offers.length === 1 ? offers[0] : undefined);
-  const body = offer ? purchaseBody(offer.key, consent, offer.termsVersion) : null;
+  const named = offer && needsReturn(offer) ? target : undefined;
+  const ready = offer !== undefined && (!needsReturn(offer) || named !== undefined);
+  const body = ready ? purchaseBody(offer.key, consent, offer.termsVersion, named) : null;
 
   const fresh = useCallback(() => {
     attempt.current = null;
     setError(undefined);
+    setReturnError(undefined);
   }, []);
+  const chooseReturn = useCallback(
+    (next: PlanReturn) => {
+      fresh();
+      setTarget(next);
+    },
+    [fresh],
+  );
   const choose = useCallback(
     (key: string) => {
       fresh();
@@ -93,6 +114,7 @@ export function usePlanCheckout(offers: PlanOffer[]): PlanCheckout {
           void client.invalidateQueries({ queryKey: queryKeys.account.plans() });
         } else {
           setError(code);
+          setReturnError(e instanceof ApiError ? returnErrorKey(e.errors) : undefined);
         }
       });
   }, [body, send, client]);
@@ -100,6 +122,9 @@ export function usePlanCheckout(offers: PlanOffer[]): PlanCheckout {
   return {
     offer,
     consent,
+    target,
+    chooseReturn,
+    returnError,
     busy: send.isPending,
     error,
     termsChanged,

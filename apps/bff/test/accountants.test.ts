@@ -32,6 +32,12 @@ class FakeAccountants implements AccountantClient {
   submitProfile(token: string, body: unknown) {
     return this.record('profile.submit', token, body);
   }
+  myAcceptances(token: string) {
+    return this.record('acceptances.get', token);
+  }
+  accept(token: string, body: unknown) {
+    return this.record('acceptances.accept', token, body);
+  }
   myTier(token: string) {
     return this.record('tier.get', token);
   }

@@ -1,5 +1,5 @@
 // AF59, AF61, AF62: the individual client's journey in the portal (stepper, first task, firm line), her powers of
-// attorney and their signing, her news consent, the Notifications page, and the firm's public page settings and the
+// attorney and their approval, her news consent, the Notifications page, and the firm's public page settings and the
 // individual proposal. Fake services checked against their contracts (hops); answers against bff-firm.yaml.
 import { Writable } from 'node:stream';
 import type { LightMyRequestResponse } from 'fastify';
@@ -78,6 +78,21 @@ const NOT_STARTED: PortalOutcome<QuestionnaireProgress> = {
   response: { status: 404, body: { code: 'questionnaire_not_started' } },
 };
 
+const TEXT = {
+  version: '2027-01',
+  governs: 'bg',
+  bg: 'Примерен текст на пълномощното',
+  en: 'Example text of the power of attorney',
+};
+const APPROVAL = {
+  signerName: 'Test Signer',
+  approvedAt: '2026-12-09T10:00:00Z',
+  withFullText: true,
+  textVersion: '2027-01',
+  contentHash: HASH,
+  current: true,
+};
+
 const poa = (over: Record<string, unknown> = {}) => ({
   id: POA,
   clientId: CLIENT,
@@ -86,9 +101,12 @@ const poa = (over: Record<string, unknown> = {}) => ({
   holderKind: 'firm',
   status: 'signing',
   documentId: null,
+  text: TEXT,
   contentHash: HASH,
-  signerName: null,
-  acceptedAt: null,
+  approval: null,
+  withdrawnAt: null,
+  canApprove: true,
+  canWithdraw: false,
   ...over,
 });
 
@@ -156,8 +174,8 @@ const journey = async () => {
   return res.json<JourneyView>();
 };
 const stateOf = (view: JourneyView, key: string) => view.steps.find((s) => s.key === key)?.state;
-const signPoa = (payload: object, headers: Record<string, string> = write) =>
-  ctx.app.inject({ method: 'POST', url: `/api/portal/v1/poas/${POA}/sign`, headers, payload });
+const approvePoa = (payload: object, headers: Record<string, string> = write) =>
+  ctx.app.inject({ method: 'POST', url: `/api/portal/v1/poas/${POA}/approve`, headers, payload });
 
 function sentToHer(proposals: unknown[], poas: unknown[]) {
   ctx.upstream.answers[`practice GET /v1/portal/clients/${CLIENT}/proposals`] = {
@@ -179,7 +197,7 @@ describe('portal journey: flags and who may (AF59, AF61)', () => {
       expect((await get(url)).statusCode).toBe(404);
     }
     expect(
-      (await signPoa({ consent: true, signerName: SIGNER, contentHash: HASH })).statusCode,
+      (await approvePoa({ consent: true, signerName: SIGNER, contentHash: HASH })).statusCode,
     ).toBe(404);
     expect(ctx.upstream.seen).toEqual([]);
   });
@@ -201,7 +219,7 @@ describe('portal journey: flags and who may (AF59, AF61)', () => {
   it('every write needs the CSRF token', async () => {
     await build();
     const body = { consent: true, signerName: SIGNER, contentHash: HASH };
-    expect((await signPoa(body, { cookie })).statusCode).toBe(403);
+    expect((await approvePoa(body, { cookie })).statusCode).toBe(403);
     const consent = await ctx.app.inject({
       method: 'PUT',
       url: '/api/portal/v1/news-consent',
@@ -271,7 +289,7 @@ describe('portal journey: the stepper (AF59)', () => {
 });
 
 describe('portal powers of attorney and news consent (AF56, AF59)', () => {
-  it('lists her powers of attorney and signs one with the hash of her address; the typed name is not logged', async () => {
+  it('lists her powers of attorney and approves one with the hash of her address; the typed name is not logged', async () => {
     await build();
     ctx.upstream.answers['practice GET /v1/portal/poas'] = {
       status: 200,
@@ -283,13 +301,13 @@ describe('portal powers of attorney and news consent (AF56, AF59)', () => {
     expect(ctx.upstream.pathOf('practice', '/v1/portal/poas')).toBe(
       `/v1/portal/poas?client=${CLIENT}`,
     );
-    ctx.upstream.answers[`practice POST /v1/portal/poas/${POA}/sign`] = {
+    ctx.upstream.answers[`practice POST /v1/portal/poas/${POA}/approve`] = {
       status: 200,
-      body: poa({ status: 'signed', signerName: SIGNER, acceptedAt: '2026-12-09T10:00:00Z' }),
+      body: poa({ approval: APPROVAL, canApprove: false, canWithdraw: true }),
     };
-    const signed = await signPoa({ consent: true, signerName: SIGNER, contentHash: HASH });
+    const signed = await approvePoa({ consent: true, signerName: SIGNER, contentHash: HASH });
     expect(signed.statusCode).toBe(200);
-    bffFirm.check('post', '/api/portal/v1/poas/{id}/sign', signed);
+    bffFirm.check('post', '/api/portal/v1/poas/{id}/approve', signed);
     const call = ctx.upstream.seen.at(-1);
     expect(call?.token).toBe(herToken);
     expect(call?.call.body).toMatchObject({ consent: true, signerName: SIGNER, contentHash: HASH });
@@ -299,22 +317,106 @@ describe('portal powers of attorney and news consent (AF56, AF59)', () => {
 
   it('passes content_changed (409) on; a missing tick or a bad hash is 400 before any call', async () => {
     await build();
-    ctx.upstream.answers[`practice POST /v1/portal/poas/${POA}/sign`] = problemOf(
+    ctx.upstream.answers[`practice POST /v1/portal/poas/${POA}/approve`] = problemOf(
       409,
       'content_changed',
     );
-    const changed = await signPoa({ consent: true, signerName: SIGNER, contentHash: HASH });
+    const changed = await approvePoa({ consent: true, signerName: SIGNER, contentHash: HASH });
     expect([changed.statusCode, codeOf(changed)]).toEqual([409, 'content_changed']);
-    bffFirm.check('post', '/api/portal/v1/poas/{id}/sign', changed);
+    bffFirm.check('post', '/api/portal/v1/poas/{id}/approve', changed);
     const calls = ctx.upstream.seen.length;
     for (const bad of [
       { consent: false, signerName: SIGNER, contentHash: HASH },
       { consent: true, signerName: SIGNER, contentHash: 'x' },
       { consent: true, signerName: 'A', contentHash: HASH },
     ]) {
-      expect((await signPoa(bad)).statusCode).toBe(400);
+      expect((await approvePoa(bad)).statusCode).toBe(400);
     }
     expect(ctx.upstream.seen).toHaveLength(calls);
+  });
+});
+
+describe('portal powers of attorney after the approval (V45, V47)', () => {
+  it('counts an approved power as done, and not one she withdrew', async () => {
+    await build();
+    sentToHer([], [poa({ approval: APPROVAL, canApprove: false, canWithdraw: true })]);
+    const approved = await journey();
+    expect(stateOf(approved, 'signatures')).toBe('done');
+    expect(approved.first).toBeUndefined();
+    sentToHer([], [poa({ status: 'revoked', approval: APPROVAL, canApprove: false })]);
+    expect(stateOf(await journey(), 'signatures')).toBe('waiting');
+  });
+
+  it('withdraws a power and gives her the copy of what she approved, with her own token', async () => {
+    await build();
+    const withdrawn = poa({
+      status: 'revoked',
+      approval: APPROVAL,
+      withdrawnAt: '2026-12-10T10:00:00Z',
+      canApprove: false,
+    });
+    ctx.upstream.answers[`practice POST /v1/portal/poas/${POA}/withdraw`] = {
+      status: 200,
+      body: withdrawn,
+    };
+    const gone = await ctx.app.inject({
+      method: 'POST',
+      url: `/api/portal/v1/poas/${POA}/withdraw`,
+      headers: write,
+    });
+    expect(gone.statusCode).toBe(200);
+    bffFirm.check('post', '/api/portal/v1/poas/{id}/withdraw', gone);
+    ctx.upstream.answers[`practice GET /v1/portal/poas/${POA}/copy`] = {
+      status: 200,
+      body: {
+        poaId: POA,
+        fileName: 'power.txt',
+        mediaType: 'text/plain; charset=utf-8',
+        document: TEXT.bg,
+        contentHash: HASH,
+        approvedAt: APPROVAL.approvedAt,
+        withdrawnAt: null,
+      },
+    };
+    const copy = await get(`/api/portal/v1/poas/${POA}/copy`);
+    expect(copy.statusCode).toBe(200);
+    bffFirm.check('get', '/api/portal/v1/poas/{id}/copy', copy);
+    expect(ctx.upstream.seen.every((s) => s.token === herToken)).toBe(true);
+    expect(lines.join('')).not.toContain(TEXT.bg);
+  });
+
+  it('withdrawing needs the CSRF token and the flag', async () => {
+    await build();
+    const url = `/api/portal/v1/poas/${POA}/withdraw`;
+    const forged = await ctx.app.inject({ method: 'POST', url, headers: { cookie } });
+    expect(forged.statusCode).toBe(403);
+    await ctx.app.close();
+    await build(herToken, []);
+    expect((await ctx.app.inject({ method: 'POST', url, headers: write })).statusCode).toBe(404);
+    expect((await get(`/api/portal/v1/poas/${POA}/copy`)).statusCode).toBe(404);
+    expect(ctx.upstream.seen).toEqual([]);
+  });
+
+  it('never tells her of the firm hold: no code and no notice (V47)', async () => {
+    await build();
+    ctx.upstream.answers[`practice POST /v1/portal/poas/${POA}/approve`] = problemOf(
+      409,
+      'clearance_required',
+    );
+    const held = await approvePoa({ consent: true, signerName: SIGNER, contentHash: HASH });
+    expect([held.statusCode, codeOf(held)]).toEqual([409, 'transition_not_allowed']);
+    expect(held.body).not.toContain('clearance');
+    ctx.upstream.answers['notification GET /v1/notifications/sent'] = {
+      status: 200,
+      body: {
+        items: [
+          { ...SENT.items[0], eventId: KEY, eventKey: 'practice.proposal.start_held' },
+          SENT.items[0],
+        ],
+      },
+    };
+    const sent = await get('/api/portal/v1/notifications');
+    expect(sent.body).not.toContain('start_held');
   });
 
   it('reads and changes her news consent for her client group', async () => {
@@ -484,6 +586,10 @@ describe('firm: public page settings and the individual proposal (AF56, AF62)', 
     poaWithProposal: true,
     version: 4,
     updatedAt: '2026-12-09T09:00:00Z',
+    privacyUrl: 'https://example.test/privacy',
+    privacyText: {},
+    served: false,
+    missing: ['firm.phone'],
   };
 
   it('reads and sets the page with the member token, If-Match passed and the ETag back', async () => {
@@ -497,7 +603,16 @@ describe('firm: public page settings and the individual proposal (AF56, AF62)', 
       method: 'PUT',
       url: '/api/firm/v1/settings/public-page',
       headers: { ...write, 'if-match': '"4"' },
-      payload: { enabled: true, slug: 'example-firm' },
+      payload: {
+        enabled: true,
+        slug: 'example-firm',
+        privacyUrl: 'https://example.test/privacy',
+        privacyText: { bg: 'Примерен текст' },
+      },
+    });
+    expect(ctx.upstream.seen.at(-1)?.call.body).toMatchObject({
+      privacyUrl: 'https://example.test/privacy',
+      privacyText: { bg: 'Примерен текст' },
     });
     expect([taken.statusCode, codeOf(taken)]).toEqual([409, 'slug_taken']);
     expect(ctx.upstream.seen.at(-1)?.call.headers).toEqual({ 'if-match': '"4"' });

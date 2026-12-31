@@ -72,6 +72,8 @@ export interface PortalJoined {
 export interface ExportDownload {
   text: string;
   fileName: string;
+  /** "Download my data": the file does not hold everything for every document (a very large account). */
+  short?: boolean;
 }
 
 export class ApiError extends Error {
@@ -158,9 +160,13 @@ export class Api {
   }
 
   /** The BFF's sign-in start; [lang] (the app's language) becomes `ui_locales`, so the sign-in page opens in it. */
-  loginUrl(lang?: string): string {
+  loginUrl(lang?: string, confirmation?: string): string {
     const base = `${this.options.baseUrl}/api/v1/auth/login`;
-    return lang ? `${base}?${new URLSearchParams({ ui_locales: lang }).toString()}` : base;
+    const query = new URLSearchParams({
+      ...(lang ? { ui_locales: lang } : {}),
+      ...(typeof confirmation === 'string' ? { confirmation } : {}),
+    }).toString();
+    return query ? `${base}?${query}` : base;
   }
 
   /** Returns the signed-in user, or null when nobody is signed in. */
@@ -197,8 +203,11 @@ export class Api {
   }
 
   /** A legal text in force (V08, public: works signed out); [lang] is `bg` or `en`. */
-  legalDocument(document: string, lang: 'bg' | 'en'): Promise<LegalDocument> {
-    return this.request('GET', `/api/v1/legal/${encodeURIComponent(document)}?lang=${lang}`);
+  legalDocument(document: string, lang: 'bg' | 'en', revision = 0): Promise<LegalDocument> {
+    // a revision above 0 is a new address, so the browser does not answer from its five-minute cache (V46)
+    const fresh = revision > 0 ? `&r=${String(revision)}` : '';
+    const path = `/api/v1/legal/${encodeURIComponent(document)}?lang=${lang}${fresh}`;
+    return this.request('GET', path);
   }
 
   /**
@@ -324,7 +333,8 @@ export class Api {
     if (!res.ok) throw await this.problemOf(res);
     const disposition = res.headers.get('content-disposition') ?? '';
     const fileName = /filename="([^"]+)"/.exec(disposition)?.[1] ?? 'taxfiller-export.json';
-    return { text: await res.text(), fileName };
+    const short = res.headers.get('x-export-short') === 'true';
+    return { text: await res.text(), fileName, short };
   }
 
   /**

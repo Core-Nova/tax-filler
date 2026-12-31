@@ -23,6 +23,10 @@ export const SETUP: KindGuides = {
         'Бивш клиент; досието е само за четене, докато не се върне.',
         'A former client; the file is read-only until they are taken back.',
       ],
+      lost: [
+        'Потенциален клиент, който не стана клиент; може да се отвори отново.',
+        'A prospect that did not become a client; it can be reopened.',
+      ],
     },
   },
   entities: {

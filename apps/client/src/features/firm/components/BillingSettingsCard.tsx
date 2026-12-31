@@ -5,6 +5,7 @@ import { space } from '../../../theme/tokens';
 import { type BillingSettings, useBillingSettings } from '../hooks/useBillingSettings';
 import { useCopy } from '../../../i18n/useCopy';
 import { ChipButton } from './FirmParts';
+import { IssuerSettings } from './IssuerSettings';
 
 /** Days past the due date offered for the pause (the service takes 0 to 365; other values show as they are). */
 export const OVERDUE_DAY_CHOICES = [0, 7, 14, 30] as const;
@@ -88,6 +89,14 @@ export function BillingSettingsCard() {
   const { settings, saving, problem, change } = useBillingSettings();
   if (!settings) return null;
   return (
-    <BillingSettingsView settings={settings} saving={saving} problem={problem} onChange={change} />
+    <View style={{ gap: space.md }}>
+      <BillingSettingsView
+        settings={settings}
+        saving={saving}
+        problem={problem}
+        onChange={change}
+      />
+      <IssuerSettings settings={settings} />
+    </View>
   );
 }

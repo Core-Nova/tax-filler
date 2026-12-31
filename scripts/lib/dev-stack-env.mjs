@@ -115,9 +115,15 @@ const E2E_FLAGS = {
   ],
   // consent.health_data (V13, V38): filing refuses disability answers without the person's consent; the specs that answer
   // them give it first (children.spec.ts), and health-consent.spec.ts's delegate test needs the refusal
+  // privacy.draft_delete (V49): "Delete this return", tests/delete-draft.spec.ts
   filing: [
     'FILING_FLAGS_ENABLED',
-    ['accountant.taxpayer_access', 'consent.health_data', ...JOURNEY.filing],
+    [
+      'accountant.taxpayer_access',
+      'consent.health_data',
+      'privacy.draft_delete',
+      ...JOURNEY.filing,
+    ],
   ],
 };
 // the development secrets tests/firm/world.ts signs its callbacks and webhooks with

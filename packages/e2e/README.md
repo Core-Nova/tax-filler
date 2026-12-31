@@ -149,6 +149,11 @@ screen), `refund` (one child, more tax withheld than due; amounts checked agains
 `tests/individual/firmSide.ts`. The figures per tax year are those of the rule pack (10 percent of the income less
 `relief.children.one`, less what the employer withheld; 2026: 1 400,00 EUR to pay, 906,77 EUR back).
 
+Since V45, V44 and V47 the firm sets its legal details and privacy link before the page opens, she ticks both
+early-start statements on the proposal, and the browser half also has her read and approve the full text of a power of
+attorney. `tests/individual-withdrawal.api.spec.ts` accepts a proposal without the early start and withdraws. Not yet
+run on the stack; the status below is from before.
+
 **Status (2026-12-27): green.** On the running dev stack (`dev:stack -- --e2e`, pack year 2026, EUR): 6 passed (the API spec, `pay`
 and `refund` in both sizes, `keyboard` on the desktop), 2 skipped by design, 15.8 min. Her notices page now shows real notices.
 This run found three product faults that the component tests had missed, all fixed with tests: a portal contact was refused the
@@ -173,6 +178,8 @@ Flags. The services read them from their own variable; `pnpm dev:stack -- --e2e`
 | tax-engine   | `ENGINE_FLAGS_ENABLED`       | `portal.return_summary`                                                                   |
 | notification | `NOTIFICATION_FLAGS_ENABLED` | `portal.notices_page`, `firm.notifications`, `notifications.account_events`               |
 | billing      | `BILLING_FLAGS_ENABLED`      | `billing.invoice_notice`                                                                  |
+
+`delete-draft.spec.ts` (V49) needs `privacy.draft_delete` in `FILING_FLAGS_ENABLED`, which `dev:stack -- --e2e` sets.
 
 Machine clients, set by `dev:stack` with or without `--e2e` (fixed development values, never printed, the shell wins):
 `PRACTICE_SERVICE_CLIENT_SECRET` (identity and practice-service, client `taxfiller-practice-service`, `PRACTICE_TOKEN_URI`),

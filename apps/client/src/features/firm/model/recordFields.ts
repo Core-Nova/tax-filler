@@ -88,6 +88,7 @@ const KNOWN: Partial<Record<RecordType, FieldSpec[]>> = {
     { key: 'signedOn', label: label('Подписано на', 'Signed on'), kind: 'date' },
     { key: 'registeredOn', label: label('Вписано на', 'Registered on'), kind: 'date' },
     { key: 'expiresOn', label: label('Изтича на', 'Expires on'), kind: 'date' },
+    { key: 'holderName', label: label('Име на пълномощника', "Holder's name"), kind: 'text' },
   ],
   keps: [
     { key: 'provider', label: label('Доставчик', 'Provider'), kind: 'text' },

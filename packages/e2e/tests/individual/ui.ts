@@ -190,9 +190,35 @@ export async function signProposal(page: Page, name: string, mode: Mode): Promis
   await expect(page.getByTestId('signer-name')).toBeVisible(LOADED);
   await typeInto(page, 'signer-name', name, mode);
   await tick(page, 'consent', mode);
+  // V44: a private person reads the information and, to have the work start at once, ticks both statements
+  await expect(page.getByTestId('consumer-text')).toBeVisible();
+  await tick(page, 'consumer-express', mode);
+  await tick(page, 'consumer-acknowledge', mode);
   await expect(page.getByTestId('accept')).toBeEnabled();
   await press(page, 'accept', mode);
   await expect(page.getByTestId('proposal-signed')).toBeVisible(LOADED);
+}
+
+/** The power of attorney (V45): the first task of Home opens it; the whole text, the typed name, the tick, approve. */
+export async function approvePoa(
+  page: Page,
+  name: string,
+  firmNameInLaw: string,
+  mode: Mode,
+): Promise<void> {
+  await expect(page.getByTestId('journey-home')).toBeVisible(LOADED);
+  await press(page, 'journey-first-action', mode);
+  await expect(page).toHaveURL(/\/portal\/poas\/[0-9a-f-]+$/);
+  const text = page.getByTestId('poa-text');
+  await expect(text).toContainText('ПЪЛНОМОЩНО', LOADED);
+  await expect(text).toContainText(firmNameInLaw);
+  await expect(text).toContainText('Оттегляне');
+  await expect(page.getByTestId('poa-note')).toContainText('още не е подпис пред НАП');
+  await typeInto(page, 'poa-signer-name', name, mode);
+  await tick(page, 'poa-consent', mode);
+  await press(page, 'poa-approve', mode);
+  await expect(page.getByTestId('poa-approved')).toContainText(name, LOADED);
+  await expect(page.getByTestId('poa-copy')).toBeVisible();
 }
 
 /** The text of the question on the screen (`question-text` of the shared question heading; the page's h1 is the screen's title). */

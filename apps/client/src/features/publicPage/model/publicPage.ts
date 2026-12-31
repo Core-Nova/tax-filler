@@ -36,6 +36,14 @@ export function feeText(service: PublicFirmService, lang: 'bg' | 'en'): string |
   return `${formatDecimal(fee.amount, lang)} ${currencyLabel(fee.currency)}`;
 }
 
+/** The fee line: with VAT included, or saying that the firm is not VAT registered (V47). */
+export const feeKey = (service: PublicFirmService) =>
+  service.vatRate === null ? 'pub.fee.noVat' : 'pub.fee.withVat';
+
+/** The privacy link, only when it is an https address. */
+export const privacyLink = (page: PublicFirmPage) =>
+  page.privacyUrl?.startsWith('https://') ? page.privacyUrl : undefined;
+
 /** The text key of how often a service repeats; none for a single piece of work. */
 export function recurrenceKey(service: PublicFirmService): string | undefined {
   const r = service.recurrence;

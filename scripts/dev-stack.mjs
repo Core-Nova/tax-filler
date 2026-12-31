@@ -4,7 +4,7 @@
 //   pnpm dev:stack -- --only identity,bff  just these (names below)
 //   pnpm dev:stack -- --e2e                raises identity's password-reset limit and turns on the flags the e2e specs need
 //                                          (identity.phone_number, notifications.sms with the http text sink, admin.email_templates,
-//                                          firm.work, firm.document_requests, filing's consent.health_data, billing's
+//                                          firm.work, firm.document_requests, filing's consent.health_data and privacy.draft_delete, billing's
 //                                          billing.withdrawal and one fictional test plan, and the individual client journey:
 //                                          portal.* and billing.invoice_notice, privacy.taxpayer_keys in filing); flags already
 //                                          set in the shell stay; admin-service (dev profile) switches on every client flag

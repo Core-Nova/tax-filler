@@ -46,3 +46,55 @@ export const checkoutPlanPurchase = (api: Requester, id: string) =>
     params: { id },
     extra: { retries: 0 },
   });
+
+/** The open tax years per country, the choices of a one-return plan (`GET /api/v1/jurisdictions`). */
+export const planReturnsQuery = (api: Requester) =>
+  queryOptions({
+    queryKey: queryKeys.account.planReturns(),
+    queryFn: () => apiGet(api, '/api/v1/jurisdictions'),
+    staleTime: STALE_MS.reference,
+  });
+
+/** V42: the plan's own terms at the version sold. */
+export const planTermsQuery = (
+  api: Requester,
+  key: string,
+  version: string,
+  language: 'bg' | 'en',
+) =>
+  queryOptions({
+    queryKey: queryKeys.account.planTerms(key, version, language),
+    queryFn: () =>
+      apiGet(api, '/api/v1/plans/{key}/terms/{version}', {
+        params: { key, version },
+        query: { language },
+      }),
+    staleTime: STALE_MS.list,
+  });
+
+/** V42: the confirmation of the contract as stored when it was made. */
+export const planConfirmationQuery = (api: Requester, id: string, language: 'bg' | 'en') =>
+  queryOptions({
+    queryKey: queryKeys.account.planConfirmation(id, language),
+    queryFn: () =>
+      apiGet(api, '/api/v1/plan-purchases/{id}/confirmation', {
+        params: { id },
+        query: { language },
+      }),
+    staleTime: STALE_MS.list,
+  });
+
+/** V42: what still runs or is owed, with what each would pay back now; always read fresh. */
+export const planClosingQuery = (api: Requester) =>
+  queryOptions({
+    queryKey: queryKeys.account.planClosing(),
+    queryFn: () => apiGet(api, '/api/v1/plan-purchases/closing-check'),
+    staleTime: STALE_MS.live,
+  });
+
+/** `POST /api/v1/plan-purchases/{id}/termination` (V42). Ending again answers the first ending. */
+export const endPlanContract = (api: Requester, id: string) =>
+  apiRequest(api, 'post', '/api/v1/plan-purchases/{id}/termination', {
+    params: { id },
+    extra: { retries: 0 },
+  });

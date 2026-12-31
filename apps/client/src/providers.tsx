@@ -112,7 +112,8 @@ type AuthState =
 interface Auth {
   state: AuthState;
   api: Api;
-  signIn: () => void;
+  /** `returnTo` (web): the page to come back to after signing in, for a link that needs an account. */
+  signIn: (returnTo?: { confirmation: string }) => void;
   signOut: () => Promise<void>;
   reload: () => Promise<void>;
 }
@@ -140,7 +141,7 @@ function startSignIn(
   api: Api,
   lang: Language,
   reload: () => Promise<void>,
-  onError: () => void,
+  { onError, confirmation }: { onError: () => void; confirmation?: string },
 ): void {
   // the sign-in page opens in the app's language (OIDC ui_locales)
   if (native) {
@@ -150,7 +151,7 @@ function startSignIn(
       .catch(onError);
     return;
   }
-  if (Platform.OS === 'web') window.location.assign(api.loginUrl(lang));
+  if (Platform.OS === 'web') window.location.assign(api.loginUrl(lang, confirmation));
 }
 
 /** Ends the session: a phone revokes its refresh token at identity and empties the keystore; the web ends the BFF session. */
@@ -334,7 +335,8 @@ export function Providers({ children }: { children: ReactNode }) {
       state,
       api,
       reload,
-      signIn: () => startSignIn(native, api, lang, reload, signInFailed),
+      signIn: (returnTo) =>
+        startSignIn(native, api, lang, reload, { onError: signInFailed, ...returnTo }),
       signOut: async () => {
         await endSession(native, api, queries);
         if (active.current) setState({ status: 'signedOut' });

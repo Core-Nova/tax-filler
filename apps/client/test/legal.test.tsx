@@ -91,7 +91,12 @@ describe('links and documents', () => {
     expect(linkTarget('javascript:alert(1)').kind).toBe('none');
     expect(linkTarget('../secret.md').kind).toBe('none');
     expect(isLegalDocument('terms')).toBe(true);
-    expect(isLegalDocument('accountant-terms')).toBe(false);
+    expect(isLegalDocument('accountant-terms')).toBe(true);
+    expect(linkTarget('data-processing-addendum.en.md')).toEqual({
+      kind: 'route',
+      path: '/legal/data-processing-addendum',
+    });
+    expect(isLegalDocument('dpia-draft')).toBe(false);
   });
 });
 

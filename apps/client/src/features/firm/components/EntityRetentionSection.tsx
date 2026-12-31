@@ -118,6 +118,24 @@ function SettingForm({
   );
 }
 
+/** What stays: up to when, and how many have no end date yet (V43; never why). */
+function KeptLines({ kept, copyOf }: Readonly<{ kept: EntityErasurePlan['kept']; copyOf: Copy }>) {
+  const colors = useColors();
+  const values = { n: String(kept.files), date: kept.until ?? '' };
+  return (
+    <>
+      <Text color={colors.textSecondary}>
+        {copyOf(kept.until ? 'firm.ret.kept' : 'firm.ret.keptNoDate', values)}
+      </Text>
+      {kept.held ? (
+        <Text color={colors.textSecondary} testID="ret-kept-held">
+          {copyOf('firm.ret.keptHeld', { n: String(kept.held) })}
+        </Text>
+      ) : null}
+    </>
+  );
+}
+
 function PlanView({ plan, copyOf }: { plan: EntityErasurePlan; copyOf: Copy }) {
   const colors = useColors();
   const id = plan.entityId;
@@ -126,11 +144,7 @@ function PlanView({ plan, copyOf }: { plan: EntityErasurePlan; copyOf: Copy }) {
       <Text testID={`ret-due-${id}`}>
         {copyOf('firm.ret.due', { n: String(plan.due.files), size: sizeOf(plan.due.bytes) })}
       </Text>
-      {plan.kept.files > 0 ? (
-        <Text color={colors.textSecondary}>
-          {copyOf('firm.ret.kept', { n: String(plan.kept.files), date: plan.kept.until ?? '-' })}
-        </Text>
-      ) : null}
+      {plan.kept.files > 0 ? <KeptLines kept={plan.kept} copyOf={copyOf} /> : null}
       {plan.items.map((item) => (
         <Text key={item.id} variant="caption" color={colors.textSecondary}>
           {`${item.name} · ${item.year}${item.kind ? ` · ${item.kind}` : ''}`}

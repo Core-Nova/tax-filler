@@ -23,6 +23,7 @@ export const SHARED_WITH_PHONE: readonly string[] = [
   'test/cameraScreen.test.tsx',
   'test/captureModels.test.ts',
   'test/captureQuad.test.ts',
+  'test/caseDeletion.test.tsx',
   'test/catalogueLinks.test.ts',
   'test/chunkedStore.test.ts',
   'test/consentLag.test.ts',

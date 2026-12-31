@@ -56,6 +56,8 @@ function fakeApi(over: Partial<ProposalsApi>): ProposalsApi {
     decline: unused(),
     feeLetter: unused(),
     feeLetters: unused(),
+    contractCopy: unused(),
+    withdraw: unused(),
     ...over,
   };
 }

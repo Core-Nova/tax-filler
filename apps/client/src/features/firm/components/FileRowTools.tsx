@@ -47,6 +47,13 @@ export function RetentionLine({ record }: { record: RecordEnvelope }) {
   const colors = useColors();
   const r = retentionOf(record);
   if (!r) return null;
+  if (r.keepUntil === null) {
+    return (
+      <Text variant="caption" color={colors.textSecondary} testID={`retention-${record.id}`}>
+        {copyOf('firm.doc.onHold')}
+      </Text>
+    );
+  }
   return (
     <Text variant="caption" color={colors.textSecondary} testID={`retention-${record.id}`}>
       {copyOf(r.held ? 'firm.doc.keepUntil' : 'firm.doc.keptUntil', { date: r.keepUntil })}

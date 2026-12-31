@@ -31,6 +31,16 @@ export function useProposal(id: string) {
   const accept = useApiMutation<unknown, AcceptBody>({
     mutationFn: (body) => api.accept(id, body),
     invalidates,
+    onError: (error) => {
+      const code = errorCodeOf(error);
+      setProblem(code);
+      // the text is another one now: show it, so the person reads it and accepts again (V44)
+      if (code === 'content_changed') void read.refetch();
+    },
+  });
+  const withdraw = useApiMutation<unknown, { statementVersion: string; consumerName: string }>({
+    mutationFn: (body) => api.withdraw(id, body),
+    invalidates,
     onError: (error) => setProblem(errorCodeOf(error)),
   });
   const decline = useApiMutation<unknown, string>({
@@ -54,10 +64,14 @@ export function useProposal(id: string) {
   );
   return {
     read,
-    busy: accept.isPending || decline.isPending,
+    busy: accept.isPending || decline.isPending || withdraw.isPending,
     problem,
     accept: accepting,
     decline: declining,
+    withdraw: (body: { statementVersion: string; consumerName: string }) => {
+      setProblem(null);
+      withdraw.mutate(body);
+    },
   };
 }
 

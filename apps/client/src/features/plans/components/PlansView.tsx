@@ -1,18 +1,28 @@
 import { ActivityIndicator, View } from 'react-native';
 import { LinkButton, SecondaryButton, Text } from '../../../components/ui';
 import { fill } from '../../../documents/logic';
+import { formatDate } from '../../../i18n/dates';
 import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { formatMoney } from '../../finish';
+import type { EndingFlow } from '../hooks/useEnding';
 import type { PlanPurchasesState } from '../hooks/usePlanPurchases';
 import type { PlanPaymentFlow } from '../hooks/usePlanPayment';
 import type { WithdrawalFlow } from '../hooks/useWithdrawal';
-import { type PaymentReturn, type PlanPurchase, whenText } from '../model/plans';
+import {
+  type PaymentReturn,
+  type PlanPurchase,
+  refundStatusKey,
+  sofiaDay,
+  whenText,
+} from '../model/plans';
 import { PurchaseRow } from './PurchaseRow';
 
 interface PlansViewProps {
   state: PlanPurchasesState;
   flow: WithdrawalFlow;
+  /** V42: "End the contract"; absent in a view that only lists. */
+  ending?: EndingFlow;
   onRetry: () => void;
   /** Opens the checkout; absent while no plan is on offer (or the person may not buy). */
   onChoose?: () => void;
@@ -56,7 +66,28 @@ function Received({ purchase }: Readonly<{ purchase: PlanPurchase }>) {
   );
 }
 
-function Body({ state, flow, onRetry, payment }: Readonly<PlansViewProps>) {
+/** After ending (V42): that the contract has ended, what comes back and where that stands. */
+function Ended({ purchase }: Readonly<{ purchase: PlanPurchase }>) {
+  const { t, lang } = useI18n();
+  const colors = useColors();
+  const ending = purchase.ending;
+  if (!ending) return null;
+  const amount = formatMoney(ending.refund.amount, ending.refund.currency, lang);
+  const key = refundStatusKey(ending.refundStatus);
+  const paidOn = ending.refundPaidAt ? formatDate(sofiaDay(ending.refundPaidAt), lang) : '';
+  return (
+    <View style={{ gap: space.xs }} role="status" aria-live="polite" testID="plan-ended">
+      <Text variant="answer" color={colors.success}>
+        {t('plans.ended.title')}
+      </Text>
+      <Text>{fill(t('plans.row.refund'), { amount })}</Text>
+      {key ? <Text>{fill(t(key), { date: paidOn })}</Text> : null}
+      <Text>{t('plans.received.mail')}</Text>
+    </View>
+  );
+}
+
+function Body({ state, flow, onRetry, payment, ending }: Readonly<PlansViewProps>) {
   const { t } = useI18n();
   const colors = useColors();
   if (state.status === 'loading') {
@@ -77,8 +108,15 @@ function Body({ state, flow, onRetry, payment }: Readonly<PlansViewProps>) {
   return (
     <>
       {flow.received ? <Received purchase={flow.received} /> : null}
+      {ending?.ended ? <Ended purchase={ending.ended} /> : null}
       {state.items.map((p) => (
-        <PurchaseRow key={p.id} purchase={p} flow={flow} {...(payment ? { payment } : {})} />
+        <PurchaseRow
+          key={p.id}
+          purchase={p}
+          flow={flow}
+          {...(payment ? { payment } : {})}
+          {...(ending ? { ending } : {})}
+        />
       ))}
     </>
   );

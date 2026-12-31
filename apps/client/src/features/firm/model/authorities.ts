@@ -69,6 +69,8 @@ export interface AuthorityForm {
   scope: string;
   /** A member's account id, or '' for the firm. */
   holderId: string;
+  /** V45: the member's full name, for the text the client reads. */
+  holderName: string;
   capabilities: string[];
   expiresOn: string;
 }
@@ -77,6 +79,7 @@ export const EMPTY_FORM: AuthorityForm = {
   entityId: '',
   scope: 'tax_authority',
   holderId: '',
+  holderName: '',
   capabilities: ['filing'],
   expiresOn: '',
 };
@@ -96,6 +99,9 @@ export function authorityBody(clientId: string, form: AuthorityForm): Record<str
     scope: form.scope,
     holderKind: form.holderId === '' ? 'firm' : 'member',
     ...(form.holderId === '' ? {} : { holderId: form.holderId }),
+    ...(form.holderId === '' || form.holderName.trim() === ''
+      ? {}
+      : { holderName: form.holderName.trim() }),
     capabilities: form.capabilities,
     ...(form.expiresOn === '' ? {} : { expiresOn: form.expiresOn }),
   };

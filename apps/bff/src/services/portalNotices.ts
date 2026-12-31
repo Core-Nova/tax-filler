@@ -1,3 +1,4 @@
+import { FIRM_HOLD_NOTICES } from './firmHold.js';
 import type { RecordCall, RecordUpstream } from '../clients/records.js';
 import type { Language } from '../models/records.js';
 import type { UpstreamResponse } from '../upstream.js';
@@ -165,7 +166,8 @@ export class PortalNoticeService {
       items: items
         .filter(isRow)
         .map((item) => noticeOf(item, known))
-        .filter((n): n is PortalSentNotice => n !== undefined),
+        .filter((n): n is PortalSentNotice => n !== undefined)
+        .filter((n) => !FIRM_HOLD_NOTICES.has(n.eventKey)),
     };
     if (!texts) value.partial = ['catalogue'];
     return { ok: true, value };

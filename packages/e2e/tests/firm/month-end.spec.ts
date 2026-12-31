@@ -5,6 +5,7 @@ import { APP_ORIGIN_RE, APP_URL, LOGIN_START_URL } from '../env';
 import { type Account, IDENTITY, api, uiSignIn } from './identity';
 import {
   COMPANIES,
+  RECIPIENT,
   type Firm,
   type Practice,
   SVC,
@@ -357,6 +358,40 @@ test.describe('firm month end to end', () => {
       await expect(page.getByTestId(list)).toBeVisible({ timeout: 30_000 });
       await noSideScroll(page);
     }
+  });
+
+  test('9c an invoice issued on screen and credited in part', async ({ page }) => {
+    test.setTimeout(SLOW);
+    const { partner } = w.firm.members;
+    const boss = new Caller(SVC.billing, partner.tokens.accessToken);
+    const practice = w.practice as Practice;
+    const created = await boss.create('/v1/invoices', {
+      clientId: (practice.client as Doc).id,
+      period: '2026-11',
+      lines: [{ description: 'Консултация', quantity: '1', unitPrice: '100.00', vatRate: '20' }],
+    });
+    expect(created.status).toBe(201);
+    const draft = created.body as Doc;
+    await signInMember(page, partner.account);
+    await page.goto(`${APP_URL}/firm/billing/invoices`);
+    const loaded = { timeout: 30_000 };
+    await page.getByTestId(`issue-toggle-${draft.id}`).click(loaded);
+    for (const [field, value] of Object.entries(RECIPIENT)) {
+      await page.getByTestId(`issue-${draft.id}-${field}`).fill(value);
+    }
+    await page.getByTestId(`issue-date-${draft.id}`).fill('2026-11-30');
+    await page.getByTestId(`issue-save-${draft.id}`).click();
+    await page.getByTestId(`credit-toggle-${draft.id}`).click(loaded);
+    await expect(page.getByTestId(`creditable-${draft.id}`)).toContainText('120.00');
+    await page.getByTestId(`credit-mode-${draft.id}-amount`).click();
+    await page.getByTestId(`credit-amount-${draft.id}`).fill('30');
+    await page.getByTestId(`credit-reason-${draft.id}`).fill('Отстъпка');
+    await noSideScroll(page);
+    await page.getByTestId(`credit-save-${draft.id}`).click();
+    await page.getByTestId(`credit-confirm-${draft.id}`).click();
+    await expect(page.getByTestId(`invoices-${draft.id}`)).toContainText('90.00', loaded);
+    const after = (await boss.get(`/v1/invoices/${draft.id}`)).body as Doc;
+    expect(after.data.creditNoteIds).toHaveLength(1);
   });
 
   test('10 nothing sent to the bff without the member (api sanity)', async () => {

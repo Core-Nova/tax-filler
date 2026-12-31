@@ -95,6 +95,19 @@ describe('identity-service: accountant profile, tier and the staff queue', () =>
         hits: 'POST /v1/users/me/accountant-profile',
         call: (c) => c.submitProfile(TOKEN, profile),
       },
+      {
+        method: 'myAcceptances',
+        hits: 'GET /v1/users/me/accountant-profile/acceptances',
+        call: (c) => c.myAcceptances(TOKEN),
+      },
+      {
+        method: 'accept',
+        hits: 'POST /v1/users/me/accountant-profile/acceptances',
+        call: (c) =>
+          c.accept(TOKEN, {
+            acceptances: [{ document: 'accountant-terms', version: '2026-12' }],
+          }),
+      },
       { method: 'myTier', hits: 'GET /v1/users/me/tier', call: (c) => c.myTier(TOKEN) },
       {
         method: 'upgradeTier',

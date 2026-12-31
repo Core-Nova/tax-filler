@@ -210,6 +210,8 @@ export async function chaosApp(world: World): Promise<FastifyInstance> {
           documents: config.DOCUMENT_URL,
           submission: config.SUBMISSION_URL,
           notifications: config.NOTIFICATION_URL,
+          support: config.ADMIN_URL,
+          billing: config.BILLING_URL,
         }),
         limiter,
         { limit: 100, windowSeconds: 60 },

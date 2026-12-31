@@ -197,6 +197,17 @@ function NewPower({
         onChange={(holderId) => set({ holderId })}
         none={copyOf('firm.auth.holderFirm')}
       />
+      {form.holderId === '' ? null : (
+        <Field
+          testID="authority-holder-name"
+          label={copyOf('firm.auth.holderName')}
+          value={form.holderName}
+          onChangeText={(holderName) => {
+            set({ holderName });
+          }}
+          maxLength={120}
+        />
+      )}
       <Caption text={copyOf('firm.auth.capsPick')} />
       <MultiChoiceRow
         id="authority-cap"

@@ -1,4 +1,4 @@
-import type { PlanPurchaseInput, PlanWithdrawalInput } from '../models/plans.js';
+import type { PlanLanguage, PlanPurchaseInput, PlanWithdrawalInput } from '../models/plans.js';
 import type { UpstreamResponse } from '../upstream.js';
 import { callJson } from './http.js';
 
@@ -14,6 +14,19 @@ export interface PlansClient {
   withdraw(token: string, id: string, body: PlanWithdrawalInput): Promise<UpstreamResponse>;
   /** V31: the payment provider's page for the purchase's price. */
   checkout(token: string, id: string): Promise<UpstreamResponse>;
+  /** V42: the plan's own terms at the version sold now. */
+  terms(
+    token: string,
+    key: string,
+    version: string,
+    language: PlanLanguage,
+  ): Promise<UpstreamResponse>;
+  /** V42: the confirmation of the contract as stored when it was made. */
+  confirmation(token: string, id: string, language: PlanLanguage): Promise<UpstreamResponse>;
+  /** V42: ends the contract. */
+  end(token: string, id: string): Promise<UpstreamResponse>;
+  /** V42: what still runs or is owed before the account is deleted. */
+  closingCheck(token: string): Promise<UpstreamResponse>;
 }
 
 export class HttpPlansClient implements PlansClient {
@@ -51,6 +64,24 @@ export class HttpPlansClient implements PlansClient {
 
   checkout(token: string, id: string) {
     return this.call(token, 'POST', `/v1/plan-purchases/${encodeURIComponent(id)}/checkout`, {});
+  }
+
+  terms(token: string, key: string, version: string, language: PlanLanguage) {
+    const path = `/v1/plans/${encodeURIComponent(key)}/terms/${encodeURIComponent(version)}`;
+    return this.call(token, 'GET', `${path}?language=${language}`);
+  }
+
+  confirmation(token: string, id: string, language: PlanLanguage) {
+    const path = `/v1/plan-purchases/${encodeURIComponent(id)}/confirmation`;
+    return this.call(token, 'GET', `${path}?language=${language}`);
+  }
+
+  end(token: string, id: string) {
+    return this.call(token, 'POST', `/v1/plan-purchases/${encodeURIComponent(id)}/termination`);
+  }
+
+  closingCheck(token: string) {
+    return this.call(token, 'GET', '/v1/plan-purchases/closing-check');
   }
 
   private call(

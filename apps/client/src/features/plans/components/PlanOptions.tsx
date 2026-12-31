@@ -4,7 +4,7 @@ import { fill } from '../../../documents/logic';
 import { useColors, useI18n } from '../../../providers';
 import { radius, space } from '../../../theme/tokens';
 import { formatMoney } from '../../finish';
-import type { PlanOffer } from '../model/plans';
+import { type PlanOffer, offerTexts } from '../model/plans';
 
 /** "19,90 € for 30 days": the price goes through the money formatter only, the term is a whole number of days. */
 function useOfferLine() {
@@ -19,13 +19,13 @@ function useOfferLine() {
   };
 }
 
-/** The plans on offer as one choice (a radio group); the plan's own key is its name, as in "Paid plans". */
+/** The plans on offer as one choice (a radio group), each by its own name. */
 export function PlanOptions({
   offers,
   chosen,
   onChoose,
 }: Readonly<{ offers: PlanOffer[]; chosen: string | undefined; onChoose: (key: string) => void }>) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const colors = useColors();
   const line = useOfferLine();
   return (
@@ -40,7 +40,8 @@ export function PlanOptions({
       </Text>
       {offers.map((offer) => {
         const checked = offer.key === chosen;
-        const name = fill(t('plans.row.name'), { plan: offer.key });
+        const name =
+          offerTexts(offer, lang)?.name ?? fill(t('plans.row.name'), { plan: offer.key });
         return (
           <Tap
             key={offer.key}

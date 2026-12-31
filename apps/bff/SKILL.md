@@ -52,6 +52,7 @@ GET  /api/admin/me · /api/admin/auth/login|callback|logout  → admin panel sig
 GET|POST /api/v1/accountant/profile → identity /v1/users/me/accountant-profile (owner in person, N01)
 GET /api/v1/plans · GET|POST /api/v1/plan-purchases · POST /api/v1/plan-purchases/{id}/checkout · POST /api/v1/plan-purchases/{id}/withdrawal → billing /v1/plans, /v1/plan-purchases[/{id}/checkout|withdrawal] (owner in person, V14, V31; flag `billing.withdrawal`, off: 404; `services/plans.ts`, test `test/plans.test.ts`)
 GET /api/v1/me/tier · POST /api/v1/me/tier/upgrade|downgrade → identity /v1/users/me/tier[/upgrade|/downgrade] (owner in person, AC02)
+GET|POST /api/v1/accountant/profile/acceptances · GET|POST /api/firm/v1/firm/acceptances → identity acceptances of the accountant documents (V46, below)
 GET  /api/admin/system/versions → every service's public GET /version in parallel, with a drift flag (ADMIN; PV22)
 GET  /api/admin/templates, GET /api/admin/templates/{name}/{locale}, POST .../test-send (ADMIN) → notification-service /v1/admin/templates*, with the admin's own token (X18; the test goes to the admin's own address, no address field)
 GET  /api/admin/audit?staffId&permission&cursor&limit (ADMIN) → audit-service /v1/audit/admin, staff actions newest first (X18)
@@ -136,6 +137,12 @@ case routes). The body is checked with zod first (1 to 20 kinds, note at most 20
 `validation_failed`, nothing called); refusals (`delegate_required`, `not_requester`, `owner_in_person_required`, ...)
 are relayed; answers are `no-store`; notes are never logged. Tests: `test/documentRequests.test.ts`.
 
+Deleting a draft return (V49): `DELETE /api/v1/cases/{id}` (`routes/caseDeletion.ts`, `services/caseDeletion.ts`,
+`clients/caseDeletion.ts`, dep `caseDeletion`) passes `If-Match` to filing-service with the person's own token and answers
+204; an acting session is refused by the acting hook (`ownerInPersonOnly` with the method DELETE, 403
+`owner_in_person_required`). filing's 404, 403 and 409 codes are relayed, 503 `audit_unavailable` stays 503; the flag
+`privacy.draft_delete` is filing's. Test `test/caseDeletion.test.ts`.
+
 History, compare and restore (PV19) live in `routes/caseHistory.ts`, `services/caseHistory.ts`, `clients/caseHistory.ts`
 and `schemas/caseHistory.ts` (dep `caseHistory` in `buildApp`): `GET /api/v1/cases/{id}/history`, `GET
 .../versions/{from}/compare/{to}` (whole versions from 0, else 404 `version_not_found` without a call) and `POST
@@ -172,6 +179,11 @@ shown) and a UUID `Idempotency-Key` are passed on. Billing's refusals keep statu
 `unknown_version`, `required`, 409 `plan_terms_changed`; withdrawal 409 `withdrawal_period_over`, `withdrawal_right_ended`,
 400 `unknown_version`, 404. The answers, prices and refund included (`PlanPurchase.termsVersion`, `performedAt`,
 `withdrawal.refundStatus`, `refundPaidAt`), are billing's own (decimal strings, never recomputed here); `no-store`. Tests: `test/plans.test.ts`.
+
+V42 adds, under the same flag and in-person rule: `GET /api/v1/plans/{key}/terms/{version}`, `GET
+/api/v1/plan-purchases/{id}/confirmation`, `POST .../{id}/termination`, `GET /api/v1/plan-purchases/closing-check`, and
+`taxYear`/`country` on a purchase. `GET /api/v1/auth/login?confirmation=<uuid>` returns to `/account?confirmation=<uuid>`
+after sign-in (nothing but a UUID is taken).
 
 Planned (phase M/N), not built, so the BFF does not serve them yet:
 
@@ -221,6 +233,22 @@ shape is checked, an unknown field is 400 so a payer's name cannot slip through,
 unchanged (`services/packUi.ts`, `clients/packUi.ts`): the `ui` messages of the pack (tax authority, personal number, form
 numbers) by language, then key, asked with the caller's own token and not kept. A country or year that is not
 `^[A-Z]{2}$` / four digits is 404 `jurisdiction_not_found` before the engine is asked; the engine's refusals keep status and code.
+
+**Accountant documents (V46).** The accountant terms and the data processing addendum are accepted at the version the
+person was shown: `acceptances: [{document, version}]` passes with the accountant profile submission and the tier upgrade,
+and the two acceptance routes above relay identity's answer and codes (`terms_not_accepted`, `outdated_version`,
+`unknown_document`, `partner_only`, `accountant_profile_not_found`). While the session acts for a client, all of these
+routes are 403 `owner_in_person_required` before any call (`ownerInPersonOnly`, `models/delegation.ts`). No BFF route
+creates a firm: that is identity's `POST /v1/firms`, called directly. Test `test/legalAcceptance.test.ts`.
+
+**Powers of attorney, a private person's contract, the firm's details (V45, V44, V47).** Portal:
+`/api/portal/v1/poas/{id}/approve|withdraw|copy` (flag `portal.journey`) and `/api/portal/v1/proposals/{id}/accept` (with
+the information hash and the two early-start statements), `/contract`, `/withdrawal`. Firm: `/api/firm/v1/settings/legal-details`,
+`/api/firm/v1/poas/{id}/text`, `/api/firm/v1/proposals/{id}/consumer-contract[/settlement]`; the public page body carries
+`privacyUrl` and `privacyText`, and the public read passes `trader`, the privacy information and `vatRate`. A client never
+learns of the firm's own AML hold: `services/firmHold.ts` turns `clearance_required` into `transition_not_allowed` on the
+portal's write routes and drops the `practice.proposal.start_held` notice; `compliance.aml.clearance_ended.v1` is in no
+stream. Tests `test/journey.test.ts`, `test/portalProposals.test.ts`, `test/firmConsumer.test.ts`.
 
 ## Token refresh
 
@@ -521,7 +549,7 @@ are never logged; test `test/accountPhone.test.ts`),
 `POST /api/v1/account/deletion/reauthentication`, whose identity address is checked like the link address: issuer origin,
 path `/login/google/confirm`; on 202 destroys every BFF session of the person; identity's codes `wrong_password`,
 `reauthentication_required`, `too_many_attempts`, `owner_in_person_required` pass through) and
-`GET /api/v1/account/export`. The export asks the five services for `GET /v1/users/me/export` with the user's own
+`GET /api/v1/account/export`. The export asks every service of `EXPORT_PARTS` (admin-service is the part `support`, V49) for `GET /v1/users/me/export` with the user's own
 token, all at once, joins the answers (`services/accountExport.ts`, `accountExportShape.ts`) and sends one JSON
 attachment `taxfiller-export-<date>.json`. All or nothing: any part failing is 502 `export_incomplete` with
 `parts`, no file; a delegate is refused (403 `owner_in_person_required`); 3 per user and hour (429
@@ -1148,6 +1176,14 @@ Tests: `entityRetention.test.ts`.
 - The entity's size class and its date (`sizeClass`, `sizeClassAsOf`, practice `EntityData`, AF41) need no BFF code: the
   record routes pass an entity's `data` to practice-service and back as it is, refusals included
   (`test/firmRecords.test.ts`, "an entity size class").
+
+## Invoices, notes and the firm's details (V50, `routes/firmParts.ts`)
+
+`POST /api/firm/v1/invoices/{id}/credit-notes` and `/debit-notes` pass to billing-service with the member's token;
+`If-Match` and `Idempotency-Key` are required, the body's shape is checked (`schemas/firm.ts`) and billing decides the
+rest. `PUT /billing-settings` also takes `issuer`, `vatRegistered` and `noVatReason`. Issuing is the generic transition
+(`input.recipient`, `input.taxEventDate`). Money owed in the client rail is total less `credited` less paid, and a credit
+note is never a `pay` to-do. Refusals come back unchanged. Tests: `firmParts.test.ts`.
 
 ## Bank matches (AF41d, `routes/firmStatementMatching.ts`)
 

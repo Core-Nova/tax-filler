@@ -1,4 +1,8 @@
 import type { PlannerMoveResult, PlannerWeek } from '../model/plannerTypes';
+import type { CreditNoteBody, DebitNoteBody } from '../model/invoiceDocs';
+
+type InvoiceNote =
+  { kind: 'credit'; body: CreditNoteBody } | { kind: 'debit'; body: DebitNoteBody };
 import type {
   AccessLogPage,
   AmlAnswers,
@@ -307,6 +311,13 @@ export interface FirmApi {
   addAmlOwner(id: string, version: number, body: AmlOwnerInput): Promise<RecordEnvelope>;
   recordPayment(id: string, version: number, body: PaymentInput): Promise<RecordEnvelope>;
   remindInvoice(id: string): Promise<void>;
+  /** V50: a credit or debit note to an issued document; the answer is the note. */
+  addInvoiceNote(
+    id: string,
+    version: number,
+    note: InvoiceNote,
+    key: string,
+  ): Promise<RecordEnvelope>;
   preferences(): Promise<NotificationPreferences>;
   updatePreferences(body: NotificationPreferencesUpdate): Promise<NotificationPreferences>;
   /** "Urgent only" and mutes of the signed-in member in their firm (AF20). */
@@ -997,6 +1008,15 @@ export class HttpFirmApi implements FirmApi {
       idempotencyKey: newIdempotencyKey(),
       language: this.language(),
     });
+  }
+
+  addInvoiceNote(id: string, version: number, note: InvoiceNote, key: string) {
+    return this.api.request<RecordEnvelope>(
+      'POST',
+      `${BASE}/invoices/${seg(id)}/${note.kind}-notes`,
+      note.body,
+      { ifMatch: `"${String(version)}"`, idempotencyKey: key, language: this.language() },
+    );
   }
 
   remindInvoice(id: string) {

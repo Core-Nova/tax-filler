@@ -11,6 +11,16 @@ export type PlanPurchaseBody = Schemas['PlanPurchaseInput'];
 /** One plan on offer (`GET /api/v1/plans`, V31): key, price as a decimal string, term in days, version of its terms. */
 export type PlanOffer = Schemas['PlanOffer'];
 export type PlanWithdrawalBody = Schemas['PlanWithdrawalInput'];
+export type PlanTrader = Schemas['PlanTrader'];
+export type PlanOfferTexts = Schemas['PlanOfferTexts'];
+export type PlanMoney = Schemas['PlanMoney'];
+export type PlanClosingItem = Schemas['PlanClosingItem'];
+
+/** The return a one-return plan is bought for (V42). */
+export interface PlanReturn {
+  taxYear: number;
+  country: string;
+}
 
 /** The two boxes of the purchase consent: both ticked starts the service at once, neither starts it after the period. */
 export interface PurchaseConsentValue {
@@ -32,10 +42,14 @@ export function purchaseBody(
   planKey: string,
   consent: PurchaseConsentValue,
   termsVersion?: string,
+  target?: PlanReturn,
 ): PlanPurchaseBody | null {
   if (!consentIsComplete(consent)) return null;
-  const base: PlanPurchaseBody =
-    termsVersion === undefined ? { planKey } : { planKey, termsVersion };
+  const base: PlanPurchaseBody = {
+    planKey,
+    ...(termsVersion === undefined ? {} : { termsVersion }),
+    ...target,
+  };
   if (!consent.request) return base;
   return {
     ...base,
@@ -66,6 +80,31 @@ export const withdrawalBody = (name: string): PlanWithdrawalBody => ({
 export const isWithdrawn = (p: PlanPurchase): boolean =>
   p.status === 'withdrawn' || p.withdrawal !== undefined;
 
+export const isEnded = (p: PlanPurchase): boolean => p.status === 'ended' || p.ending !== undefined;
+
+/** A plan performed with one prepared return: the person says which return before ordering (V42). */
+export const needsReturn = (offer: PlanOffer): boolean => offer.type === 'one_return';
+
+/** What the buyer is told in their language; billing always sends both. */
+export const offerTexts = (offer: PlanOffer, lang: Language): PlanOfferTexts | undefined =>
+  offer.texts?.[lang];
+
+/** The message key of billing's refusal of the named return (`taxYear`, `country`), if it is one. */
+export function returnErrorKey(errors: readonly { field: string; code: string }[]) {
+  const named = errors.filter((e) => e.field === 'taxYear' || e.field === 'country');
+  if (named.some((e) => e.code === 'required')) return 'plans.checkout.error.returnRequired';
+  if (named.some((e) => e.code === 'not_allowed')) return 'plans.checkout.error.returnNotAllowed';
+  return undefined;
+}
+
+/** A refusal about a contract that is over or cannot be performed early (409). */
+export function contractErrorKey(code: string) {
+  if (code === 'plan_ended') return 'plans.error.ended' as const;
+  if (code === 'plan_withdrawn') return 'plans.error.withdrawn' as const;
+  if (code === 'plan_ends_with_term') return 'plans.error.endsWithTerm' as const;
+  return undefined;
+}
+
 /** `YYYY-MM-DD` of a moment in Europe/Sofia, where the withdrawal period is counted. */
 export function sofiaDay(iso: string): string {
   const at = new Date(iso);
@@ -90,7 +129,7 @@ export function withdrawalErrorKey(code: string) {
   if (code === 'withdrawal_period_over') return 'plans.error.periodOver' as const;
   if (code === 'withdrawal_right_ended') return 'plans.error.rightEnded' as const;
   if (code === 'unknown_version') return 'plans.error.unknownVersion' as const;
-  return undefined;
+  return contractErrorKey(code);
 }
 
 /** The message key for a purchase that failed; `plan_terms_changed` is not an error text (the checkout asks again). */

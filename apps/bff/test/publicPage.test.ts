@@ -30,10 +30,23 @@ const PAGE = {
       description: null,
       recurrence: 'yearly',
       feeFrom: { amount: '120.00', currency: 'EUR' },
+      vatRate: '20',
     },
   ],
   signUpOpen: true,
   pageVersion: 3,
+  trader: {
+    name: 'Example Firm Ltd',
+    seat: 'Example City',
+    address: '1 Example Street',
+    phone: '+359 2 000 000',
+    email: 'office@example.test',
+    registerEntry: 'Commercial register, 000000000',
+    vatRegistered: false,
+    vatNumber: null,
+  },
+  privacyUrl: null,
+  privacyText: { bg: 'Как пазим данните' },
 };
 
 const SENT = { status: 202, body: { status: 'verification_sent' } };

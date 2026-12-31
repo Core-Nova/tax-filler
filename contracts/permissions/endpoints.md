@@ -263,6 +263,13 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/api/firm/v1/requests/{id}/items/{itemId}/reject` | `job.write` | not compared |
 | POST | `/api/firm/v1/requests/{id}/items/{itemId}/reopen` | `job.write` | not compared |
 | GET | `/api/firm/v1/events` | `firm.read`; Events carry only the member's own scope; the stream is cut off when the token expires. | not compared |
+| GET | `/api/firm/v1/firm/acceptances` | `firm.read` | not compared |
+| POST | `/api/firm/v1/firm/acceptances` | `firm.manage` | not compared |
+| GET | `/api/firm/v1/settings/legal-details` | `firm.read` | not compared |
+| PUT | `/api/firm/v1/settings/legal-details` | `firm.manage` | not compared |
+| GET | `/api/firm/v1/poas/{id}/text` | `client.read` | not compared |
+| GET | `/api/firm/v1/proposals/{id}/consumer-contract` | `client.read` | not compared |
+| POST | `/api/firm/v1/proposals/{id}/consumer-contract/settlement` | `proposal.write` | not compared |
 | GET | `/api/firm/v1/firm` | `firm.read` | not compared |
 | PATCH | `/api/firm/v1/firm` | `firm.manage` | not compared |
 | GET | `/api/firm/v1/me` | `firm.read` | not compared |
@@ -336,6 +343,8 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/api/firm/v1/aml-files/{id}/documents` | `firm.read`; document-service decides the mark (`job.write`), compliance-service the reference (`aml.write`). | not compared |
 | DELETE | `/api/firm/v1/aml-files/{id}/documents/{documentId}` | `firm.read`; compliance-service decides (`aml.write`). | not compared |
 | POST | `/api/firm/v1/invoices/{id}/payments` | `firm.read`; billing-service decides (`invoice.issue`). More than is still open is 422 `overpayment`; a draft or paid invoice is 409 `transition_not_allowed`. The bank reference is never card data. | not compared |
+| POST | `/api/firm/v1/invoices/{id}/credit-notes` | `firm.read`; billing-service decides (`invoice.credit`). | not compared |
+| POST | `/api/firm/v1/invoices/{id}/debit-notes` | `firm.read`; billing-service decides (`invoice.issue`). | not compared |
 | POST | `/api/firm/v1/invoices/{id}/remind` | `firm.read`; billing-service decides (`invoice.issue`); the answer is 202 whether or not the client group has portal contacts. | not compared |
 | POST | `/api/firm/v1/requests/{id}/remind` | `firm.read`; work-service decides (`job.write`); a request that is not open is 409 `transition_not_allowed`. | not compared |
 | GET | `/api/firm/v1/billing-settings` | `firm.read`; billing-service decides (`invoice.read`); its flag `firm.billing` off is 404. | not compared |
@@ -416,8 +425,12 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/api/portal/v1/proposals/{id}/fee-letter` | `portal.read` | not compared |
 | GET | `/api/portal/v1/fee-letters` | `portal.read` | not compared |
 | POST | `/api/portal/v1/proposals/{id}/accept` | `portal.sign` | not compared |
+| GET | `/api/portal/v1/proposals/{id}/contract` | `portal.read` | not compared |
+| POST | `/api/portal/v1/proposals/{id}/withdrawal` | `portal.sign` | not compared |
 | POST | `/api/portal/v1/proposals/{id}/decline` | `portal.sign` | not compared |
-| POST | `/api/portal/v1/poas/{id}/sign` | `portal.sign` | not compared |
+| POST | `/api/portal/v1/poas/{id}/approve` | `portal.sign` | not compared |
+| POST | `/api/portal/v1/poas/{id}/withdraw` | `portal.sign` | not compared |
+| GET | `/api/portal/v1/poas/{id}/copy` | `portal.read` | not compared |
 | GET | `/api/portal/v1/booking/slots` | `portal.message` | not compared |
 | GET | `/api/portal/v1/booking/meetings` | `portal.message` | not compared |
 | POST | `/api/portal/v1/booking/meetings` | `portal.message` | not compared |
@@ -637,6 +650,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/api/v1/cases` | `case.read` | not compared |
 | POST | `/api/v1/cases` | `case.manage` (in person) | not compared |
 | GET | `/api/v1/cases/{id}` | `case.read` | not compared |
+| DELETE | `/api/v1/cases/{id}` | `case.manage` (in person) | not compared |
 | GET | `/api/v1/cases/{id}/interview` | `case.read` | not compared |
 | PUT | `/api/v1/cases/{id}/answers/{key}` | `case.write` | not compared |
 | GET | `/api/v1/cases/{id}/documents` | `document.read` | not compared |
@@ -718,6 +732,8 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/api/v1/account/phone/confirm` | `account.manage` (in person) | not compared |
 | GET | `/api/v1/accountant/profile` | `account.manage` (in person) | not compared |
 | POST | `/api/v1/accountant/profile` | `account.manage` (in person) | not compared |
+| GET | `/api/v1/accountant/profile/acceptances` | `account.manage` (in person) | not compared |
+| POST | `/api/v1/accountant/profile/acceptances` | `account.manage` (in person) | not compared |
 | GET | `/api/v1/me/tier` | `account.manage` (in person) | not compared |
 | POST | `/api/v1/me/tier/upgrade` | `account.manage` (in person) | not compared |
 | POST | `/api/v1/me/tier/downgrade` | `account.manage` (in person) | not compared |
@@ -732,6 +748,10 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/api/v1/account/export` | `account.export` (in person) | not compared |
 | GET | `/api/v1/account/data-access` | `audit.read.own` | not compared |
 | GET | `/api/v1/plans` | `account.manage` (in person) | not compared |
+| GET | `/api/v1/plans/{key}/terms/{version}` | `account.manage` (in person) | not compared |
+| GET | `/api/v1/plan-purchases/closing-check` | `account.manage` (in person) | not compared |
+| GET | `/api/v1/plan-purchases/{id}/confirmation` | `account.manage` (in person) | not compared |
+| POST | `/api/v1/plan-purchases/{id}/termination` | `account.manage` (in person) | not compared |
 | GET | `/api/v1/plan-purchases` | `account.manage` (in person) | not compared |
 | POST | `/api/v1/plan-purchases` | `account.manage` (in person) | not compared |
 | POST | `/api/v1/plan-purchases/{id}/checkout` | `account.manage` (in person) | not compared |

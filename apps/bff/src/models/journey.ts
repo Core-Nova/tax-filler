@@ -53,7 +53,7 @@ type Copy = Record<Language, string>;
 
 const TODO_TITLES: Record<'questionnaire' | 'poa' | 'sign', Copy> = {
   questionnaire: { bg: 'Попълнете въпросника', en: 'Fill in the questionnaire' },
-  poa: { bg: 'Подпишете пълномощното', en: 'Sign the power of attorney' },
+  poa: { bg: 'Одобрете пълномощното', en: 'Approve the power of attorney' },
   sign: { bg: 'Подпишете офертата', en: 'Sign the fee proposal' },
 };
 
@@ -168,19 +168,28 @@ export function proposalTodos(
   return { open, signed: items.some((p) => p.status === 'signed') };
 }
 
-/** Powers of attorney out for her signature (`signing`) as `poa` to-dos; `signed` when one is signed or active. */
+/**
+ * Powers of attorney out to her and not approved (`signing`, no approval) as `poa` to-dos; `signed` counts an approved
+ * one (V45: the approval leaves it `signing`), and a signature the firm recorded.
+ */
 export function poaTodos(
   body: unknown,
   language: Language,
 ): { open: PortalTodo[]; signed: boolean } {
   const items = itemsOf(body);
   const open = items
-    .filter((p) => typeof p.id === 'string' && p.status === 'signing')
+    .filter((p) => typeof p.id === 'string' && p.status === 'signing' && !isRow(p.approval))
     .map((p): PortalTodo => ({
       kind: 'poa',
       id: p.id as string,
       title: todoTitle('poa', language),
     }));
-  const signed = items.some((p) => p.status === 'signed' || p.status === 'active');
+  const signed = items.some(
+    (p) =>
+      p.status === 'signed' ||
+      p.status === 'active' ||
+      p.status === 'renewing' ||
+      (p.status === 'signing' && isRow(p.approval)),
+  );
   return { open, signed };
 }

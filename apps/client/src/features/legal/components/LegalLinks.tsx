@@ -5,7 +5,7 @@ import { Tap, Text } from '../../../components/ui';
 import { useColors, useI18n } from '../../../providers';
 import { CookieSettingsLink } from '../../cookieConsent';
 import { space } from '../../../theme/tokens';
-import { LEGAL_DOCUMENTS, type LegalDocumentKey, legalPath } from '../model/documents';
+import { LEGAL_DOCUMENTS, legalPath } from '../model/documents';
 
 const FOOTER_LABEL = {
   terms: 'legal.terms',
@@ -37,7 +37,7 @@ export function LegalLinks() {
         backgroundColor: colors.background,
       }}
     >
-      {LEGAL_DOCUMENTS.map((document: LegalDocumentKey) => (
+      {LEGAL_DOCUMENTS.map((document) => (
         <Tap
           key={document}
           testID={`legal-footer-${document}`}

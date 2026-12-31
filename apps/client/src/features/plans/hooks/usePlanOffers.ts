@@ -3,17 +3,17 @@ import { useCallback } from 'react';
 import { hasStatus } from '../../../api/query/apiError';
 import { useAuth } from '../../../providers';
 import { plansQuery } from '../api/planApi';
-import type { PlanOffer } from '../model/plans';
+import type { PlanOffer, PlanTrader } from '../model/plans';
 
 export type PlanOffersState =
   | { status: 'loading' }
   | { status: 'hidden' }
   | { status: 'error' }
   /** `takesPayment` (V31): a purchase is then paid on the provider's page. */
-  | { status: 'ready'; items: PlanOffer[]; takesPayment: boolean };
+  | { status: 'ready'; items: PlanOffer[]; takesPayment: boolean; trader?: PlanTrader };
 
 function stateOf(query: {
-  data: { items: PlanOffer[]; takesPayment?: boolean } | undefined;
+  data: { items: PlanOffer[]; takesPayment?: boolean; trader?: PlanTrader } | undefined;
   isError: boolean;
   error: unknown;
 }): PlanOffersState {
@@ -22,6 +22,7 @@ function stateOf(query: {
       status: 'ready',
       items: query.data.items,
       takesPayment: query.data.takesPayment === true,
+      ...(query.data.trader ? { trader: query.data.trader } : {}),
     };
   }
   if (!query.isError) return { status: 'loading' };

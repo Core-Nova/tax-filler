@@ -14,7 +14,6 @@ interface PlanCheckoutViewProps {
   offers: PlanOffersState;
   checkout: PlanCheckout;
   onRetry: () => void;
-  onTerms: () => void;
   onBack: () => void;
   /** V31: opens the provider's page for the purchase just made. */
   payment: PlanPaymentFlow;
@@ -119,7 +118,7 @@ function Body(props: Readonly<PlanCheckoutViewProps>) {
     <PlanCheckoutForm
       offers={offers.items}
       checkout={checkout}
-      onTerms={props.onTerms}
+      trader={offers.trader}
       takesPayment={offers.takesPayment}
     />
   );

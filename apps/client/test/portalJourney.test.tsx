@@ -6,7 +6,7 @@ import { ApiError } from '../src/api/client';
 import { JourneyApiContext, type JourneyApi } from '../src/features/journey/api/journeyApi';
 import { NewsConsentSection } from '../src/features/journey/components/NewsConsentSection';
 import { PoaListScreen, PoaScreen } from '../src/features/journey/components/PoaScreens';
-import { canSignPoa, stepPath } from '../src/features/journey/model/journey';
+import { canApprovePoa, stepPath } from '../src/features/journey/model/journey';
 import { setFlagOverride } from '../src/features/flags/useFlag';
 import { HomeScreen } from '../src/features/portal/components/HomeScreen';
 import { targetOf } from '../src/features/portal/model/todos';
@@ -22,13 +22,27 @@ vi.mock('expo-router', () => ({
 }));
 
 const HASH = 'a'.repeat(64);
+const TEXT = {
+  version: '2027-01',
+  governs: 'bg',
+  bg: 'Примерен пълен текст',
+  en: 'Example full text',
+};
+const APPROVAL = {
+  signerName: 'Иван Тестов',
+  approvedAt: '2026-12-09T10:00:00Z',
+  withFullText: true,
+  textVersion: '2027-01',
+  contentHash: HASH,
+  current: true,
+};
 const click = (id: string) => {
   fireEvent.click(dom.getByTestId(id));
 };
 const type = (id: string, value: string) => {
   fireEvent.change(dom.getByTestId(id), { target: { value } });
 };
-const signButton = () => dom.getByTestId<HTMLButtonElement>('poa-sign');
+const approveButton = () => dom.getByTestId<HTMLButtonElement>('poa-approve');
 const problem = (status: number, code: string) => new ApiError(status, code);
 
 type Mocks = { [K in keyof JourneyApi]: Mock };
@@ -37,7 +51,9 @@ function fakeJourney(over: Partial<Mocks> = {}): Mocks {
   return {
     journey: never(),
     poas: never(),
-    signPoa: never(),
+    approvePoa: never(),
+    withdrawPoa: never(),
+    poaCopy: never(),
     newsConsent: never(),
     decideNews: never(),
     ...over,
@@ -49,7 +65,12 @@ const poa = (over: Record<string, unknown> = {}) => ({
   scope: 'tax_authority',
   holderKind: 'firm',
   status: 'signing',
+  text: TEXT,
   contentHash: HASH,
+  approval: null,
+  withdrawnAt: null,
+  canApprove: true,
+  canWithdraw: false,
   ...over,
 });
 const journey = (over: Record<string, unknown> = {}) => ({
@@ -206,83 +227,107 @@ describe('powers of attorney', () => {
     expect(await dom.findByTestId('poa-empty')).toBeTruthy();
   });
 
-  it('starts unticked and unsigned; needs the tick and a name of 2 characters; then signs', async () => {
-    const signed = poa({
-      status: 'signed',
-      signerName: 'Иван Тестов',
-      acceptedAt: '2026-12-22T10:00:00Z',
-    });
+  it('shows the whole text before the approval, starts unticked, then approves what was shown', async () => {
+    const approved = poa({ approval: APPROVAL, canApprove: false, canWithdraw: true });
     const api = fakeJourney({
       poas: vi.fn().mockResolvedValue({ items: [poa()] }),
-      signPoa: vi.fn().mockResolvedValue(signed),
+      approvePoa: vi.fn().mockResolvedValue(approved),
     });
     withApi(api, createElement(PoaScreen, { id: 'p1' }));
     await dom.findByTestId('poa-form');
+    expect(dom.getByTestId('poa-text').textContent).toBe(TEXT.bg);
+    expect(dom.getByTestId('poa-note').textContent).toContain('още не е подпис пред НАП');
+    expect(approveButton().textContent).toBe('Одобрявам текста');
     expect(dom.getByTestId('poa-consent').getAttribute('aria-checked')).toBe('false');
-    expect(signButton().disabled).toBe(true);
+    expect(approveButton().disabled).toBe(true);
     type('poa-signer-name', 'И');
     click('poa-consent');
-    expect(signButton().disabled).toBe(true);
+    expect(approveButton().disabled).toBe(true);
     type('poa-signer-name', 'Иван Тестов');
-    expect(signButton().disabled).toBe(false);
-    click('poa-sign');
+    click('poa-approve');
     await waitFor(() => {
-      expect(api.signPoa).toHaveBeenCalledWith('p1', {
+      expect(api.approvePoa).toHaveBeenCalledWith('p1', {
         consent: true,
         signerName: 'Иван Тестов',
         contentHash: HASH,
       });
     });
-    expect((await dom.findByTestId('poa-signed')).textContent).toContain('Иван Тестов');
+    expect((await dom.findByTestId('poa-approved')).textContent).toContain('Иван Тестов');
     expect(dom.queryByTestId('poa-form')).toBeNull();
+    expect(dom.getByTestId('poa-status').textContent).toBe('одобрено, чака подпис');
+    expect(dom.getByTestId('poa-copy')).toBeTruthy();
+    expect(dom.getByTestId('poa-withdraw')).toBeTruthy();
   });
 
-  it('content_changed is shown as an alert with a reload that reads the list again', async () => {
+  it('withdraws only after saying what it means', async () => {
+    const live = poa({ approval: APPROVAL, canApprove: false, canWithdraw: true });
+    const gone = poa({
+      status: 'revoked',
+      approval: APPROVAL,
+      withdrawnAt: '2026-12-10T10:00:00Z',
+      canApprove: false,
+    });
     const api = fakeJourney({
-      poas: vi.fn().mockResolvedValue({ items: [poa()] }),
-      signPoa: vi.fn().mockRejectedValue(problem(409, 'content_changed')),
+      poas: vi.fn().mockResolvedValue({ items: [live] }),
+      withdrawPoa: vi.fn().mockResolvedValue(gone),
+    });
+    withApi(api, createElement(PoaScreen, { id: 'p1' }));
+    await dom.findByTestId('poa-withdraw');
+    click('poa-withdraw');
+    expect(api.withdrawPoa).not.toHaveBeenCalled();
+    click('poa-withdraw-yes');
+    expect(await dom.findByTestId('poa-withdrawn')).toBeTruthy();
+    expect(dom.getByTestId('poa-status').textContent).toBe('оттеглено');
+    expect(dom.queryByTestId('poa-withdraw')).toBeNull();
+  });
+});
+
+describe('a text that changed, and an old approval', () => {
+  it('content_changed reads the text again and asks again, unticked', async () => {
+    const api = fakeJourney({
+      poas: vi
+        .fn()
+        .mockResolvedValueOnce({ items: [poa()] })
+        .mockResolvedValue({
+          items: [poa({ text: { ...TEXT, bg: 'Нов текст' }, contentHash: 'b'.repeat(64) })],
+        }),
+      approvePoa: vi.fn().mockRejectedValue(problem(409, 'content_changed')),
     });
     withApi(api, createElement(PoaScreen, { id: 'p1' }));
     await dom.findByTestId('poa-form');
     type('poa-signer-name', 'Иван Тестов');
     click('poa-consent');
-    click('poa-sign');
+    click('poa-approve');
     const alert = await dom.findByTestId('poa-problem');
     expect(alert.getAttribute('role')).toBe('alert');
     expect(alert.textContent).toContain('променен');
-    click('poa-reload');
     await waitFor(() => {
-      expect(api.poas).toHaveBeenCalledTimes(2);
+      expect(dom.getByTestId('poa-text').textContent).toBe('Нов текст');
     });
+    expect(dom.getByTestId('poa-consent').getAttribute('aria-checked')).toBe('false');
   });
 
-  it('another failure is plain; a signed one shows no form; an unknown one says missing', async () => {
-    const api = fakeJourney({
-      poas: vi.fn().mockResolvedValue({
-        items: [poa(), poa({ id: 'p2', status: 'active', signerName: 'Иван' })],
-      }),
-      signPoa: vi.fn().mockRejectedValue(problem(502, 'bad_gateway')),
+  it('says when the full text of an old approval was not kept, and an unknown one is missing', async () => {
+    const old = poa({
+      status: 'active',
+      canApprove: false,
+      approval: { ...APPROVAL, withFullText: false, textVersion: null, contentHash: null },
     });
+    const api = fakeJourney({ poas: vi.fn().mockResolvedValue({ items: [old] }) });
     const first = withApi(api, createElement(PoaScreen, { id: 'p1' }));
-    await dom.findByTestId('poa-form');
-    type('poa-signer-name', 'Иван Тестов');
-    click('poa-consent');
-    click('poa-sign');
-    expect((await dom.findByTestId('poa-problem')).textContent).toContain('Не успяхме');
-    first.unmount();
-    const second = withApi(api, createElement(PoaScreen, { id: 'p2' }));
-    await dom.findByTestId('poa-signed');
+    expect((await dom.findByTestId('poa-no-full-text')).textContent).toContain('не е запазен');
+    expect(dom.queryByTestId('poa-copy')).toBeNull();
     expect(dom.queryByTestId('poa-form')).toBeNull();
-    second.unmount();
+    first.unmount();
     withApi(api, createElement(PoaScreen, { id: 'nope' }));
     await dom.findByTestId('poa-missing');
   });
 
   it('the rule: tick, 2 to 120 characters and a hash', () => {
-    expect(canSignPoa('Иван', true, HASH)).toBe(true);
-    expect(canSignPoa('Иван', false, HASH)).toBe(false);
-    expect(canSignPoa(' И ', true, HASH)).toBe(false);
-    expect(canSignPoa('Иван', true, '')).toBe(false);
+    expect(canApprovePoa('Иван', true, HASH)).toBe(true);
+    expect(canApprovePoa('Иван', false, HASH)).toBe(false);
+    expect(canApprovePoa(' И ', true, HASH)).toBe(false);
+    expect(canApprovePoa('Иван', true, '')).toBe(false);
   });
 });
 

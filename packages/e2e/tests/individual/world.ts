@@ -58,6 +58,35 @@ export interface PublicPage {
   version: number;
 }
 
+/** The firm's made-up legal details: a power of attorney, a private person's proposal and the public page need them. */
+export const FIRM_NAME_IN_LAW = 'Примерна Кантора ЕООД';
+
+export async function setLegalDetails(firm: Firm): Promise<void> {
+  const tokens = firm.members.partner.tokens;
+  const path = '/api/firm/v1/settings/legal-details';
+  const read = must(await bffCall(tokens, 'GET', path), 'read the legal details');
+  const version: number = read.body.version ?? 0;
+  must(
+    await bffCall(
+      tokens,
+      'PUT',
+      path,
+      {
+        name: FIRM_NAME_IN_LAW,
+        seat: 'гр. Примерово',
+        address: 'ул. Примерна 1, гр. Примерово',
+        phone: '+359 2 000 0000',
+        email: 'office@kantora.example',
+        registerEntry: 'Търговски регистър, ЕИК 000000000',
+        vatRegistered: false,
+        vatNumber: null,
+      } satisfies Body,
+      version > 0 ? { 'if-match': `"${version}"` } : {},
+    ),
+    'save the legal details',
+  );
+}
+
 /**
  * Switches the firm's public page on and fills it (AF56, AF62): one live service with a default fee, the partner as lead
  * owner and as the member to tell, no power of attorney with the proposal. Through the BFF
@@ -68,6 +97,7 @@ export async function openPublicPage(firm: Firm): Promise<PublicPage | undefined
   const read = await bffCall(partner.tokens, 'GET', '/api/firm/v1/settings/public-page');
   if (read.status === 404) return undefined;
   must(read, 'read the public page settings');
+  await setLegalDetails(firm);
   const service = must(
     await api(
       SVC.practice,
@@ -101,6 +131,7 @@ export async function openPublicPage(firm: Firm): Promise<PublicPage | undefined
         leadOwnerId: partner.userId,
         notifyMemberIds: [partner.userId],
         poaWithProposal: false,
+        privacyUrl: 'https://kantora.example/privacy',
       } satisfies Body,
       version > 0 ? { 'if-match': `"${version}"` } : {},
     ),
@@ -222,20 +253,32 @@ export async function draftAndSendIndividualProposal(
   return draft.body.id as string;
 }
 
-/** She reads the proposal (the first read marks it viewed) and accepts it with a typed signature. */
+/**
+ * She reads the proposal (the first read marks it viewed) and accepts it with a typed signature. A private person
+ * (V44) also quotes the information shown; with `early` she ticks both statements, so the work starts at once.
+ */
 export async function signProposalAsPerson(
   tokens: Tokens,
   clientId: string,
   proposalId: string,
+  { early = true }: { early?: boolean } = {},
 ): Promise<Reply> {
   const read = must(
     await bffCall(tokens, 'GET', `/api/portal/v1/proposals/${proposalId}?client=${clientId}`),
     'read the proposal',
   );
+  const consumer = read.body.consumer;
+  const statements = early
+    ? {
+        expressRequest: { textVersion: consumer?.expressRequest.version },
+        withdrawalAcknowledgement: { textVersion: consumer?.withdrawalAcknowledgement.version },
+      }
+    : {};
   return bffCall(tokens, 'POST', `/api/portal/v1/proposals/${proposalId}/accept`, {
     consent: true,
     signerName: PERSON_NAME,
     contentHash: read.body.contentHash,
+    ...(consumer ? { consumerInformationHash: consumer.informationHash, ...statements } : {}),
   });
 }
 

@@ -6,7 +6,7 @@ import {
   NewsConsentBody,
   NoticesQuery,
   PoaParams,
-  PoaSignBody,
+  PoaApproveBody,
 } from '../schemas/journey.js';
 import type { JourneyService } from '../services/journey.js';
 import type { PortalOutcome } from '../services/portal.js';
@@ -14,6 +14,7 @@ import type { PortalNoticeService } from '../services/portalNotices.js';
 import type { UpstreamResponse } from '../upstream.js';
 import { clientOr, portalCallerOf } from './portalContext.js';
 import { addressHash } from './portalProposals.js';
+import { withoutFirmHold } from '../services/firmHold.js';
 import { invalid, passThrough, problem, upstreamFailure } from './problem.js';
 
 export interface JourneyDeps {
@@ -97,16 +98,30 @@ function registerPoaRoutes(app: FastifyInstance, deps: JourneyDeps) {
     return relayed(req, reply, () => deps.journey.poas(portalCallerOf(req), clientId));
   });
 
-  app.post('/api/portal/v1/poas/:id/sign', async (req, reply) => {
+  app.post('/api/portal/v1/poas/:id/approve', async (req, reply) => {
     const params = PoaParams.safeParse(req.params);
     if (!params.success) return notFound(req, reply);
-    const body = PoaSignBody.safeParse(req.body);
+    const body = PoaApproveBody.safeParse(req.body);
     if (!body.success) return invalid(req, reply);
     if (await off(req, reply, deps, JOURNEY_FLAG)) return reply;
-    const signature = { ...body.data, ipHash: addressHash(params.data.id, req.ip) };
-    return relayed(req, reply, () =>
-      deps.journey.signPoa(portalCallerOf(req), params.data.id, signature),
+    const approval = { ...body.data, ipHash: addressHash(params.data.id, req.ip) };
+    return relayed(req, reply, async () =>
+      withoutFirmHold(await deps.journey.approvePoa(portalCallerOf(req), params.data.id, approval)),
     );
+  });
+
+  app.post('/api/portal/v1/poas/:id/withdraw', async (req, reply) => {
+    const params = PoaParams.safeParse(req.params);
+    if (!params.success) return notFound(req, reply);
+    if (await off(req, reply, deps, JOURNEY_FLAG)) return reply;
+    return relayed(req, reply, () => deps.journey.withdrawPoa(portalCallerOf(req), params.data.id));
+  });
+
+  app.get('/api/portal/v1/poas/:id/copy', async (req, reply) => {
+    const params = PoaParams.safeParse(req.params);
+    if (!params.success) return notFound(req, reply);
+    if (await off(req, reply, deps, JOURNEY_FLAG)) return reply;
+    return relayed(req, reply, () => deps.journey.poaCopy(portalCallerOf(req), params.data.id));
   });
 }
 
@@ -155,7 +170,7 @@ function registerNotices(app: FastifyInstance, deps: JourneyDeps) {
 
 /**
  * The individual client's journey in the portal (AF59, AF61): the stepper and its first task, her powers of attorney and
- * their signing (flag `portal.journey`), her consent to the firm's news, and the Notifications page (flag
+ * their approval (flag `portal.journey`), her consent to the firm's news, and the Notifications page (flag
  * `portal.notices_page`). Register after the portal gate.
  */
 export function registerJourneyRoutes(app: FastifyInstance, deps: JourneyDeps): void {

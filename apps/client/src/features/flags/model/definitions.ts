@@ -31,6 +31,12 @@ export const FLAG_DEFINITIONS = {
       'On wide screens (desktop) the questionnaire shows a whole block of questions per page; off, one question per screen as on a phone',
     removeBy: '2027-06-30',
   },
+  'privacy.draft_delete': {
+    default: false,
+    owner: 'filing',
+    description: 'The person deletes one own draft return with its documents and prepared copies',
+    removeBy: '2027-12-31',
+  },
   'documents.qr_handoff': {
     default: false,
     owner: 'documents',

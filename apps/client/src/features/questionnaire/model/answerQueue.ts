@@ -116,6 +116,11 @@ export class AnswerQueue {
     await this.update((items) => items.filter((p) => !(p.caseId === caseId && p.key === key)));
   }
 
+  /** Forgets every queued answer of one return (it was deleted). */
+  async discardCase(caseId: string): Promise<void> {
+    await this.update((items) => items.filter((p) => p.caseId !== caseId));
+  }
+
   /** Forgets everything (sign-out on a shared device). */
   async clear(): Promise<void> {
     await this.update(() => []);

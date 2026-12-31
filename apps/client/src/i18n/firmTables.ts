@@ -14,6 +14,7 @@ import { statementMatchingMessages } from './statementMatchingMessages';
 import { crmMessages } from './crmMessages';
 import { onboardingMessages } from './onboardingMessages';
 import { dataProtectionMessages } from './dataProtectionMessages';
+import { firmConsumerMessages } from './firmConsumerMessages';
 import { firmExportMessages } from './firmExportMessages';
 import { firmFileMessages } from './firmFileMessages';
 import { firmInboxMessages } from './firmInboxMessages';
@@ -22,6 +23,7 @@ import { firmPhoneMessages } from './firmPhoneMessages';
 import { firmPlannerMessages } from './firmPlannerMessages';
 import { firmProposalMessages } from './firmProposalMessages';
 import { firmRecordsMessages } from './firmRecordsMessages';
+import { invoiceMessages } from './invoiceMessages';
 import { firmStoreMessages } from './firmStoreMessages';
 import { firmDocTypeMessages } from './firmDocTypeMessages';
 import { firmTimerMessages } from './firmTimerMessages';
@@ -51,6 +53,7 @@ export const firmTables = {
     ...firmExportMessages.bg,
     ...templateLibraryMessages.bg,
     ...recurringWorkMessages.bg,
+    ...firmConsumerMessages.bg,
     ...firmInboxMessages.bg,
     ...firmMailMessages.bg,
     ...firmStoreMessages.bg,
@@ -70,6 +73,7 @@ export const firmTables = {
     ...onboardingMessages.bg,
     ...authorityMessages.bg,
     ...firmRecordsMessages.bg,
+    ...invoiceMessages.bg,
     ...quickCreateMessages.bg,
     ...rolesMessages.bg,
     ...serviceCatalogueMessages.bg,
@@ -91,6 +95,7 @@ export const firmTables = {
     ...firmExportMessages.en,
     ...templateLibraryMessages.en,
     ...recurringWorkMessages.en,
+    ...firmConsumerMessages.en,
     ...firmInboxMessages.en,
     ...firmMailMessages.en,
     ...firmStoreMessages.en,
@@ -110,6 +115,7 @@ export const firmTables = {
     ...onboardingMessages.en,
     ...authorityMessages.en,
     ...firmRecordsMessages.en,
+    ...invoiceMessages.en,
     ...quickCreateMessages.en,
     ...rolesMessages.en,
     ...serviceCatalogueMessages.en,

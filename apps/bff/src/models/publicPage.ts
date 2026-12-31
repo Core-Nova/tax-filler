@@ -40,6 +40,8 @@ interface PublicFirmService {
   recurrence: string | null;
   /** The catalogue default fee: a decimal string and its currency, never a float. */
   feeFrom: { amount: string; currency: string } | null;
+  /** V47: the VAT in percent included in `feeFrom`; null: the firm is not VAT registered. */
+  vatRate: string | null;
 }
 
 /** `PublicFirmPage` of bff.yaml: the page as practice-service serves it, field by field. */
@@ -53,6 +55,22 @@ export interface PublicFirmPage {
   services: PublicFirmService[];
   signUpOpen: boolean;
   pageVersion: number;
+  /** V47: who the firm is in law. */
+  trader: Trader;
+  privacyUrl: string | null;
+  privacyText: PageTexts;
+}
+
+/** `ConsumerTrader`: the firm's legal details as the page shows them. */
+interface Trader {
+  name: string;
+  seat: string;
+  address: string;
+  phone: string;
+  email: string;
+  registerEntry: string;
+  vatRegistered: boolean;
+  vatNumber: string | null;
 }
 
 function textsOf(value: unknown): PageTexts {
@@ -79,6 +97,21 @@ function serviceOf(value: unknown): PublicFirmService | undefined {
     description: textOrNull(value.description),
     recurrence: textOrNull(value.recurrence),
     feeFrom: feeOf(value.feeFrom),
+    vatRate: textOrNull(value.vatRate),
+  };
+}
+
+const TRADER_TEXTS = ['name', 'seat', 'address', 'phone', 'email', 'registerEntry'] as const;
+
+/** A page must say who the firm is; without it the answer is malformed. */
+function traderOf(value: unknown): Trader | undefined {
+  if (!isRow(value) || typeof value.vatRegistered !== 'boolean') return undefined;
+  if (TRADER_TEXTS.some((key) => typeof value[key] !== 'string')) return undefined;
+  const text = Object.fromEntries(TRADER_TEXTS.map((key) => [key, value[key]]));
+  return {
+    ...(text as Record<(typeof TRADER_TEXTS)[number], string>),
+    vatRegistered: value.vatRegistered,
+    vatNumber: textOrNull(value.vatNumber),
   };
 }
 
@@ -86,6 +119,8 @@ function serviceOf(value: unknown): PublicFirmService | undefined {
 export function publicPageOf(body: unknown): PublicFirmPage | undefined {
   if (!isRow(body) || typeof body.firmId !== 'string') return undefined;
   if (typeof body.pageVersion !== 'number') return undefined;
+  const trader = traderOf(body.trader);
+  if (!trader) return undefined;
   const services = Array.isArray(body.services) ? body.services : [];
   return {
     firmId: body.firmId,
@@ -97,6 +132,9 @@ export function publicPageOf(body: unknown): PublicFirmPage | undefined {
     services: services.map(serviceOf).filter((s): s is PublicFirmService => s !== undefined),
     signUpOpen: body.signUpOpen === true,
     pageVersion: body.pageVersion,
+    trader,
+    privacyUrl: textOrNull(body.privacyUrl),
+    privacyText: textsOf(body.privacyText),
   };
 }
 

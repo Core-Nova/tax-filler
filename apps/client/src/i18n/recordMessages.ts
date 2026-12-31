@@ -59,6 +59,9 @@ export const recordMessages = {
     'record.conflict.send_accepted':
       'Доставчикът е приел писмото, затова не може да се върне в чернови. Избери „Изпратено е“.',
     'record.conflict.if_match_required': 'Записът трябва да се презареди, преди да се промени.',
+    'record.conflict.clearance_required': 'Първо завърши проверките на кантората за този клиент.',
+    'record.conflict.firm_details_incomplete':
+      'Първо попълни данните на фирмата в „Фирма и профил“.',
     'record.conflict.generic': 'Не успяхме да запазим. Опитай отново.',
     'record.action.approve': 'Одобри',
     'record.action.reject': 'Откажи',
@@ -136,6 +139,9 @@ export const recordMessages = {
     'record.conflict.send_accepted':
       "The provider has taken this e-mail, so it cannot go back to drafts. Choose 'It was sent'.",
     'record.conflict.if_match_required': 'The record must be reloaded before it can change.',
+    'record.conflict.clearance_required': "Finish the firm's checks for this client first.",
+    'record.conflict.firm_details_incomplete':
+      "First complete the firm's details under Firm and profile.",
     'record.conflict.generic': 'We could not save. Try again.',
     'record.action.approve': 'Approve',
     'record.action.reject': 'Reject',

@@ -16,6 +16,12 @@ export const PlanPurchaseBody = z
     termsVersion: z.string().regex(VERSION).optional(),
     expressRequest: TextConsent.optional(),
     withdrawalAcknowledgement: TextConsent.optional(),
+    /** V42: the return a one-return plan is for; billing says `required` or `not_allowed` by the plan's type. */
+    taxYear: z.number().int().min(2000).max(2100).optional(),
+    country: z
+      .string()
+      .regex(/^[A-Z]{2}$/)
+      .optional(),
   })
   .strict()
   .refine((b) => (b.expressRequest === undefined) === (b.withdrawalAcknowledgement === undefined));
@@ -36,6 +42,17 @@ export const PlanWithdrawalBody = z
 
 export const PlanParams = z.object({ id: z.string().uuid() }).strict();
 
+/** `/plans/{key}/terms/{version}` (V42). */
+export const PlanTermsParams = z
+  .object({
+    key: z.string().regex(/^[a-z0-9][a-z0-9_-]{0,59}$/),
+    version: z.string().regex(VERSION),
+  })
+  .strict();
+
+/** `?language=` of the plan's terms and of a stored confirmation; Bulgarian when left out. */
+export const PlanLanguageQuery = z.object({ language: z.enum(['bg', 'en']).optional() }).strict();
+
 export const IdempotencyKeyHeader = z.string().uuid();
 
 /** The checked statement as billing's input (no key is set to `undefined`). */
@@ -55,5 +72,7 @@ export function purchaseInputOf(body: z.infer<typeof PlanPurchaseBody>): PlanPur
     ...(body.withdrawalAcknowledgement
       ? { withdrawalAcknowledgement: body.withdrawalAcknowledgement }
       : {}),
+    ...(body.taxYear === undefined ? {} : { taxYear: body.taxYear }),
+    ...(body.country ? { country: body.country } : {}),
   };
 }

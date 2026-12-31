@@ -87,6 +87,7 @@ describe('authorities model (AF33)', () => {
       entityId: entity.id,
       scope: 'tax_authority',
       holderId: '',
+      holderName: '',
       capabilities: ['filing'],
       expiresOn: '2027-01-31',
     };

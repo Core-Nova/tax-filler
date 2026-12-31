@@ -4,6 +4,10 @@ import type { Failure, Outcome } from '../models/finish.js';
 import type {
   PlanCaller,
   PlanCheckoutLink,
+  PlanClosingCheck,
+  PlanConfirmation,
+  PlanLanguage,
+  PlanTermsText,
   PlanOfferList,
   PlanPurchase,
   PlanPurchaseInput,
@@ -63,6 +67,35 @@ export class PlansService {
   checkout(who: PlanCaller, id: string): Promise<Outcome<PlanCheckoutLink>> {
     // the provider being down is billing's own 503 `provider_unavailable`, relayed so the app can say "try again shortly"
     return this.run(who, () => this.client.checkout(who.token, id), PROVIDER_UNAVAILABLE);
+  }
+
+  /** V42: the plan's own terms at the version sold now. */
+  terms(
+    who: PlanCaller,
+    key: string,
+    version: string,
+    language: PlanLanguage,
+  ): Promise<Outcome<PlanTermsText>> {
+    return this.run(who, () => this.client.terms(who.token, key, version, language));
+  }
+
+  /** V42: the stored confirmation of one purchase; billing answers 404 for another account's. */
+  confirmation(
+    who: PlanCaller,
+    id: string,
+    language: PlanLanguage,
+  ): Promise<Outcome<PlanConfirmation>> {
+    return this.run(who, () => this.client.confirmation(who.token, id, language));
+  }
+
+  /** V42: ends the contract; billing computes the refund. */
+  end(who: PlanCaller, id: string): Promise<Outcome<PlanPurchase>> {
+    return this.run(who, () => this.client.end(who.token, id));
+  }
+
+  /** V42: what still runs or is owed before the account is deleted. */
+  closingCheck(who: PlanCaller): Promise<Outcome<PlanClosingCheck>> {
+    return this.run(who, () => this.client.closingCheck(who.token));
   }
 
   private async run<T>(

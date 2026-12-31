@@ -28,7 +28,8 @@ const money = (value: Money, lang: Language) =>
 
 /** A proposal as one card: amounts regrouped as text from their decimal strings, never as numbers. */
 export function proposalRow(proposal: PortalProposal, lang: Language): ProposalRow {
-  const total = money(proposal.total as Money, lang);
+  // a private person is shown the price with all taxes (V44)
+  const total = money((proposal.consumer?.total ?? proposal.total) as Money, lang);
   return {
     id: proposal.id,
     title: proposal.title ?? proposal.id.slice(0, 8),
@@ -44,6 +45,38 @@ export function proposalRow(proposal: PortalProposal, lang: Language): ProposalR
       ...(line.previousFee ? { previousFee: money(line.previousFee as Money, lang) ?? '' } : {}),
     })),
   };
+}
+
+/** The two early-start ticks go together: both, or neither (V44). */
+export const earlyStartOk = (express: boolean, acknowledged: boolean) => express === acknowledged;
+
+/** What a private person's acceptance adds: the information shown and, with both ticks, the two statements. */
+export function consumerAcceptance(
+  consumer: NonNullable<PortalProposal['consumer']>,
+  early: boolean,
+) {
+  return {
+    consumerInformationHash: consumer.informationHash,
+    ...(early
+      ? {
+          expressRequest: { textVersion: consumer.expressRequest.version },
+          withdrawalAcknowledgement: { textVersion: consumer.withdrawalAcknowledgement.version },
+        }
+      : {}),
+  };
+}
+
+/** The copy key of a refusal to accept or withdraw. */
+export function proposalProblemKey(code: string | null): string | null {
+  const known: Record<string, string> = {
+    content_changed: 'portal.proposals.changed',
+    proposal_expired: 'portal.proposals.expiredNow',
+    consumer_information_missing: 'portal.consumer.missing',
+    withdrawal_period_over: 'portal.consumer.periodOver',
+    unknown_version: 'portal.proposals.changed',
+  };
+  if (!code) return null;
+  return known[code] ?? 'portal.proposals.failed';
 }
 
 /** Whether the accept button may be pressed: the tick, a name of at least two characters, the text version known. */

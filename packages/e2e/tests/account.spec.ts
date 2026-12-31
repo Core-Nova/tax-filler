@@ -6,7 +6,7 @@ import { proceed, startInterview, tick } from './helpers';
 /**
  * M13 and M14 end to end: a new account answers one question, downloads its data (the file holds that
  * answer, the account and no secret), deletes the account with its password, and cannot sign in again.
- * Needs identity, filing, document, submission and notification services and the BFF on the code of
+ * Needs identity, filing, document, submission, notification and admin services and the BFF on the code of
  * this change (the export endpoints), so restart them before running.
  */
 test('answer a question, download my data, delete my account, sign-in fails', async ({
@@ -40,6 +40,7 @@ test('answer a question, download my data, delete my account, sign-in fails', as
     documents: { documents: unknown[] };
     submission: { preparations: unknown[] };
     notifications: { messages: { template: string }[] };
+    support: { requests: unknown[] };
   };
   expect(file.exportVersion).toBe(1);
   expect(file.identity.account.email).toBe(user.email);
@@ -48,6 +49,7 @@ test('answer a question, download my data, delete my account, sign-in fails', as
   expect(file.filing.cases[0]!.answers.S1).toEqual(['employed']);
   expect(file.documents.documents).toEqual([]);
   expect(file.submission.preparations).toEqual([]);
+  expect(file.support.requests).toEqual([]);
   expect(file.notifications.messages.map((m) => m.template)).toContain('verify_email');
   for (const secret of ['password', 'secret', 'hash', 'recovery']) {
     expect(text.toLowerCase()).not.toContain(secret);

@@ -1,4 +1,9 @@
-import type { ExportFile, PartResult } from '../models/account.js';
+import {
+  EXPORT_PARTS,
+  type ExportFile,
+  type ExportPart,
+  type PartResult,
+} from '../models/account.js';
 import { asObject } from './upstreamOutcome.js';
 
 /** Where a prepared return's PDF is served by this BFF (needs the signed-in session). */
@@ -22,8 +27,18 @@ function submissionPart(body: unknown): unknown {
   return { ...part, preparations };
 }
 
-const byName = (results: PartResult[], name: PartResult['part']) =>
-  results.find((r) => r.part === name)?.body;
+/** Parts the BFF changes before they reach the file; every other part is the service's answer as it is. */
+const RESHAPED: Partial<Record<ExportPart, (body: unknown) => unknown>> = {
+  submission: submissionPart,
+};
+
+function sectionsOf(results: PartResult[]): Record<ExportPart, unknown> {
+  const entries = EXPORT_PARTS.map((name) => {
+    const body = results.find((r) => r.part === name)?.body;
+    return [name, RESHAPED[name]?.(body) ?? body];
+  });
+  return Object.fromEntries(entries) as Record<ExportPart, unknown>;
+}
 
 /** The one JSON file: a section per service. A part that was not an object never gets here (the service rejects it). */
 export function assembleExport(
@@ -31,14 +46,5 @@ export function assembleExport(
   userId: string,
   generatedAt: string,
 ): ExportFile {
-  return {
-    exportVersion: 1,
-    generatedAt,
-    userId,
-    identity: byName(results, 'identity'),
-    filing: byName(results, 'filing'),
-    documents: byName(results, 'documents'),
-    submission: submissionPart(byName(results, 'submission')),
-    notifications: byName(results, 'notifications'),
-  };
+  return { exportVersion: 1, generatedAt, userId, ...sectionsOf(results) };
 }

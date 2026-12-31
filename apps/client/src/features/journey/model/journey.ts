@@ -24,16 +24,20 @@ export const stepStateKey = (state: JourneyStep['state']) => `portal.journey.sta
 /** The journey is worth showing when it has its steps; `unavailable` steps are shown as such. */
 export const hasSteps = (journey: PortalJourney) => journey.steps.length > 0;
 
-/** Whether the power of attorney waits for her signature. */
-export const isOpen = (poa: PortalPoa) => poa.status === 'signing';
+/** Whether the text waits for her approval (V45): out to her, not approved yet and complete. */
+export const isOpen = (poa: PortalPoa) => poa.canApprove && poa.text != null;
 
-/** The typed name counts as a signature at 2 to 120 characters and only with the tick and the text's hash. */
-export function canSignPoa(name: string, consent: boolean, contentHash: string): boolean {
+/** The status line: an approval leaves a power `signing`, which reads as approved. */
+export const poaStatusKey = (poa: PortalPoa) =>
+  `portal.poa.status.${poa.status === 'signing' && poa.approval ? 'approved' : poa.status}`;
+
+/** Approving needs the tick, a typed name of 2 to 120 characters and the hash of the text shown. */
+export function canApprovePoa(name: string, consent: boolean, contentHash: string | null): boolean {
   const length = name.trim().length;
-  return consent && length >= 2 && length <= 120 && contentHash !== '';
+  return consent && length >= 2 && length <= 120 && Boolean(contentHash);
 }
 
-/** The copy key of a refused signature. */
+/** The copy key of a refusal. */
 export function poaProblemKey(code: string | null): string | null {
   if (!code) return null;
   if (code === 'content_changed') return 'portal.poa.changed';

@@ -1,11 +1,9 @@
 import { useRouter } from 'expo-router';
 import { toHref } from '../../../platform';
-import { useState } from 'react';
 import { FlatList, View } from 'react-native';
-import { Card, Field, PrimaryButton, SecondaryButton, Tap, Text } from '../../../components/ui';
+import { Card, Tap, Text } from '../../../components/ui';
 import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
-import { AckCheckbox } from '../../finish/components/AckCheckbox';
 import { FirmFrame } from '../../firm/components/FirmParts';
 import { useCopy } from '../../../i18n/useCopy';
 import { usePortal } from '../hooks/PortalProvider';
@@ -17,10 +15,9 @@ import {
 } from '../hooks/useProposals';
 import { FeeLetterView } from '../../feeLetter';
 import { formatDate } from '../../../i18n/dates';
-import { canAccept, proposalRow, type ProposalRow } from '../model/proposals';
-import type { PortalProposal } from '../api/proposalsApi';
-
-const MAX_REASON = 500;
+import { proposalProblemKey, proposalRow, type ProposalRow } from '../model/proposals';
+import { ConsumerContractPanel } from './ConsumerContractPanel';
+import { Respond } from './ProposalRespond';
 
 function Lines({ row }: { row: ProposalRow }) {
   const colors = useColors();
@@ -153,98 +150,17 @@ export function ProposalsScreen() {
   );
 }
 
-function problemKey(code: string | null): string | null {
-  if (!code) return null;
-  if (code === 'content_changed') return 'portal.proposals.changed';
-  if (code === 'proposal_expired') return 'portal.proposals.expiredNow';
-  return 'portal.proposals.failed';
-}
-
-/** The accept and decline forms of an open proposal: the tick, the name typed as the signature, or a reason. */
-function Respond({
-  proposal,
-  busy,
-  onAccept,
-  onDecline,
-}: {
-  proposal: PortalProposal;
-  busy: boolean;
-  onAccept: (name: string, consent: boolean) => void;
-  onDecline: (reason: string) => void;
-}) {
-  const copyOf = useCopy();
-  const [name, setName] = useState('');
-  const [consent, setConsent] = useState(false);
-  const [declining, setDeclining] = useState(false);
-  const [reason, setReason] = useState('');
-  if (declining) {
-    return (
-      <View style={{ gap: space.md }}>
-        <Field
-          testID="decline-reason"
-          label={copyOf('portal.proposals.reason')}
-          value={reason}
-          maxLength={MAX_REASON}
-          multiline
-          onChangeText={setReason}
-        />
-        <PrimaryButton
-          testID="decline-send"
-          label={copyOf('portal.proposals.declineSend')}
-          disabled={busy || reason.trim() === ''}
-          onPress={() => onDecline(reason.trim())}
-        />
-        <SecondaryButton
-          testID="decline-back"
-          label={copyOf('portal.proposals.back')}
-          onPress={() => setDeclining(false)}
-        />
-      </View>
-    );
-  }
-  return (
-    <View style={{ gap: space.md }}>
-      <Field
-        testID="signer-name"
-        label={copyOf('portal.proposals.signerName')}
-        hint={copyOf('portal.proposals.signerHint')}
-        value={name}
-        maxLength={120}
-        autoComplete="name"
-        onChangeText={setName}
-      />
-      <AckCheckbox
-        testID="consent"
-        label={copyOf('portal.proposals.consent')}
-        checked={consent}
-        onToggle={() => setConsent(!consent)}
-      />
-      <PrimaryButton
-        testID="accept"
-        label={copyOf('portal.proposals.accept')}
-        disabled={busy || !canAccept(name, consent, proposal.contentHash)}
-        onPress={() => onAccept(name.trim(), consent)}
-      />
-      <SecondaryButton
-        testID="decline"
-        label={copyOf('portal.proposals.decline')}
-        onPress={() => setDeclining(true)}
-      />
-    </View>
-  );
-}
-
 /** One proposal: the letter, the lines and total, and (while it is open) accepting online or declining with a reason. */
 export function ProposalScreen({ id }: { id: string }) {
   const { lang } = useI18n();
   const copyOf = useCopy();
   const colors = useColors();
-  const { read, busy, problem, accept, decline } = useProposal(id);
+  const { read, busy, problem, accept, decline, withdraw } = useProposal(id);
   const proposal = read.data;
   const row = proposal ? proposalRow(proposal, lang) : undefined;
-  const failure = problemKey(problem);
+  const failure = proposalProblemKey(problem);
   return (
-    <FirmFrame title={copyOf('portal.tab.proposals')}>
+    <FirmFrame scroll title={copyOf('portal.tab.proposals')}>
       {read.isError ? (
         <Text testID="proposal-unavailable">{copyOf('portal.proposals.unavailable')}</Text>
       ) : null}
@@ -257,7 +173,8 @@ export function ProposalScreen({ id }: { id: string }) {
             {copyOf(`portal.proposals.status.${row.status}`)}
           </Text>
           {proposal.letter ? <Text testID="proposal-letter">{proposal.letter}</Text> : null}
-          <Lines row={row} />
+          {/* a private person reads the prices with all taxes in the information below (V44) */}
+          {proposal.consumer ? null : <Lines row={row} />}
           <ProposalFeeLetter id={id} />
           {row.total ? <Text variant="amountLarge">{row.total}</Text> : null}
           {row.validUntil ? (
@@ -283,12 +200,20 @@ export function ProposalScreen({ id }: { id: string }) {
           ) : null}
           {proposal.open ? (
             <Respond
+              key={`${proposal.contentHash ?? ''}|${proposal.consumer?.informationHash ?? ''}`}
               proposal={proposal}
               busy={busy}
-              onAccept={(signerName, consent) =>
-                accept({ consent, signerName, contentHash: proposal.contentHash ?? '' })
-              }
+              onAccept={accept}
               onDecline={decline}
+            />
+          ) : null}
+          {proposal.consumer?.contract ? (
+            <ConsumerContractPanel
+              id={id}
+              consumer={proposal.consumer}
+              contract={proposal.consumer.contract}
+              busy={busy}
+              onWithdraw={withdraw}
             />
           ) : null}
         </View>

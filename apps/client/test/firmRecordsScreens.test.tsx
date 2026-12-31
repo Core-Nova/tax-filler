@@ -369,20 +369,18 @@ const draftInvoice = record({
 });
 
 describe('Invoices and extra work (AF23)', () => {
-  it('shows the number, what is open and the overdue days; a draftInvoice is issued by the server move', async () => {
-    const transition = ok(issued);
+  it('shows the number, what is open and the overdue days; a draft has its issue button', async () => {
     renderFirm(
       <BillingScreen onOpen={open} />,
-      lists({ ...base, invoices: [issued, draftInvoice] }, { transition }),
+      lists({ ...base, invoices: [issued, draftInvoice] }),
     );
     await waitFor(() => dom.getByTestId('invoices-v1'));
     expect(text('invoices-v1')).toContain('0000000012');
     expect(text('invoices-warn-v1')).toContain('Просрочена');
     expect(dom.queryByTestId('pay-v2')).toBeNull();
-    click('move-v2-issue');
-    await waitFor(() =>
-      expect(transition).toHaveBeenCalledWith('invoices', 'v2', 3, { to: 'issued' }),
-    );
+    // issuing needs the client's details, so it has its own form (V50) instead of the plain move
+    expect(dom.queryByTestId('move-v2-issue')).toBeNull();
+    expect(dom.getByTestId('issue-toggle-v2')).toBeTruthy();
   });
 
   it('records a payment: not above what is open, then sent with its body', async () => {
@@ -411,10 +409,10 @@ describe('Invoices and extra work (AF23)', () => {
 
   it('reminds the client and credits with a reason', async () => {
     const remindInvoice = ok(undefined);
-    const transition = ok(issued);
+    const addInvoiceNote = ok(issued);
     renderFirm(
       <BillingScreen onOpen={open} />,
-      lists({ ...base, invoices: [issued] }, { remindInvoice, transition }),
+      lists({ ...base, invoices: [issued] }, { remindInvoice, addInvoiceNote }),
     );
     await waitFor(() => dom.getByTestId('remind-v1'));
     click('remind-v1');
@@ -422,15 +420,24 @@ describe('Invoices and extra work (AF23)', () => {
     await settle();
     expect(dom.queryByTestId('move-v1-credit')).toBeNull();
     click('credit-toggle-v1');
+    click('credit-save-v1');
     click('credit-confirm-v1');
-    expect(transition).not.toHaveBeenCalled();
-    type('confirm-credit-toggle-v1-reason', 'Billed twice');
+    await settle();
+    expect(addInvoiceNote).not.toHaveBeenCalled();
+    type('credit-reason-v1', 'Billed twice');
+    type('credit-party-v1-name', 'Example Client Ltd');
+    click('credit-save-v1');
     click('credit-confirm-v1');
     await waitFor(() =>
-      expect(transition).toHaveBeenCalledWith('invoices', 'v1', 3, {
-        to: 'credited',
-        input: { reason: 'Billed twice' },
-      }),
+      expect(addInvoiceNote).toHaveBeenCalledWith(
+        'v1',
+        3,
+        {
+          kind: 'credit',
+          body: { reason: 'Billed twice', recipient: { name: 'Example Client Ltd' } },
+        },
+        expect.any(String),
+      ),
     );
   });
 

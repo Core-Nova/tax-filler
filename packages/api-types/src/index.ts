@@ -55,6 +55,10 @@ export type Case = Schemas['Case'];
 /** The jurisdictions a person may start a return in, and the default (`GET /api/v1/jurisdictions`, CY17). */
 export type Jurisdictions = Schemas['Jurisdictions'];
 export type LegalDocument = Schemas['LegalDocument'];
+/** The accountant terms and the data processing addendum (V46): what was accepted and what is missing. */
+export type AcceptedDocument = Schemas['AcceptedDocument'];
+export type LegalAcceptance = Schemas['LegalAcceptance'];
+export type LegalAcceptances = Schemas['LegalAcceptances'];
 export type PackUi = Schemas['PackUi'];
 /** One served pack of that list: country, tax year, status, currency and languages. */
 export type PackJurisdiction = Schemas['PackJurisdiction'];

@@ -433,6 +433,7 @@ paths:
       x-permission: none
       x-permission-reason: 'anonymous: starts the sign-in redirect'
       parameters:
+        - { name: confirmation, in: query, required: false, description: 'V42: after sign-in return to `/account?confirmation=<id>`, the stored confirmation of a plan purchase; anything but a UUID is ignored', schema: { type: string, format: uuid } }
         - name: ui_locales
           in: query
           required: false
@@ -1043,6 +1044,41 @@ paths:
         '503': { $ref: '#/components/responses/SessionRefreshBusy' }
         '404': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
+    delete:
+      tags: [cases]
+      operationId: deleteCase
+      summary: Delete one own draft return for good (V49)
+      description: |
+        filing-service `DELETE /v1/cases/{id}` with the caller's own token and the `If-Match` sent here. The taxpayer
+        **in person** only: a session that acts for a client is refused by the BFF itself (403
+        `owner_in_person_required`, nothing called), as for consents and paid plans. Flag `privacy.draft_delete` is
+        filing-service's to read (off: 404 `not_found`). The documents and prepared copies of the case are deleted too;
+        nothing can be restored. A repeated call answers 404 `case_not_found`: after a lost answer the case is deleted.
+      security:
+        - sessionCookie: []
+        - bearer: []
+      x-permission: case.manage
+      parameters:
+        - { $ref: '#/components/parameters/CaseId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+        - { $ref: '#/components/parameters/CsrfToken' }
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409':
+          description: '`case_not_deletable`, `case_held_by_workspace` or `case_changed`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503':
+          description: '`audit_unavailable`: nothing was deleted (or `session_refresh_busy`)'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '504': { $ref: '#/components/responses/Problem' }
   /api/v1/cases/{id}/interview:
     get:
       tags: [cases]
@@ -3409,7 +3445,9 @@ paths:
       description: |
         Passed on to identity-service `POST /v1/users/me/accountant-profile`. Each submission waits for staff as
         `pending`; a verified or suspended profile is 409 `accountant_profile_locked`. Values are trimmed; an empty
-        registration number is sent as null. Nothing typed here is logged.
+        registration number is sent as null. Nothing typed here is logged. V46: the first submission needs `acceptances`
+        with the accountant terms (400 `terms_not_accepted`, `unknown_document`; 409 `outdated_version`). 403
+        `owner_in_person_required` while the session acts for a client.
       security:
         - sessionCookie: []
         - bearer: []
@@ -3427,6 +3465,11 @@ paths:
               properties:
                 displayName: { type: string, minLength: 1, maxLength: 120 }
                 registrationNumber: { type: [string, 'null'], maxLength: 40 }
+                acceptances:
+                  type: array
+                  maxItems: 5
+                  description: V46, the accountant terms (`accountant-terms`) at the version shown; needed while none is on record
+                  items: { $ref: '#/components/schemas/AcceptedDocument' }
       responses:
         '200':
           description: The profile as stored
@@ -3436,6 +3479,58 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/v1/accountant/profile/acceptances:
+    get:
+      tags: [account]
+      operationId: getAccountantAcceptances
+      summary: Whether I accepted the accountant terms (V46)
+      description: |
+        Passed on from identity-service `GET /v1/users/me/accountant-profile/acceptances`. 404
+        `accountant_profile_not_found` before the first request; 403 `owner_in_person_required` while acting.
+      security:
+        - sessionCookie: []
+        - bearer: []
+      x-permission: account.manage
+      responses:
+        '200':
+          description: The accountant terms with the newest acceptance
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LegalAcceptances' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [account]
+      operationId: acceptAccountantTerms
+      summary: Accept the accountant terms for myself (V46)
+      description: |
+        Passed on to identity-service. Codes: 400 `validation_failed`, `terms_not_accepted`, `unknown_document`; 409
+        `outdated_version`; 404 `accountant_profile_not_found`; 403 `owner_in_person_required` while acting.
+      security:
+        - sessionCookie: []
+        - bearer: []
+      x-permission: account.manage
+      parameters:
+        - { $ref: '#/components/parameters/CsrfToken' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LegalAcceptanceRequest' }
+      responses:
+        '200':
+          description: The accountant terms with the newest acceptance
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LegalAcceptances' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
   /api/v1/me/tier:
@@ -3467,7 +3562,7 @@ paths:
       description: |
         Passed on to identity-service `POST /v1/users/me/tier/upgrade`: the accountant profile request, `pending` until
         staff approve it (the tier stays `personal` until then). 409 `accountant_profile_locked` for a verified or a
-        staff-suspended profile. Values are trimmed; an empty registration number is sent as null. Nothing typed here is
+        staff-suspended profile. V46: `acceptances` as on the profile submission, with the same codes. Values are trimmed; an empty registration number is sent as null. Nothing typed here is
         logged.
       security:
         - sessionCookie: []
@@ -3486,6 +3581,11 @@ paths:
               properties:
                 displayName: { type: string, minLength: 1, maxLength: 120 }
                 registrationNumber: { type: [string, 'null'], maxLength: 40 }
+                acceptances:
+                  type: array
+                  maxItems: 5
+                  description: V46, the accountant terms (`accountant-terms`) at the version shown; needed while none is on record
+                  items: { $ref: '#/components/schemas/AcceptedDocument' }
       responses:
         '200':
           description: The tier with the request as stored
@@ -3779,7 +3879,7 @@ paths:
       operationId: exportMyData
       summary: Download everything stored about the caller as one JSON file (GDPR art. 15 and 20)
       description: |
-        The BFF asks identity, filing, document, submission and notification services for their owner-only
+        The BFF asks identity, filing, document, submission, notification, admin (support) and billing services for their owner-only
         `GET /v1/users/me/export` with the caller's own token, all at once, and joins the answers (see
         `contracts/events/export.md`). **All or nothing**: when any part cannot answer, there is no file; the
         answer is 502 `export_incomplete` with `parts` naming the services that failed. A delegated token is
@@ -3796,6 +3896,7 @@ paths:
           description: The file, as an attachment named `taxfiller-export-<date>.json`
           headers:
             Content-Disposition: { schema: { type: string }, description: 'attachment; filename="taxfiller-export-2026-11-24.json"' }
+            X-Export-Short: { schema: { type: string, enum: ['true'] }, description: 'Sent only when the documents part says `complete: false`: the file does not hold everything for every document' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/AccountExportFile' }
@@ -3811,7 +3912,7 @@ paths:
                   - { $ref: '#/components/schemas/Problem' }
                   - type: object
                     properties:
-                      parts: { type: array, items: { type: string, enum: [identity, filing, documents, submission, notifications] } }
+                      parts: { type: array, items: { type: string, enum: [identity, filing, documents, submission, notifications, support, billing] } }
   /api/v1/account/data-access:
     get:
       tags: [account]
@@ -3873,6 +3974,118 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '504': { $ref: '#/components/responses/Problem' }
+  /api/v1/plans/{key}/terms/{version}:
+    get:
+      tags: [plans]
+      operationId: getPlanTerms
+      summary: The plan's own terms at the version sold (V42)
+      description: |
+        billing-service's terms of a plan on offer; another plan or version is 404. Same flag (`billing.withdrawal`, off: 404 `not_found`) and in-person rule as the list
+        (403 `owner_in_person_required` while acting for a client). `Cache-Control: no-store`.
+      security:
+        - sessionCookie: []
+        - bearer: []
+      x-permission: account.manage
+      parameters:
+        - { name: key, in: path, required: true, schema: { type: string } }
+        - { name: version, in: path, required: true, schema: { type: string } }
+        - { name: language, in: query, required: false, schema: { type: string, enum: [bg, en] } }
+      responses:
+        '200':
+          description: The plan's own terms at the version sold (V42)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlanTermsText' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '504': { $ref: '#/components/responses/Problem' }
+  /api/v1/plan-purchases/closing-check:
+    get:
+      tags: [plans]
+      operationId: checkPlansBeforeClosing
+      summary: What still runs or is owed before the account is deleted (V42)
+      description: |
+        billing-service's closing check; deleting is never held back by it. Same flag (`billing.withdrawal`, off: 404 `not_found`) and in-person rule as the list
+        (403 `owner_in_person_required` while acting for a client). `Cache-Control: no-store`.
+      security:
+        - sessionCookie: []
+        - bearer: []
+      x-permission: account.manage
+      responses:
+        '200':
+          description: What still runs or is owed before the account is deleted (V42)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlanClosingCheck' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '504': { $ref: '#/components/responses/Problem' }
+  /api/v1/plan-purchases/{id}/confirmation:
+    get:
+      tags: [plans]
+      operationId: getPlanConfirmation
+      summary: The stored confirmation of the contract (V42)
+      description: |
+        billing-service's confirmation as stored when the contract was made; another account's is 404. Same flag (`billing.withdrawal`, off: 404 `not_found`) and in-person rule as the list
+        (403 `owner_in_person_required` while acting for a client). `Cache-Control: no-store`.
+      security:
+        - sessionCookie: []
+        - bearer: []
+      x-permission: account.manage
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - { name: language, in: query, required: false, schema: { type: string, enum: [bg, en] } }
+      responses:
+        '200':
+          description: The stored confirmation of the contract (V42)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlanConfirmation' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '504': { $ref: '#/components/responses/Problem' }
+  /api/v1/plan-purchases/{id}/termination:
+    post:
+      tags: [plans]
+      operationId: endPlanContract
+      summary: End the contract of a paid plan (V42)
+      description: |
+        billing-service ends the contract and computes the refund; no body. Ending again answers the first ending; 409 `plan_withdrawn` when withdrawn from before. Same flag (`billing.withdrawal`, off: 404 `not_found`) and in-person rule as the list
+        (403 `owner_in_person_required` while acting for a client). `Cache-Control: no-store`.
+      security:
+        - sessionCookie: []
+        - bearer: []
+      x-permission: account.manage
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: End the contract of a paid plan (V42)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlanPurchase' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
         '504': { $ref: '#/components/responses/Problem' }
   /api/v1/plan-purchases:
@@ -6586,13 +6799,26 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
   schemas:
+    FirmTrader:
+      type: object
+      description: 'V47: who the firm is in law'
+      required: [name, seat, address, phone, email, registerEntry, vatRegistered, vatNumber]
+      properties:
+        name: { type: string }
+        seat: { type: string }
+        address: { type: string }
+        phone: { type: string }
+        email: { type: string }
+        registerEntry: { type: string }
+        vatRegistered: { type: boolean }
+        vatNumber: { type: [string, 'null'] }
     FirmPageTexts:
       type: object
       description: 'AF56: a firm text per language (`bg`, `en`), at most 2000 characters each'
       additionalProperties: { type: string, maxLength: 2000 }
     PublicFirmService:
       type: object
-      required: [key, name, description, recurrence, feeFrom]
+      required: [key, name, description, recurrence, feeFrom, vatRate]
       properties:
         key: { type: string }
         name: { type: string }
@@ -6607,10 +6833,11 @@ components:
                 amount: { type: string, pattern: '^-?[0-9]+(\.[0-9]+)?$', description: Decimal string }
                 currency: { type: string }
             - { type: 'null' }
+        vatRate: { type: [string, 'null'], description: 'V47: the VAT in percent included in `feeFrom`; null: the firm is not VAT registered' }
     PublicFirmPage:
       type: object
       description: "AF56: a firm's open public page; no client data"
-      required: [firmId, name, logoUrl, accent, intro, howItWorks, services, signUpOpen, pageVersion]
+      required: [firmId, name, logoUrl, accent, intro, howItWorks, services, signUpOpen, pageVersion, trader, privacyUrl, privacyText]
       properties:
         firmId: { type: string, format: uuid }
         name: { type: [string, 'null'], description: "The firm's display name from its portal branding" }
@@ -6621,6 +6848,9 @@ components:
         services: { type: array, items: { $ref: '#/components/schemas/PublicFirmService' } }
         signUpOpen: { type: boolean }
         pageVersion: { type: integer, minimum: 1 }
+        trader: { $ref: '#/components/schemas/FirmTrader' }
+        privacyUrl: { type: [string, 'null'], description: 'V47: the firm''s privacy information' }
+        privacyText: { $ref: '#/components/schemas/FirmPageTexts' }
     FirmSignUpRequest:
       type: object
       additionalProperties: false
@@ -6707,6 +6937,46 @@ components:
         downgradeBlockedBy:
           type: [string, 'null']
           enum: [downgrade_blocked_active_grants, downgrade_blocked_firm_partner, null]
+    AcceptedDocument:
+      type: object
+      additionalProperties: false
+      required: [document, version]
+      properties:
+        document: { type: string, minLength: 1, maxLength: 40, description: '`accountant-terms` or `data-processing-addendum`' }
+        version: { type: string, minLength: 1, maxLength: 40, description: The version the person was shown }
+    LegalAcceptanceRequest:
+      type: object
+      additionalProperties: false
+      required: [acceptances]
+      properties:
+        acceptances:
+          type: array
+          minItems: 1
+          maxItems: 5
+          items: { $ref: '#/components/schemas/AcceptedDocument' }
+    LegalAcceptance:
+      type: object
+      description: identity `LegalAcceptance` (V46)
+      required: [document, currentVersion, effectiveDate, appliesOn, material, changes, acceptedVersion, acceptedAt, acceptedBy, requiresAcceptance]
+      properties:
+        document: { type: string }
+        currentVersion: { type: string }
+        effectiveDate: { type: [string, 'null'], format: date }
+        appliesOn: { type: [string, 'null'], format: date }
+        material: { type: boolean }
+        changes: { type: object, additionalProperties: { type: string }, description: What changed, per language }
+        acceptedVersion: { type: [string, 'null'] }
+        acceptedAt: { type: [string, 'null'], format: date-time }
+        acceptedBy: { type: [string, 'null'], description: Account id of the person who accepted }
+        requiresAcceptance: { type: boolean }
+    LegalAcceptances:
+      type: object
+      required: [requiresAcceptance, documents]
+      properties:
+        requiresAcceptance: { type: boolean }
+        documents:
+          type: array
+          items: { $ref: '#/components/schemas/LegalAcceptance' }
     AccountantProfile:
       type: object
       description: identity `AccountantProfile` (N01)
@@ -6881,6 +7151,8 @@ components:
         termsVersion: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9.-]{0,31}$', description: "The `termsVersion` of the plan the person was shown (`PlanOffer`); another one than the plan's current one is 409 `plan_terms_changed`", example: '2026-12' }
         expressRequest: { $ref: '#/components/schemas/PlanTextConsent' }
         withdrawalAcknowledgement: { $ref: '#/components/schemas/PlanTextConsent' }
+        taxYear: { type: integer, minimum: 2000, maximum: 2100, description: 'V42: with a `one_return` plan the tax year of the return (400 `required` without it); with a plan for a term 400 `not_allowed`' }
+        country: { type: string, pattern: '^[A-Z]{2}$', description: 'V42: with `taxYear`, the country of that return' }
     PlanWithdrawalInput:
       type: object
       required: [statementVersion]
@@ -6927,7 +7199,7 @@ components:
         id: { type: string, format: uuid }
         planKey: { type: string }
         price: { $ref: '#/components/schemas/PlanMoney' }
-        status: { type: string, description: '`active` or `withdrawn` (an open enum)', example: active }
+        status: { type: string, description: '`active`, `withdrawn` or `ended` (V42; an open enum)', example: active }
         concludedAt: { type: string, format: date-time, description: When the contract was made }
         withdrawalEndsAt: { type: string, format: date-time, description: 'The withdrawal period ends at this instant (exclusive) `[verify]`' }
         serviceStartsAt: { type: string, format: date-time }
@@ -6937,6 +7209,59 @@ components:
         termsVersion: { type: string, description: "The version of the plan's terms the purchase was made under (absent on purchases before V31)" }
         performedAt: { type: string, format: date-time, description: 'When the service was performed in full, once that moment has come; with an early start the right of withdrawal ended then `[verify]`' }
         payment: { $ref: '#/components/schemas/PlanPayment' }
+        type: { type: string, description: 'V42: `term` or `one_return` (an open enum)', example: term }
+        taxYear: { type: integer, description: 'V42: the tax year of the return a one-return plan covers' }
+        country: { type: string, description: 'V42: the country of that return' }
+        canEnd: { type: boolean, description: 'V42: active and not performed in full: the contract may be ended early' }
+        ending: { $ref: '#/components/schemas/PlanEnding' }
+    PlanEnding:
+      type: object
+      description: The contract ended early (V42), the refund it gives and where paying it back stands
+      required: [endedAt, refund]
+      properties:
+        endedAt: { type: string, format: date-time }
+        refund: { $ref: '#/components/schemas/PlanMoney' }
+        refundStatus: { type: string, description: '`owed`, `paid` or `failed` (an open enum); absent when nothing comes back' }
+        refundPaidAt: { type: string, format: date-time }
+    PlanClosingItem:
+      type: object
+      required: [id, planKey, status, canWithdraw, canEnd, withdrawalEndsAt, refundWaiting]
+      properties:
+        id: { type: string, format: uuid }
+        planKey: { type: string }
+        status: { type: string }
+        canWithdraw: { type: boolean }
+        canEnd: { type: boolean }
+        withdrawalEndsAt: { type: string, format: date-time }
+        refundIfWithdrawn: { $ref: '#/components/schemas/PlanMoney', description: With `canWithdraw` }
+        refundIfEnded: { $ref: '#/components/schemas/PlanMoney', description: With `canEnd` }
+        refundWaiting: { type: boolean, description: A refund is owed and not paid back yet }
+    PlanClosingCheck:
+      type: object
+      required: [items, activePlans, refundWaiting]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/PlanClosingItem' }
+        activePlans: { type: boolean }
+        refundWaiting: { type: boolean }
+    PlanConfirmation:
+      type: object
+      required: [purchaseId, createdAt, language, fileName, text]
+      properties:
+        purchaseId: { type: string, format: uuid }
+        createdAt: { type: string, format: date-time }
+        language: { type: string }
+        fileName: { type: string, description: A name to save it under }
+        text: { type: string, description: Plain text }
+    PlanTermsText:
+      type: object
+      required: [planKey, termsVersion, language, text]
+      properties:
+        planKey: { type: string }
+        termsVersion: { type: string }
+        language: { type: string }
+        text: { type: string, description: Plain text }
     PlanPayment:
       type: object
       description: Where paying for the purchase through the payment provider stands (V31); absent when billing takes no payment
@@ -6967,6 +7292,33 @@ components:
         price: { $ref: '#/components/schemas/PlanMoney' }
         termDays: { type: integer, format: int64, minimum: 1, maximum: 3660, description: 'The term the price covers, in days' }
         termsVersion: { type: string, description: "The version of the plan's terms the checkout shows (sent back as `termsVersion` when buying)", example: '2026-12' }
+        type: { type: string, description: 'V42, always sent: `term` or `one_return` (then `taxYear` and `country` are needed to buy)' }
+        renews: { type: boolean, description: 'V42, always sent: false' }
+        priceIncludesVat: { type: boolean, description: 'V42, always sent: true' }
+        texts:
+          type: object
+          description: 'V42, always sent: what the buyer must be told, by language (`bg`, `en`)'
+          additionalProperties: { $ref: '#/components/schemas/PlanOfferTexts' }
+    PlanOfferTexts:
+      type: object
+      required: [name, includes, vatStatement, termStatement]
+      properties:
+        name: { type: string }
+        includes:
+          type: array
+          items: { type: string }
+        vatStatement: { type: string }
+        termStatement: { type: string }
+    PlanTrader:
+      type: object
+      required: [name, address, registrationNumber, email, phone]
+      properties:
+        name: { type: string }
+        address: { type: string }
+        registrationNumber: { type: string }
+        email: { type: string }
+        phone: { type: string }
+        vatNumber: { type: string, description: Only when registered for VAT }
     PlanOfferList:
       type: object
       required: [items]
@@ -6975,6 +7327,7 @@ components:
           type: array
           items: { $ref: '#/components/schemas/PlanOffer' }
         takesPayment: { type: boolean, description: "V31: a purchase is then paid on the payment provider's page (`POST .../plan-purchases/{id}/checkout`); false while purchases are only recorded" }
+        trader: { $ref: '#/components/schemas/PlanTrader' }
     DataAccessPage:
       type: object
       required: [items, nextCursor]
@@ -7003,7 +7356,7 @@ components:
         result: { type: string, enum: [allow, deny] }
     AccountExportFile:
       type: object
-      required: [exportVersion, generatedAt, userId, identity, filing, documents, submission, notifications]
+      required: [exportVersion, generatedAt, userId, identity, filing, documents, submission, notifications, support, billing]
       properties:
         exportVersion: { type: integer, enum: [1] }
         generatedAt: { type: string, format: date-time }
@@ -7013,6 +7366,8 @@ components:
         documents: { type: object, description: 'document-service `GET /v1/users/me/export`' }
         submission: { type: object, description: 'submission-service `GET /v1/users/me/export`, with `pdfLink` instead of `pdfPath`' }
         notifications: { type: object, description: 'notification-service `GET /v1/users/me/export`' }
+        support: { type: object, description: 'admin-service `GET /v1/users/me/export`: the person''s support requests and the answers to them' }
+        billing: { type: object, description: 'billing-service `GET /v1/users/me/export`: every paid plan purchase of the person' }
     Problem:
       type: object
       required: [type, title, status, code]

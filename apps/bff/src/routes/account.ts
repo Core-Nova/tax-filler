@@ -253,7 +253,9 @@ function registerExportRoute(app: FastifyInstance, { export: exporter }: Account
       req.log.warn({ userId: req.auth.userId, parts: outcome.parts }, 'account data export failed');
       return send(req, reply, outcome);
     }
-    const { file, fileName } = outcome.value;
+    const { file, fileName, short } = outcome.value;
+    // the app says so without reading the file: it can be 20 MB
+    if (short) reply.header('x-export-short', 'true');
     return reply
       .code(200)
       .header('cache-control', 'no-store')

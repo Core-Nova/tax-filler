@@ -42,6 +42,7 @@ import { HttpDocumentTypesClient } from './clients/documentTypes.js';
 import { HttpObligationsClient } from './clients/obligations.js';
 import { HttpAdvanceTaxClient } from './clients/advanceTax.js';
 import { HttpPackUiClient } from './clients/packUi.js';
+import { HttpCaseDeletionClient } from './clients/caseDeletion.js';
 import { HttpCaseHistoryClient } from './clients/caseHistory.js';
 import { HttpCorrectionsClient } from './clients/corrections.js';
 import { HttpDocumentRequestClient } from './clients/documentRequests.js';
@@ -82,6 +83,7 @@ import { ObligationsService } from './services/obligations.js';
 import { AdvanceTaxService } from './services/advanceTax.js';
 import { PackUiService } from './services/packUi.js';
 import { ApprovalService } from './services/approval.js';
+import { CaseDeletionService } from './services/caseDeletion.js';
 import { CaseHistoryService } from './services/caseHistory.js';
 import { CorrectionService } from './services/corrections.js';
 import { DocumentRequestService } from './services/documentRequests.js';
@@ -241,6 +243,7 @@ const app = await buildApp({
   brokerImport: new HttpBrokerImportClient(config.DOCUMENT_URL, config.FILING_URL),
   caseHistory: new CaseHistoryService(new HttpCaseHistoryClient(config.FILING_URL)),
   corrections: new CorrectionService(new HttpCorrectionsClient(config.FILING_URL)),
+  caseDeletion: new CaseDeletionService(new HttpCaseDeletionClient(config.FILING_URL)),
   accountantProfile: new AccountantProfileService(
     new HttpAccountantClient(config.IDENTITY_INTERNAL_URL),
   ),
@@ -256,6 +259,8 @@ const app = await buildApp({
         documents: config.DOCUMENT_URL,
         submission: config.SUBMISSION_URL,
         notifications: config.NOTIFICATION_URL,
+        support: config.ADMIN_URL,
+        billing: config.BILLING_URL,
       }),
       limiter,
       { limit: config.EXPORT_RATE_LIMIT, windowSeconds: config.EXPORT_RATE_WINDOW_SECONDS },

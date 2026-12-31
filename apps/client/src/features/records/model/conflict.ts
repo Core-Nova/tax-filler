@@ -15,6 +15,8 @@ const KNOWN = [
   'send_needs_check',
   'send_in_progress',
   'send_accepted',
+  'clearance_required',
+  'firm_details_incomplete',
 ];
 
 /** Copy for a 409 or 428 answer; anything else gets a generic line. */

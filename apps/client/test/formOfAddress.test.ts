@@ -16,7 +16,11 @@ const isPolite = (text: string) =>
     .some((word) => POLITE.has(word));
 
 /** Texts that keep the polite form: an example of a letter to a client and the label the law gives the button. */
-const LETTERS = new Set(['firm.tpl.bodyHint', 'plans.withdraw.open']);
+const LETTERS = new Set([
+  'firm.tpl.bodyHint',
+  'plans.withdraw.open',
+  'portal.consumer.withdrawStart',
+]);
 
 describe('the form of address of the Bulgarian texts (SKILL.md, "Copy")', () => {
   it('knows a polite word when it sees one', () => {

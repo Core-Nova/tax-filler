@@ -150,6 +150,16 @@ function portalRoute(rest: string[], query: URLSearchParams): string | null {
   }
 }
 
+/** The links of the notices to a person's own account (O05, V42): the account, a confirmation, the settings. */
+function accountRoute(rest: string[], query: URLSearchParams): string | null {
+  if (rest.join('/') === 'notifications') return '/account/notifications';
+  if (rest.length > 0) return null;
+  const confirmation = query.get('confirmation');
+  return confirmation && UUID.test(confirmation)
+    ? `/account?confirmation=${confirmation}`
+    : '/account';
+}
+
 /**
  * The app route for an address, or null when the address is not one of this app's. The accepted
  * paths: firm records and areas, portal areas, delegation invitations, firm and portal invitations
@@ -176,12 +186,7 @@ export function resolveLink(raw: string): string | null {
         : null;
     }
     case 'account':
-      // The links of the notices to a person's own account (O05): the account, and its notification settings.
-      return rest.length === 0
-        ? '/account'
-        : rest.join('/') === 'notifications'
-          ? '/account/notifications'
-          : null;
+      return accountRoute(rest, query);
     case 'approval':
       return rest.length === 0 ? '/approval' : null;
     case 'return':
