@@ -89,7 +89,8 @@ class PracticeConfig {
         events: EngagementEvents,
         activation: ClientActivation,
         holds: ConsumerHolds,
-    ): EngagementEffects = EngagementEffects(events, activation, holds)
+        gate: AmlGate,
+    ): EngagementEffects = EngagementEffects(events, activation, holds, gate)
 
     @Bean
     fun clientActivation(

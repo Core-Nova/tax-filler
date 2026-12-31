@@ -24,6 +24,13 @@ class ValidationFailedException(
     constructor(field: String, code: String) : this(listOf(FieldProblem(field, code)))
 }
 
+/**
+ * 409 `clearance_required` (V47): the firm's own check of this client is not finished, so no proposal is sent and no work
+ * starts. Only a member ever gets it; it does not say what the check is or how it stands.
+ */
+class ClearanceRequiredException :
+    ProblemException(HttpStatus.CONFLICT, "clearance_required", "Finish the firm's checks for this client first")
+
 /** 401 `invalid_signature`: an e-signature callback that is not signed with the provider's key. */
 class InvalidSignatureException : ProblemException(HttpStatus.UNAUTHORIZED, "invalid_signature", "The callback signature is not valid")
 

@@ -46,13 +46,15 @@ abstract class JourneyTestBase : PracticeTestBase() {
     /** The tokenless read of the page at [slug]. */
     protected fun publicPage(slug: String): Answer = read(mvc.get("/v1/public/firms/$slug").andReturn().response)
 
-    /** A firm's open page with [services] and the given settings; answers the page. */
+    /** A firm's open page with [services] and the given settings; answers the page. V47: the firm says who it is first. */
     protected fun openPage(
         who: Member,
         services: List<String>,
         extra: Map<String, Any?> = emptyMap(),
     ): Answer {
-        val body = mapOf("enabled" to true, "slug" to slugFor(who.firm), "serviceIds" to services) + extra
+        if (get("firm-legal-details", who).body!!["version"].asInt() == 0) check(putDetails(who, details()).status == 200)
+        val page = mapOf("enabled" to true, "slug" to slugFor(who.firm), "serviceIds" to services, "privacyUrl" to PRIVACY_URL)
+        val body = page + extra
         return putPage(who, body).also { check(it.status == 200) { "page not saved: ${it.body}" } }
     }
 
@@ -86,6 +88,10 @@ abstract class JourneyTestBase : PracticeTestBase() {
             "registerEntry" to "Example Register 000000000",
             "vatRegistered" to false,
         )
+
+    /** The body of an open page without services: its address and the firm's privacy information (V47). */
+    protected fun plainPage(firm: String): Map<String, Any?> =
+        mapOf("enabled" to true, "slug" to slugFor(firm), "privacyUrl" to PRIVACY_URL)
 
     /** A live catalogue service with a default fee. */
     protected fun pricedService(
@@ -195,4 +201,8 @@ abstract class JourneyTestBase : PracticeTestBase() {
                 }.andReturn()
                 .response,
         )
+
+    private companion object {
+        const val PRIVACY_URL = "https://ledger.example.test/privacy"
+    }
 }

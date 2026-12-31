@@ -885,6 +885,24 @@ notices:
         body: 'The client did not ask for an early start. The engagements and jobs are made when the withdrawal period ends.',
       }
 
+  # V47: signed while the firm's own check of the client is not finished. To members only; the client is told nothing.
+  practice.proposal.start_held:
+    audience: member
+    updates: clients
+    label: { bg: 'Подписано предложение чака проверка', en: 'Signed proposal waits for a check' }
+    channels: { in_app: true, push: false, email: true }
+    link: /firm/proposals/{proposalId}
+    bg:
+      {
+        title: 'Подписано предложение чака ваша проверка',
+        body: 'Работата започва, когато вътрешната проверка на клиента завърши. Не я обсъждайте с клиента.',
+      }
+    en:
+      {
+        title: 'A signed proposal waits for your check',
+        body: "The work starts when the firm's internal check of the client is done. Do not discuss it with the client.",
+      }
+
   practice.proposal.consumer_withdrawn:
     audience: member
     updates: clients

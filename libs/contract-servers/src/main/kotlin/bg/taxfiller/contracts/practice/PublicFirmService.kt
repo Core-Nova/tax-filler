@@ -11,5 +11,6 @@ data class PublicFirmService(
     val name: String,
     val description: String? = null,
     val recurrence: String? = null,
+    val vatRate: String?,
     val feeFrom: Money? = null,
 )

@@ -13,18 +13,18 @@ import bg.taxfiller.practice.event.PortalJoinListener
 import bg.taxfiller.practice.event.SelfSignupListener
 import bg.taxfiller.practice.repository.AmlClearances
 import bg.taxfiller.practice.repository.MemberDirectory
-import bg.taxfiller.practice.service.AmlApprovalService
+import bg.taxfiller.practice.service.AmlClearanceService
 import bg.taxfiller.practice.service.ClientActivation
 import bg.taxfiller.practice.service.FirmTransactions
 import bg.taxfiller.practice.service.MemberRoleSync
 import bg.taxfiller.practice.service.MemberRoles
 import bg.taxfiller.practice.service.MemberStatusService
+import bg.taxfiller.practice.service.WaitingWork
 import bg.taxfiller.records.AccessProjection
 import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
-import java.time.Clock
 
 /**
  * identity's member events into the member projection, and compliance-service's AML approvals into the AML gate (the
@@ -46,15 +46,16 @@ class MemberEventsConfig {
         clearances: AmlClearances,
         activation: ClientActivation,
         transactions: FirmTransactions,
-        clock: Clock,
+        work: WaitingWork,
         json: ObjectMapper,
-    ): ComplianceEventsListener = ComplianceEventsListener(AmlApprovalService(clearances, activation, transactions, clock), json)
+    ): ComplianceEventsListener = ComplianceEventsListener(AmlClearanceService(clearances, activation, transactions, work), json)
 }
 
 /**
  * The durable consumers (asyncapi: `practice-identity-member-joined`, `practice-identity-member-deactivated`,
  * `practice-identity-member-changed`,
- * `practice-identity-contact-joined`, `practice-identity-self-signup` (AF56), `practice-compliance-aml-approved`).
+ * `practice-identity-contact-joined`, `practice-identity-self-signup` (AF56), `practice-compliance-aml-approved`,
+ * `practice-compliance-aml-clearance-ended` (V47)).
  */
 @Configuration
 @ConditionalOnProperty(prefix = "taxfiller.practice", name = ["consumers-enabled"], havingValue = "true", matchIfMissing = true)
@@ -81,6 +82,13 @@ class MemberConsumerConfig {
                     "practice-compliance-aml-approved",
                     ComplianceEvents.AML_APPROVED,
                     compliance::onAmlApproved,
+                ),
+                runner(
+                    props,
+                    ComplianceEvents.streamSpec,
+                    "practice-compliance-aml-clearance-ended",
+                    ComplianceEvents.AML_CLEARANCE_ENDED,
+                    compliance::onAmlClearanceEnded,
                 ),
             ),
         )

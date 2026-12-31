@@ -57,7 +57,7 @@ export interface paths {
         put?: never;
         /**
          * Move a client group to another status
-         * @description Moves the client group: `to: leaving` starts offboarding (input `handoverDate`), `to: former` finishes the handover, `to: client` takes a former client back. `prospect` becomes `client` when the proposal is signed and the AML file approved (events), not here.
+         * @description Moves the client group: `to: leaving` starts offboarding (input `handoverDate`), `to: former` finishes the handover, `to: client` takes a former client back. `prospect` becomes `client` when the proposal is signed and the AML file approved (events), not here. V47: `to: lost` closes a prospect that will not become a client and `to: prospect` reopens it; compliance-service keeps its AML file for the legal period from then. Losing or resetting a public-page lead does the same to its prospect.
          */
         post: operations["transitionClientGroup"];
         delete?: never;
@@ -685,7 +685,10 @@ export interface paths {
          */
         get: operations["listEngagements"];
         put?: never;
-        /** Create a engagement */
+        /**
+         * Create a engagement
+         * @description 409 `clearance_required` while the firm requires AML and has not cleared the client (V47); 400 `within_withdrawal_period` on `from` for a private person's contract that still waits (V44)
+         */
         post: operations["createEngagement"];
         delete?: never;
         options?: never;
@@ -855,6 +858,8 @@ export interface paths {
          *     `transition_not_allowed`. While sent it is locked (`proposal_sent`). `message` goes to the provider only.
          *     With `firm.proposals` on, a client group of kind `person` gets the consumer information with it (V44), frozen now;
          *     without the firm's complete legal details the sending is refused: 409 `firm_details_incomplete` with `missing`.
+         *     With `firm.aml_required` on, nothing is sent to a client the firm has not cleared: 409 `clearance_required` (V47), for
+         *     the member only; never show or tell it to the client.
          */
         post: operations["sendProposal"];
         delete?: never;
@@ -1874,7 +1879,7 @@ export interface paths {
          * Set the firm's legal details (V45)
          * @description Replaces every value (null or absent clears one). May be saved incomplete: `missing` says what is left. Sending a
          *     power of attorney to the portal, or a proposal to a private person (V44), needs them complete (409
-         *     `firm_details_incomplete` with `missing`). `If-Match` is required once they exist (428, 409 `record_changed`).
+         *     `firm_details_incomplete` with `missing`), and so does the public page (V47). `If-Match` is required once they exist (428, 409 `record_changed`).
          */
         put: operations["updateFirmLegalDetails"];
         post?: never;
@@ -1973,7 +1978,9 @@ export interface paths {
          * Set the public page (flag `portal.public_page`)
          * @description Replaces the whole page; `If-Match` with the version read once the page exists (428 without it, 409
          *     `record_changed` for another version). An open page needs a `slug` (400 `required`); a slug another firm uses
-         *     is 409 `slug_taken`. Every service must be a live catalogue service (400 `validation_failed`, code
+         *     is 409 `slug_taken`. V47: opening it also needs the firm's complete legal details (409 `firm_details_incomplete` with
+         *     `missing`) and its privacy information (400 `required` on `privacyUrl`). A page that was open before, or whose firm
+         *     clears one of these later, stays `enabled` but is not served: `served` is false and `missing` says why. Every service must be a live catalogue service (400 `validation_failed`, code
          *     `service_not_live` on `serviceIds[i]`); the lead owner and the members to tell must be active members (`not_member`).
          */
         put: operations["updatePublicPage"];
@@ -2017,8 +2024,9 @@ export interface paths {
          * A firm's open public page, read without a token (the BFF, for the page and its sign-up form)
          * @description The firm's texts, its live page services with the catalogue default fee (`feeFrom`, a decimal amount and its
          *     currency) and, when the firm has portal branding on, its name, accent and logo (`logoUrl`, the tokenless branding
-         *     read). `signUpOpen` says whether `portal.self_signup` is on for the firm. 404 alike for an unknown address, a
-         *     closed page and a firm with `firm.practice` or `portal.public_page` off. `Cache-Control: public, max-age=60`.
+         *     read), and since V47 who the firm is in law (`trader`) and its privacy information. `signUpOpen` says whether
+         *     `portal.self_signup` is on for the firm. 404 alike for an unknown address, a closed page, one whose firm has not
+         *     completed its legal details or privacy information (V47) and a firm with `firm.practice` or `portal.public_page` off. `Cache-Control: public, max-age=60`.
          */
         get: operations["getPublicFirmPage"];
         put?: never;
@@ -2209,6 +2217,19 @@ export interface components {
             version: number;
             /** Format: date-time */
             updatedAt?: string | null;
+            /** @description V47: the firm's own privacy information, an https link */
+            privacyUrl: string | null;
+            privacyText: components["schemas"]["PrivacyTexts"];
+            /** @description V47: open and nothing `missing`, so the public can read it */
+            served: boolean;
+            /**
+             * @description V47: what keeps an open page from being served: `privacy`, and `firm.<detail>` for the firm's legal details. Show it to the firm next to the switch
+             * @example [
+             *       "privacy",
+             *       "firm.phone"
+             *     ]
+             */
+            missing: string[];
         };
         FirmPublicPageUpdate: {
             enabled: boolean;
@@ -2220,6 +2241,14 @@ export interface components {
             leadOwnerId?: string | null;
             notifyMemberIds?: string[];
             poaWithProposal?: boolean;
+            /** @description V47: https only, with a host and no user name (400 `invalid`). This or `privacyText.bg` is required to open the page (400 `required`) */
+            privacyUrl?: string | null;
+            privacyText?: components["schemas"]["PrivacyTexts"];
+        };
+        /** @description V47: how the firm handles the data of the people who sign up, per language, plain text of at most 8000 characters */
+        PrivacyTexts: {
+            bg?: string;
+            en?: string;
         };
         /** @description A firm text per language, at most 2000 characters each */
         PageTexts: {
@@ -2246,6 +2275,11 @@ export interface components {
             signUpOpen: boolean;
             /** @description Sent back with a sign-up (`origin.pageVersion`) */
             pageVersion: number;
+            /** @description V47: who the firm is in law; show all of it on the page (ЗЕТ чл. 4 [verify]) */
+            trader: components["schemas"]["ConsumerTrader"];
+            /** @description V47: "Как {name} обработва данните ти" / "How {name} handles your data"; this, `privacyText`, or both. Show it before the sign-up button */
+            privacyUrl: string | null;
+            privacyText: components["schemas"]["PrivacyTexts"];
         };
         PublicFirmService: {
             key: string;
@@ -2253,7 +2287,9 @@ export interface components {
             description?: string | null;
             /** @enum {string|null} */
             recurrence?: "none" | "monthly" | "quarterly" | "yearly" | null;
-            /** @description The catalogue default fee */
+            /** @description V47: the VAT in percent included in `feeFrom`: "от {fee} с ДДС" / "from {fee} incl. VAT"; null: "от {fee}, не начислява ДДС" / "from {fee}, not VAT registered" */
+            vatRate: string | null;
+            /** @description The catalogue default fee, all taxes included (V47: with this year's VAT when the firm is registered) */
             feeFrom?: components["schemas"]["Money"] | null;
         };
         IndividualProposalRequest: {
@@ -2602,7 +2638,7 @@ export interface components {
             data?: components["schemas"]["ClientGroupData"];
             status?: {
                 /** @enum {string} */
-                key?: "prospect" | "client" | "leaving" | "former";
+                key?: "prospect" | "client" | "leaving" | "former" | "lost";
             };
         };
         ClientGroupPage: {
@@ -3357,7 +3393,7 @@ export interface components {
              * @description The earliest the work may start
              */
             startsAt: string;
-            /** @description The engagements were made */
+            /** @description For the firm: the engagements were made. In the portal: the work may have started (`startsAt` has come); a hold inside the firm is never shown (V47) */
             started: boolean;
             /** @description Show "Withdraw from the contract here" */
             canWithdraw: boolean;

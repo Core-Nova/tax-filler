@@ -32,13 +32,14 @@ data class SendCommand(
 )
 
 /**
- * What goes with a send besides the event: the fee-change letter (AF36), the notice to the contacts who sign (AF59) and the
- * information a private person must have first (V44).
+ * What goes with a send besides the event: the fee-change letter (AF36), the notice to the contacts who sign (AF59) the
+ * information a private person must have first (V44) and whether the firm's checks of the client are done (V47).
  */
 data class SendFollowUps(
     val letters: FeeLetterIssuing,
     val notices: SigningNotices,
     val consumers: ConsumerInformationService,
+    val gate: AmlGate,
 )
 
 /**
@@ -48,7 +49,8 @@ data class SendFollowUps(
  * `practice.proposal.sent.v1`, in one transaction. With `firm.proposals` on, a fee-change letter drafted for it is sent
  * with it ([FeeLetterIssuing]); with `portal.journey` on, the client's contacts who may sign are told ([SigningNotices]).
  * With `firm.proposals` on, a proposal to a private person takes the consumer information with it and is refused while the
- * firm's legal details are incomplete (409 `firm_details_incomplete`, V44). `proposal.write` was decided before the handler.
+ * firm's legal details are incomplete (409 `firm_details_incomplete`, V44). With `firm.aml_required` on,
+ * nothing is sent to a client whose AML file is not approved (409 `clearance_required`, V47). `proposal.write` was decided before the handler.
  */
 class ProposalSendService(
     core: RecordCore,
@@ -76,6 +78,7 @@ class ProposalSendService(
             views.requireMovable(kind, current)
             val move = kind.commands.move(current.status, ProposalKind.SENT, Unit)
             val recipient = requireReady(current)
+            follow.gate.requireCleared(caller.firmId, current.clientId)
             val ticket = provider.requestSignature(SigningRequest(caller.firmId, id, recipient, command.channel, command.message))
             val now = clock.instant()
             signatures.addRequest(SignatureRequestRow(UUID.randomUUID(), caller.firmId, id, ticket.provider, ticket.reference, now))

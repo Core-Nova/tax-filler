@@ -7,6 +7,7 @@ import bg.taxfiller.practice.dto.ProposalData
 import bg.taxfiller.practice.dto.PublicFirmPageBody
 import bg.taxfiller.practice.dto.PublicFirmSlugBody
 import bg.taxfiller.practice.mapper.PublicPageMapper
+import bg.taxfiller.practice.model.PublicPageView
 import bg.taxfiller.practice.service.IndividualProposalService
 import bg.taxfiller.practice.service.PublicPageService
 import bg.taxfiller.records.IfMatch
@@ -86,10 +87,10 @@ class PublicPageController(
             .body(records.mapper.envelope(view, ProposalData::class.java))
     }
 
-    private fun page(page: bg.taxfiller.practice.model.PublicPage): ResponseEntity<FirmPublicPageBody> {
+    private fun page(view: PublicPageView): ResponseEntity<FirmPublicPageBody> {
         val ok = ResponseEntity.ok()
-        if (page.version > 0) ok.eTag(IfMatch.etag(page.version))
-        return ok.body(PublicPageMapper.body(page))
+        if (view.page.version > 0) ok.eTag(IfMatch.etag(view.page.version))
+        return ok.body(PublicPageMapper.body(view))
     }
 
     private companion object {

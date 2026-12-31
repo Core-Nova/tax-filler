@@ -53,7 +53,8 @@ data class AmlFileParts(
  * from its answers, so a rating stored under an earlier rule never decides who approves. A file under a hold is not
  * deleted, not even a draft. A file for a client who is already former gets `keepUntil` on create, and one rejected while
  * no relationship exists gets it from the rejection date `[verify]`. Evidence taken off a draft is released
- * ([EvidenceReleases]). Events: `aml.submitted` (and `aml.high_risk`), `aml.approved`.
+ * ([EvidenceReleases]). Events: `aml.submitted` (and `aml.high_risk`), `aml.approved`, and
+ * `aml.clearance_ended` when a file is rejected (V47): practice-service then starts no new work for the group.
  */
 class AmlFileRules(
     private val parts: AmlFileParts,
@@ -100,7 +101,7 @@ class AmlFileRules(
     }
 
     /**
-     * A client who is already former (the status event came first): the same `keepUntil` the event would have set, from
+     * A client who is already former, or a prospect closed as lost (the status event came first): the same `keepUntil` the event would have set, from
      * the moment the client became former, so the retention sweep deletes this file too.
      */
     private fun keepUntilOfFormerClient(
@@ -109,7 +110,7 @@ class AmlFileRules(
     ): LocalDate? =
         parts.clients
             .statusOf(firmId, clientId)
-            ?.takeIf { it.status == ClientStatuses.FORMER }
+            ?.takeIf { it.status == ClientStatuses.FORMER || it.status == ClientStatuses.LOST }
             ?.let { retention.keepUntil(it.since, ZONE) }
 
     /** Rating and reasons from the answers, the `partner` check while high, and the owners' search index. */
@@ -192,7 +193,7 @@ class AmlFileRules(
         data: ObjectNode,
     ) {
         val status = parts.clients.statusOf(record.firmId, record.clientId!!)?.status
-        if (status != null && status != ClientStatuses.PROSPECT) return
+        if (status != null && status != ClientStatuses.PROSPECT && status != ClientStatuses.LOST) return
         data.putRetention(retention.ended(retentionOf(record), retention.keepUntil(clock.instant(), ZONE)))
     }
 
@@ -255,6 +256,8 @@ class AmlFileRules(
                 if (facts.rating == RiskRatings.HIGH) parts.events.amlFile(ComplianceEvents.AML_HIGH_RISK, actor, facts)
             }
             AmlFileKind.APPROVED -> parts.events.amlFile(ComplianceEvents.AML_APPROVED, actor, facts)
+            // V47: ids only, no rating and no word on why
+            AmlFileKind.REJECTED -> parts.events.amlFile(ComplianceEvents.AML_CLEARANCE_ENDED, actor, facts.copy(rating = null))
         }
     }
 

@@ -123,16 +123,8 @@ class MemberRoleTest : JourneyTestBase() {
         refused.status shouldBe 400
         refused.body!!["errors"].map { it["field"].asText() } shouldContainExactlyInAnyOrder listOf("leadOwnerId", "notifyMemberIds[1]")
 
-        val page =
-            putPage(
-                partner,
-                mapOf(
-                    "enabled" to true,
-                    "slug" to slugFor(firm),
-                    "leadOwnerId" to earlier.sub,
-                    "notifyMemberIds" to listOf(announced.sub, earlier.sub),
-                ),
-            )
+        val people = mapOf("leadOwnerId" to earlier.sub, "notifyMemberIds" to listOf(announced.sub, earlier.sub))
+        val page = openPage(partner, emptyList(), people)
         page.status shouldBe 200
         signUp(firm)
         recipients(firm) shouldContainExactlyInAnyOrder listOf(earlier.sub)

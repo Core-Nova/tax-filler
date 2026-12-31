@@ -110,13 +110,17 @@ object PracticePermissions {
 /**
  * Client group (demo `LIFE.grp`): prospect, client, leaving (handover), former. `prospect` becomes `client` when one
  * of its proposals is signed or an engagement of it starts (`ClientActivation`), never by hand. Offboarding asks for the
- * handover date; a former client is locked (`client_former`) until it is taken back.
+ * handover date; a former client is locked (`client_former`) until it is taken back. A prospect that comes to nothing is
+ * closed as `lost` and may be reopened (V47); it is not locked.
  */
 object ClientGroupKind : RecordKind {
     const val PROSPECT = "prospect"
     const val CLIENT = "client"
     const val LEAVING = "leaving"
     const val FORMER = "former"
+
+    /** V47: a prospect that will not become a client; its AML file is kept for the legal period from then. */
+    const val LOST = "lost"
     const val HANDOVER_DATE = "handoverDate"
 
     override val type = "client"
@@ -126,7 +130,14 @@ object ClientGroupKind : RecordKind {
     override val deletable = false
     override val readOnlyFields = setOf("leadId", "restricted", HANDOVER_DATE)
 
-    private val tones = mapOf(PROSPECT to Tone.INFO, CLIENT to Tone.SUCCESS, LEAVING to Tone.WARNING, FORMER to Tone.NEUTRAL)
+    private val tones =
+        mapOf(
+            PROSPECT to Tone.INFO,
+            CLIENT to Tone.SUCCESS,
+            LEAVING to Tone.WARNING,
+            FORMER to Tone.NEUTRAL,
+            LOST to Tone.NEUTRAL,
+        )
 
     override val machine =
         StateMachine<TransitionContext>(
@@ -136,6 +147,8 @@ object ClientGroupKind : RecordKind {
                 Transition("offboard", setOf(CLIENT), LEAVING, PracticePermissions.CLIENT_OFFBOARD, listOf(HANDOVER_DATE)),
                 Transition("handover", setOf(LEAVING), FORMER, PracticePermissions.CLIENT_OFFBOARD),
                 Transition("takeback", setOf(FORMER), CLIENT, PracticePermissions.CLIENT_OFFBOARD),
+                Transition("lose", setOf(PROSPECT), LOST, PracticePermissions.CLIENT_OFFBOARD),
+                Transition("reopen", setOf(LOST), PROSPECT, PracticePermissions.CLIENT_OFFBOARD),
             ),
         )
 
@@ -144,7 +157,7 @@ object ClientGroupKind : RecordKind {
         StateMachine<Unit>(
             type,
             tones,
-            listOf(Transition("activate", setOf(PROSPECT), CLIENT, PracticePermissions.CLIENT_WRITE, automatic = ACTIVATED_BY)),
+            listOf(Transition("activate", setOf(PROSPECT, LOST), CLIENT, PracticePermissions.CLIENT_WRITE, automatic = ACTIVATED_BY)),
             isSystem = { true },
         )
 

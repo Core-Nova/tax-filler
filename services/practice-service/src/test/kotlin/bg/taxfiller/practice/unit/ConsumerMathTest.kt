@@ -32,7 +32,7 @@ class ConsumerMathTest {
             ConsumerMath.periodEnd(concluded, 14, sofia),
             if (early) EarlyStart("1", "1") else null,
             concluded,
-            null,
+            if (early) concluded else null,
             null,
         )
 
@@ -92,6 +92,14 @@ class ConsumerMathTest {
         listOf(PriceBasis.BY_TIME, PriceBasis.BY_WORK, PriceBasis.METERED).forEach {
             payable(line(it), "2027-01-20T10:00:00Z", early = false) shouldBe BigDecimal("0.00")
         }
+    }
+
+    @Test
+    fun `an early start whose work was held owes nothing either (V47)`() {
+        val held = contract(true).copy(startedAt = null)
+        ConsumerSettlement
+            .at(listOf(line(PriceBasis.BY_TIME), line(PriceBasis.BY_WORK)), held, Instant.parse("2027-01-20T10:00:00Z"), sofia)
+            .map { it.payable } shouldBe listOf(BigDecimal("0.00"), BigDecimal("0.00"))
     }
 
     @Test

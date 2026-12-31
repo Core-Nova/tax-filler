@@ -16,4 +16,6 @@ data class FirmPublicPageUpdate(
     val leadOwnerId: UUID? = null,
     val notifyMemberIds: List<UUID>? = null,
     val poaWithProposal: Boolean? = null,
+    val privacyUrl: String? = null,
+    val privacyText: PrivacyTexts? = null,
 )

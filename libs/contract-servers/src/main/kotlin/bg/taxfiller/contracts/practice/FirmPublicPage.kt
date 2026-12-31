@@ -19,4 +19,8 @@ data class FirmPublicPage(
     val poaWithProposal: Boolean,
     val version: Int,
     val updatedAt: Instant? = null,
+    val privacyUrl: String?,
+    val privacyText: PrivacyTexts,
+    val served: Boolean,
+    val missing: List<String>,
 )

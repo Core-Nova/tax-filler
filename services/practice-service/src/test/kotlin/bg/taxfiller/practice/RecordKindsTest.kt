@@ -28,7 +28,7 @@ class RecordKindsTest : PracticeTestBase() {
         kinds.map { it["type"].asText() } shouldContainExactly RecordKinds.ALL.all.map { it.type }
         val client = kinds.first { it["type"].asText() == ClientGroupKind.type }
         client["initialStatus"].asText() shouldBe "prospect"
-        client["statuses"].map { it["key"].asText() } shouldContainExactly listOf("prospect", "client", "leaving", "former")
+        client["statuses"].map { it["key"].asText() } shouldContainExactly listOf("prospect", "client", "leaving", "former", "lost")
         client["transitions"].first { it["key"].asText() == "activate" }["automatic"].asText() shouldBe
             "proposal.signed or engagement.started"
         client["transitions"].first { it["key"].asText() == "offboard" }.has("automatic") shouldBe false

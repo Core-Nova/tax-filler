@@ -29,10 +29,12 @@ object ConsumerSettlement {
         zone: ZoneId,
     ): List<SettledLine> =
         lines.map { line ->
-            val start = maxOf(contract.concludedAt, line.from?.atStartOfDay(zone)?.toInstant() ?: contract.concludedAt)
+            // nothing was done before the engagements were made, whatever held them (V44, V47)
+            val begun = contract.startedAt ?: at
+            val start = maxOf(begun, line.from?.atStartOfDay(zone)?.toInstant() ?: begun)
             val payable =
                 when {
-                    contract.earlyStart == null || !at.isAfter(start) -> ZERO
+                    !at.isAfter(start) -> ZERO
                     line.basis == PriceBasis.BY_TIME -> ConsumerMath.forTime(line.gross, start, endOf(line, start, zone), at)
                     else -> null
                 }

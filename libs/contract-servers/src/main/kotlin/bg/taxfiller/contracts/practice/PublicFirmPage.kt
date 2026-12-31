@@ -17,4 +17,7 @@ data class PublicFirmPage(
     val services: List<PublicFirmService>,
     val signUpOpen: Boolean,
     val pageVersion: Int,
+    val trader: ConsumerTrader,
+    val privacyUrl: String?,
+    val privacyText: PrivacyTexts,
 )

@@ -1,7 +1,7 @@
 package bg.taxfiller.practice.event
 
-import bg.taxfiller.practice.service.ConsumerStartService
 import bg.taxfiller.practice.service.ProposalSweepService
+import bg.taxfiller.practice.service.WaitingWork
 import org.springframework.scheduling.annotation.Scheduled
 
 /**
@@ -11,16 +11,16 @@ import org.springframework.scheduling.annotation.Scheduled
  */
 class ProposalSweepScheduler(
     private val sweep: ProposalSweepService,
-    private val starts: ConsumerStartService,
+    private val work: WaitingWork,
 ) {
     @Scheduled(cron = "\${taxfiller.practice.proposals.cron:0 30 7 * * *}", zone = "Europe/Sofia")
     fun tick() {
         sweep.runOnce()
     }
 
-    /** V44: work a private person ordered starts soon after the withdrawal period ended (at midnight in Sofia). */
+    /** V44, V47: signed work starts soon after a private person's withdrawal period ended or the client was cleared. */
     @Scheduled(cron = "\${taxfiller.practice.proposals.consumer-start-cron:0 15 * * * *}", zone = "Europe/Sofia")
     fun startWaiting() {
-        starts.runOnce()
+        work.runOnce()
     }
 }

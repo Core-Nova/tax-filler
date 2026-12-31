@@ -3,6 +3,7 @@ package bg.taxfiller.practice.config
 import bg.taxfiller.practice.client.HttpSelfSignups
 import bg.taxfiller.practice.event.PracticeEventRecorder
 import bg.taxfiller.practice.event.SelfSignupListener
+import bg.taxfiller.practice.model.ConsumerTerms
 import bg.taxfiller.practice.model.FeatureFlags
 import bg.taxfiller.practice.model.RecordDataShape
 import bg.taxfiller.practice.model.SelfSignups
@@ -10,12 +11,14 @@ import bg.taxfiller.practice.repository.BrandingStore
 import bg.taxfiller.practice.repository.JdbcPortalSigners
 import bg.taxfiller.practice.repository.JdbcPublicPageStore
 import bg.taxfiller.practice.repository.JdbcSelfSignupStore
+import bg.taxfiller.practice.repository.LegalDetailsStore
 import bg.taxfiller.practice.repository.MemberDirectory
 import bg.taxfiller.practice.repository.PublicPageStore
 import bg.taxfiller.practice.service.FirmTransactions
 import bg.taxfiller.practice.service.IndividualProposalService
 import bg.taxfiller.practice.service.NewsConsentParts
 import bg.taxfiller.practice.service.NewsConsentService
+import bg.taxfiller.practice.service.PageReadiness
 import bg.taxfiller.practice.service.PortalAccessAnnouncer
 import bg.taxfiller.practice.service.PublicPageParts
 import bg.taxfiller.practice.service.PublicPageService
@@ -60,12 +63,18 @@ class PublicPageConfig {
     fun portalSigners(jdbc: JdbcClient): JdbcPortalSigners = JdbcPortalSigners(jdbc)
 
     @Bean
+    @Suppress("LongParameterList") // wiring: every collaborator is a bean
     fun publicPageParts(
         store: PublicPageStore,
         branding: BrandingStore,
         members: MemberDirectory,
         flags: FeatureFlags,
-    ): PublicPageParts = PublicPageParts(store, branding, members, flags)
+        readiness: PageReadiness,
+        terms: ConsumerTerms,
+    ): PublicPageParts = PublicPageParts(store, branding, members, flags, readiness, terms)
+
+    @Bean
+    fun pageReadiness(details: LegalDetailsStore): PageReadiness = PageReadiness(details)
 
     @Bean
     fun publicPageService(
@@ -146,7 +155,8 @@ class PublicPageConfig {
         records: SelfSignupRecords,
         transactions: FirmTransactions,
         clock: Clock,
-    ): SelfSignupService = SelfSignupService(SelfSignupSources(store, pages, identity, flags), records, transactions, clock)
+        readiness: PageReadiness,
+    ): SelfSignupService = SelfSignupService(SelfSignupSources(store, pages, identity, flags, readiness), records, transactions, clock)
 
     @Bean
     fun selfSignupListener(

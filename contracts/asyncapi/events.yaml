@@ -425,7 +425,7 @@ channels:
   practiceClientStatusChanged:
     address: practice.client.status_changed.v1
     description: |
-      A client moved to another status. Published by practice-service through its outbox (AX06). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
+      A client moved to another status (`prospect`, `client`, `leaving`, `former`; V47: `lost`, a prospect that will not become a client, and back to `prospect` when reopened). A consumer ignores a status it does not know. Published by practice-service through its outbox (AX06). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/PracticeClientStatusChanged' }
   practiceClientAccessChanged:
@@ -668,6 +668,12 @@ channels:
       An AML file was approved; the client may start work (practice-service activates a waiting prospect when the firm requires AML). Published by compliance-service through its outbox (AX09). Firm workspace event; payload carries ids and codes only, never names, amounts or message text. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/ComplianceAmlApproved' }
+  complianceAmlClearanceEnded:
+    address: compliance.aml.clearance_ended.v1
+    description: |
+      The client group has no approved AML file any more: a review was not approved, or the approved file was deleted at the end of its retention. The reason is not said (no tipping-off). practice-service starts no new work for the group while the firm requires AML. Published by compliance-service through its outbox (V47). Between services only: the BFF does not relay it. Ids only, no rating and no reason. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/ComplianceAmlClearanceEnded' }
   complianceAmlRereviewDue:
     address: compliance.aml.rereview_due.v1
     description: |
@@ -1911,6 +1917,14 @@ operations:
     action: receive
     channel: { $ref: '#/channels/complianceAmlApproved' }
     title: insights-service consumes compliance.aml.approved.v1 (AX12; durable `insights-compliance-aml-approved`)
+  compliance-service_publishComplianceAmlClearanceEnded:
+    action: send
+    channel: { $ref: '#/channels/complianceAmlClearanceEnded' }
+    title: compliance-service publishes compliance.aml.clearance_ended.v1 (V47, outbox; Nats-Msg-Id = eventId)
+  practice-service_receiveComplianceAmlClearanceEnded:
+    action: receive
+    channel: { $ref: '#/channels/complianceAmlClearanceEnded' }
+    title: practice-service consumes compliance.aml.clearance_ended.v1 (V47, the AML gate behind `firm.aml_required`; durable `practice-compliance-aml-clearance-ended`)
   compliance-service_publishComplianceAmlRereviewDue:
     action: send
     channel: { $ref: '#/channels/complianceAmlRereviewDue' }
@@ -2714,6 +2728,11 @@ components:
       name: compliance.aml.approved.v1
       summary: "An AML file was approved; the client may start work (practice-service activates a waiting prospect when the firm requires AML). Published by compliance-service through its outbox (AX09)."
       payload: { $ref: '#/components/schemas/ComplianceAmlApproved' }
+    ComplianceAmlClearanceEnded:
+      x-schema-version: 1
+      name: compliance.aml.clearance_ended.v1
+      summary: "The client group has no approved AML file any more. Published by compliance-service through its outbox (V47)."
+      payload: { $ref: '#/components/schemas/ComplianceAmlClearanceEnded' }
     ComplianceAmlRereviewDue:
       x-schema-version: 1
       name: compliance.aml.rereview_due.v1
@@ -3395,7 +3414,7 @@ components:
         actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the scheduler' }
         clientId: { type: string, format: uuid }
         from: { type: string }
-        to: { type: string }
+        to: { type: string, description: '`prospect`, `client`, `leaving`, `former` or `lost` (V47); ignore one you do not know' }
     PracticeClientAccessChanged:
       type: object
       description: "The members who may see a client changed. Published by practice-service (AX06)."
@@ -4005,6 +4024,18 @@ components:
         amlFileId: { type: string, format: uuid }
         clientId: { type: string, format: uuid }
         rating: { type: string, enum: [low, medium, high], description: Risk rating code }
+    ComplianceAmlClearanceEnded:
+      type: object
+      description: "The client group has no approved AML file any more: a review was not approved, or the approved file was deleted at the end of its retention. The reason is not said (no tipping-off). practice-service starts no new work for the group while the firm requires AML."
+      required: [eventId, occurredAt, firmId, amlFileId, clientId]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time, description: The later of this and the last approval counts }
+        firmId: { type: string, format: uuid }
+        actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the retention sweep' }
+        amlFileId: { type: string, format: uuid }
+        clientId: { type: string, format: uuid }
     ComplianceAmlRereviewDue:
       type: object
       description: "An approved AML file is due for re-review. Published by compliance-service's sweep through its outbox (AX09)."

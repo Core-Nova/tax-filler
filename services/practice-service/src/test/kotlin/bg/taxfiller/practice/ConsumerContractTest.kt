@@ -1,7 +1,7 @@
 package bg.taxfiller.practice
 
 import bg.taxfiller.messaging.PracticeEvents
-import bg.taxfiller.practice.service.ConsumerStartService
+import bg.taxfiller.practice.service.WaitingWork
 import com.fasterxml.jackson.databind.JsonNode
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldContainExactly
@@ -21,7 +21,7 @@ import java.util.UUID
  * statements, the wait, the withdrawal and its settlement, and who may not do each. Made-up names, random ids.
  */
 class ConsumerContractTest : JourneyTestBase() {
-    @Autowired lateinit var starts: ConsumerStartService
+    @Autowired lateinit var starts: WaitingWork
 
     @Autowired lateinit var clock: java.time.Clock
 
@@ -229,6 +229,36 @@ class ConsumerContractTest : JourneyTestBase() {
         c.signedEvents().single()["engagements"].size() shouldBe 1
         c.seen()["consumer"]["contract"]["started"].asBoolean() shouldBe true
         c.withdraw().code shouldBe "withdrawal_period_over"
+    }
+
+    /** Breaks (or repairs) the stored fee of the proposal's only line, so that making its engagement fails. */
+    private fun storedFee(
+        c: Case,
+        amount: String,
+    ) = c.onContract("update proposal set data = jsonb_set(data, '{lines,0,fee,amount}', '\"$amount\"') where id = ?", c.proposalId)
+
+    @Test
+    fun `a contract that cannot start stops no other, and is tried again (V47)`() {
+        val cases = listOf(Case(), Case(), Case())
+        cases.forEach {
+            it.send()
+            it.accept().status shouldBe 200
+            it.age(15)
+        }
+        val (first, broken, last) = cases
+        storedFee(broken, "not a sum")
+        val run = starts.runOnce()
+        run.failed shouldBe 1
+        first.engagements().size() shouldBe 1
+        last.engagements().size() shouldBe 1
+        broken.engagements().size() shouldBe 0
+        broken.signedEvents().size shouldBe 0
+
+        starts.runOnce().failed shouldBe 1
+        storedFee(broken, "180.00")
+        starts.runOnce().failed shouldBe 0
+        broken.engagements().size() shouldBe 1
+        first.engagements().size() shouldBe 1
     }
 
     @Test

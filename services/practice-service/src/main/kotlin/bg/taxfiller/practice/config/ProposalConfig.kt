@@ -9,12 +9,14 @@ import bg.taxfiller.practice.model.FeatureFlags
 import bg.taxfiller.practice.model.RecordDataShape
 import bg.taxfiller.practice.repository.JdbcSignatureRepository
 import bg.taxfiller.practice.repository.SignatureStore
+import bg.taxfiller.practice.service.AmlGate
 import bg.taxfiller.practice.service.ClientActivation
 import bg.taxfiller.practice.service.ConsumerContractService
 import bg.taxfiller.practice.service.ConsumerInformationService
 import bg.taxfiller.practice.service.EngagementEvents
 import bg.taxfiller.practice.service.EngagementFactory
 import bg.taxfiller.practice.service.FeeLetterIssuing
+import bg.taxfiller.practice.service.HeldWork
 import bg.taxfiller.practice.service.ProposalSendService
 import bg.taxfiller.practice.service.ProposalSigningService
 import bg.taxfiller.practice.service.RecordCore
@@ -51,7 +53,9 @@ class ProposalConfig {
         letters: FeeLetterIssuing,
         notices: SigningNotices,
         consumers: ConsumerInformationService,
-    ): ProposalSendService = ProposalSendService(core, provider, signatures, events, flags, SendFollowUps(letters, notices, consumers))
+        gate: AmlGate,
+    ): ProposalSendService =
+        ProposalSendService(core, provider, signatures, events, flags, SendFollowUps(letters, notices, consumers, gate))
 
     @Bean
     fun engagementFactory(
@@ -80,7 +84,8 @@ class ProposalConfig {
         engagements: EngagementFactory,
         activation: ClientActivation,
         events: PracticeEventRecorder,
-    ): SigningEffects = SigningEffects(engagements, activation, events)
+        held: HeldWork,
+    ): SigningEffects = SigningEffects(engagements, activation, events, held)
 
     @Bean
     fun proposalSigningService(

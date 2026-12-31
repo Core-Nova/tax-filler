@@ -1,27 +1,34 @@
 package bg.taxfiller.practice.config
 
 import bg.taxfiller.practice.model.ConsumerTerms
+import bg.taxfiller.practice.repository.HeldStarts
 import bg.taxfiller.practice.repository.JdbcConsumerContracts
+import bg.taxfiller.practice.repository.JdbcHeldStarts
 import bg.taxfiller.practice.repository.JdbcPortalSigners
 import bg.taxfiller.practice.repository.LegalDetailsStore
 import bg.taxfiller.practice.repository.ProposalFlow
+import bg.taxfiller.practice.service.AmlGate
+import bg.taxfiller.practice.service.ClearedStarts
 import bg.taxfiller.practice.service.ConsumerContractParts
 import bg.taxfiller.practice.service.ConsumerContractService
 import bg.taxfiller.practice.service.ConsumerInformationService
 import bg.taxfiller.practice.service.ConsumerNotices
 import bg.taxfiller.practice.service.ConsumerPrices
-import bg.taxfiller.practice.service.ConsumerStartService
+import bg.taxfiller.practice.service.ConsumerStarts
 import bg.taxfiller.practice.service.EngagementEvents
+import bg.taxfiller.practice.service.FirmTransactions
+import bg.taxfiller.practice.service.HeldWork
 import bg.taxfiller.practice.service.MemberNotices
 import bg.taxfiller.practice.service.RecordCore
 import bg.taxfiller.practice.service.RecordStore
 import bg.taxfiller.practice.service.ServiceCatalogue
 import bg.taxfiller.practice.service.SigningEffects
+import bg.taxfiller.practice.service.StartParts
+import bg.taxfiller.practice.service.WaitingWork
 import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.jdbc.core.simple.JdbcClient
-import java.time.Clock
 import java.time.ZoneId
 
 /** A private person's contract made from a proposal (V44, flag `firm.proposals`): information, withdrawal, late start. */
@@ -70,11 +77,29 @@ class ConsumerContractConfig {
         ConsumerContractService(core, ConsumerContractParts(contracts, information, engagements, notices, flow, terms))
 
     @Bean
-    fun consumerStartService(
+    fun heldStarts(jdbc: JdbcClient): HeldStarts = JdbcHeldStarts(jdbc)
+
+    @Bean
+    fun heldWork(
+        gate: AmlGate,
+        held: HeldStarts,
+        notices: MemberNotices,
+    ): HeldWork = HeldWork(gate, held, notices)
+
+    @Bean
+    fun startParts(
         core: RecordCore,
-        contracts: JdbcConsumerContracts,
         effects: SigningEffects,
+        gate: AmlGate,
+    ): StartParts = StartParts(core, effects, gate)
+
+    /** Signed work that waited for a withdrawal period (V44) or for the client's clearance (V47). */
+    @Bean
+    fun waitingWork(
+        parts: StartParts,
+        contracts: JdbcConsumerContracts,
+        held: HeldStarts,
         terms: ConsumerTerms,
-        clock: Clock,
-    ): ConsumerStartService = ConsumerStartService(core, contracts, effects, terms, clock)
+        transactions: FirmTransactions,
+    ): WaitingWork = WaitingWork(transactions, listOf(ConsumerStarts(parts, contracts, terms), ClearedStarts(parts, held, terms)))
 }

@@ -100,6 +100,7 @@ events:
   compliance.aml.submitted.v1: 1
   compliance.aml.high_risk.v1: 1
   compliance.aml.approved.v1: 1
+  compliance.aml.clearance_ended.v1: 1
   compliance.aml.rereview_due.v1: 1
   compliance.aml.evidence_released.v1: 1
   billing.firm_invoice.issued.v1: 1

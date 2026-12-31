@@ -37,7 +37,7 @@ info:
     `Idempotency-Key`, edit with `If-Match` and merge patch, transitions, history. Edits (and every part) are refused
     with 409 `record_locked` once a file is `submitted` (`lockReason` `aml_submitted`), `approved` (`aml_approved`) or
     `rejected` (`aml_rejected`). Events: `aml.submitted`, `aml.high_risk`,
-    `aml.approved`, `aml.rereview_due`, `aml.evidence_released` (contracts/events). PEP and sanctions screening is manual: no list is queried, and
+    `aml.approved`, `aml.clearance_ended` (V47: rejected, or the approved file deleted), `aml.rereview_due`, `aml.evidence_released` (contracts/events). PEP and sanctions screening is manual: no list is queried, and
     the member who records the `pep` check as done answers for it (`doneBy`).
 
     **Authorization.** Bearer access token (RS256, audience `taxfiller-api`). The firm comes from the token `ws`; every

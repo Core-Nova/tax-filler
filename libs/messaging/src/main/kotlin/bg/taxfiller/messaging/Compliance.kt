@@ -15,6 +15,8 @@ object ComplianceEvents {
     const val AML_SUBMITTED = "compliance.aml.submitted.v1"
     const val AML_HIGH_RISK = "compliance.aml.high_risk.v1"
     const val AML_APPROVED = "compliance.aml.approved.v1"
+    /** The group has no approved AML file any more, whatever the reason (V47); an [AmlFileEvent] without a rating. */
+    const val AML_CLEARANCE_ENDED = "compliance.aml.clearance_ended.v1"
     const val AML_REREVIEW_DUE = "compliance.aml.rereview_due.v1"
     const val AML_EVIDENCE_RELEASED = "compliance.aml.evidence_released.v1"
     val RETENTION: Duration = Duration.ofDays(30)

@@ -49,7 +49,7 @@ class ConsumerContractController(
     fun forFirm(
         principal: Principal,
         @PathVariable id: UUID,
-    ): ConsumerBlockBody = ConsumerMapper.block(contracts.forFirm(records.mapper.caller(principal), id))
+    ): ConsumerBlockBody = ConsumerMapper.block(contracts.forFirm(records.mapper.caller(principal), id), forFirm = true)
 
     @PostMapping("/proposals/{id}/consumer-contract/settlement")
     @Requires("proposal.write", resource = "proposal")
@@ -57,5 +57,6 @@ class ConsumerContractController(
         principal: Principal,
         @PathVariable id: UUID,
         @Valid @RequestBody body: SettleWithdrawalRequest,
-    ): ConsumerBlockBody = ConsumerMapper.block(contracts.settle(records.mapper.caller(principal), id, ConsumerMapper.performed(body)))
+    ): ConsumerBlockBody =
+        ConsumerMapper.block(contracts.settle(records.mapper.caller(principal), id, ConsumerMapper.performed(body)), forFirm = true)
 }

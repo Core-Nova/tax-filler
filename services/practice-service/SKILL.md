@@ -76,11 +76,21 @@ expired included; 0 to 3650) and `sort=expiresOn`; the KEP list filters by `hold
 - **Prospect → client.** `ClientActivation` moves a prospect to `client` in the transaction of a manual engagement
   create (actor: the member) or of a signature (actor `system`, event `actorId` null): version, history line,
   `practice.client.status_changed.v1`. Any other status is left alone.
-- **AML gate** (AX09, flag `firm.aml_required`, default off, targeting key the firm). On, `ClientActivation` asks
-  `AmlGate` first: a group without an approved AML file stays a prospect and is marked waiting (`client_aml_gate`,
-  ids and times only). `compliance.aml.approved.v1` (durable `practice-compliance-aml-approved`) records the approval
-  and, when the group was waiting, moves it to `client` as `system`; an approval alone makes no client, and a
-  redelivery changes nothing more. Off, nothing waits (the slice A behaviour).
+- **AML gate** (AX09, V47, flag `firm.aml_required`, default off, targeting key the firm). On, the firm works for a client
+  group only while compliance-service's **latest** word is an approved AML file (`client_aml_gate`):
+  `compliance.aml.approved.v1` clears it, `compliance.aml.clearance_ended.v1` (a rejection, also of a re-review, or the approved
+  file deleted) ends that; the later `occurredAt` counts in any order. Not cleared: `/send` and an engagement by hand are 409
+  `clearance_required`, for every client, also one the firm has had for years. **Second line:** a proposal signed after the
+  clearance ended is signed, but makes no engagement and no `practice.proposal.signed.v1`; it waits in `held_start` (a private
+  person's in `consumer_contract`) and starts on the approval, or at the hourly run (also when the flag goes off), no
+  earlier than that day. Engagements that run already go on: ending them is the firm's decision. The prospect stays one until cleared.
+  **No tipping-off:** only members are told (`practice.proposal.start_held`); no portal answer, notice or copy shows a hold, so
+  the portal's `contract.started` says only that `startsAt` has come. A job made by hand in work-service is not stopped here.
+- **Waiting work** (`WaitingWork`, hourly): consumers' contracts (`ConsumerStarts`) and held ones (`ClearedStarts`), each contract
+  in a transaction of its own. One that fails is logged by ids and the error's class, stays waiting and is tried again.
+- **Prospect closed as lost** (V47): `lose` (prospect → lost) and `reopen` (`client.offboard`); losing or resetting a public-page
+  lead does the same to its prospect (`ProspectClosing`). Announced as any status change, so compliance-service starts or
+  clears the retention of the AML file. Not locked: one who signs after all becomes a client. The portal access stays; remove it by hand.
 - **Proposals and signing.** Lines live in `data.lines` (service key, entity, from, fee); `total` is their sum when
   they share a currency. `POST /send` (If-Match, draft only, at least one line, an entity per line or on the proposal,
   an active signer contact of the client, else 400 naming each field) asks the `SignatureProvider` (`client/`; now
@@ -254,7 +264,7 @@ Off, the new routes are 404, sending freezes nothing and the sweep skips the fir
 seat, address, phone, e-mail, register entry, VAT registration and number, **once per firm**. They may be saved incomplete;
 `missing` names what is left. What names the firm in law refuses until they are complete: 409 `firm_details_incomplete`
 (`FirmDetailsIncompleteException`, `missing`): a power of attorney sent to the portal and a proposal to a private person (V44). The routes answer while `portal.journey`, `firm.proposals` or
-`portal.public_page` is on, else 404. A firm's public page is to use the same record (V47). Values are one line each, so
+`portal.public_page` is on, else 404. The firm's public page uses the same record (V47). Values are one line each, so
 none can add a line to a legal text. Code: `LegalDetailsService`, `JdbcLegalDetailsStore`; test `LegalDetailsTest`.
 
 ## A private person's contract (V44, inside `firm.proposals`)
@@ -273,7 +283,7 @@ safeguard, so it has no flag of its own; it follows `firm.proposals`.
   `consumer_information_missing`: withdraw it and send it again.
 - **No early start without both.** `consumer_contract.starts_at` is then the end of the period (a database check says so) and
   `ProposalSigningService` makes **no engagement and publishes no `practice.proposal.signed.v1`**, so no job, reminder or
-  invoice line exists. `ConsumerStartService` (hourly) does both once the period has ended, with no engagement starting
+  invoice line exists. `WaitingWork` (hourly) does both once the period has ended, with no engagement starting
   earlier. A signature through the provider makes no statements, so it waits too. An engagement by hand for the same entity and
   service is 400 `within_withdrawal_period`. What this service cannot stop: a member who makes a job by hand in work-service;
   the lead is told to wait (`practice.proposal.consumer_accepted`).
@@ -292,6 +302,15 @@ safeguard, so it has no flag of its own; it follows `firm.proposals`.
   contract does not end with a flag.
 - Configuration `taxfiller.practice.consumer`: `withdrawal-days`, `refund-days`, `zone`, `vat-rate-since`.
 - Tests: `ConsumerContractTest`, `ConsumerMathTest`.
+
+## What a public page needs (V47)
+
+A page opens only with the firm's complete legal details (409 `firm_details_incomplete`) and its privacy information:
+`privacyUrl` (https only) or `privacyText.bg` (at most 8000 characters; 400 `required` on `privacyUrl`). `PageReadiness` asks both
+again at every public read, the read by firm id and a sign-up: a page opened before, or whose firm cleared a detail later, is
+404 and takes no sign-ups until complete, while members see `enabled: true, served: false` and `missing` (`privacy`,
+`firm.<detail>`). The public read adds `trader`, the privacy information, and `feeFrom` **with VAT** and `vatRate` (null: the firm
+charges none). Naming the platform operator is the client app's part. Test: `PublicPageTest`.
 
 ## The full text of a power of attorney (AF59, V45, flag `portal.journey`)
 

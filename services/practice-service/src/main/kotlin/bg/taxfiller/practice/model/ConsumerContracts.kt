@@ -150,6 +150,8 @@ data class ConsumerView(
     val lastDay: LocalDate?,
     val canWithdraw: Boolean,
     val refundBy: LocalDate?,
+    /** The time the work may start from has come and the person did not withdraw before it. */
+    val mayHaveStarted: Boolean,
 )
 
 /** What the consumer adds to an acceptance: the hash of the information shown and the early-start texts' versions, both or none. */

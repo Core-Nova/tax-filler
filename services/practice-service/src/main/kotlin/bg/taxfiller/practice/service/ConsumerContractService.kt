@@ -39,7 +39,7 @@ data class ConsumerContractParts(
 /**
  * A private person's contract with the firm (V44; ЗЗП чл. 50, 52а, 55 `[verify]`), made when a proposal sent with consumer
  * information is signed. Without the two early-start statements it waits: no engagement is made and
- * `practice.proposal.signed.v1` is not published until the withdrawal period has ended (`ConsumerStartService`).
+ * `practice.proposal.signed.v1` is not published until the withdrawal period has ended ([ConsumerStarts]).
  *
  * Within the period the person withdraws online; the first statement stands. A contract that waited costs nothing. After an
  * early start each line costs what was done until then ([ConsumerSettlement]); its engagements end the same day, and for
@@ -81,16 +81,18 @@ class ConsumerContractService(
 
     /**
      * Whether the work of the just signed [proposal] has to wait. A consumer proposal signed through the provider made no
-     * statements, so its contract is made here and waits.
+     * statements, so its contract is made here and waits. One that asked for an early start waits too while the client is not
+     * [cleared] (V47); the person is not told. Null when the proposal is no consumer's.
      */
     fun waitsAfterSigning(
         proposal: StoredRecord,
         at: Instant,
-    ): Boolean {
-        val information = parts.information.of(proposal) ?: return false
+        cleared: Boolean,
+    ): Boolean? {
+        val information = parts.information.of(proposal) ?: return null
         val contract = contracts.find(proposal.id) ?: conclude(proposal, ConsumerShown(information, null), at)
         parts.notices.concluded(contract)
-        if (contract.earlyStart == null) return true
+        if (contract.earlyStart == null || !cleared) return true
         contracts.markStarted(proposal.id, contract.startsAt)
         return false
     }
@@ -105,6 +107,7 @@ class ConsumerContractService(
             contract = contract,
             lastDay = contract?.let { ConsumerMath.lastDay(it.withdrawalEndsAt, terms.zone) },
             canWithdraw = open,
+            mayHaveStarted = contract != null && !(contract.withdrawal?.receivedAt ?: core.clock.instant()).isBefore(contract.startsAt),
             refundBy = contract?.withdrawal?.let { LocalDate.ofInstant(it.receivedAt, terms.zone).plusDays(terms.refundDays) },
         )
     }

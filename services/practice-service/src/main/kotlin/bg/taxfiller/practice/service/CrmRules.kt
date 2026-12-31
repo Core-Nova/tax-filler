@@ -92,6 +92,7 @@ class LeadConversion(
 class LeadRules(
     private val projection: AccessProjection,
     private val conversion: LeadConversion,
+    private val closing: ProspectClosing? = null,
 ) : RecordRules {
     override val type = LeadKind.type
 
@@ -127,6 +128,11 @@ class LeadRules(
     override fun saved(change: RecordChange) {
         val after = change.after ?: return
         if (after.status == LeadKind.WON && change.before?.status != LeadKind.WON) conversion.convert(change.caller, after)
+        // V47: a public-page lead has its prospect group already, which is closed and opened again with it
+        val clientId = uuidIn(after.data, LeadKind.CLIENT_ID)
+        if (clientId == null || change.before == null || change.before.status == after.status) return
+        if (after.status == LeadKind.LOST) closing?.lost(after.firmId, clientId, change.caller.actor)
+        if (change.before.status == LeadKind.LOST) closing?.reopened(after.firmId, clientId, change.caller.actor)
     }
 
     private fun lostReason(input: Map<String, Any?>): String {

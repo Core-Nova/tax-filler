@@ -14,7 +14,6 @@ import bg.taxfiller.practice.repository.ProposalFlow
 import bg.taxfiller.practice.service.AcceptanceParts
 import bg.taxfiller.practice.service.ConsumerContractService
 import bg.taxfiller.practice.service.ConsumerInformationService
-import bg.taxfiller.practice.service.ConsumerStartService
 import bg.taxfiller.practice.service.FeeLetterDrafting
 import bg.taxfiller.practice.service.FeeLetterReadService
 import bg.taxfiller.practice.service.FeeLetterService
@@ -27,6 +26,7 @@ import bg.taxfiller.practice.service.ProposalSweepParts
 import bg.taxfiller.practice.service.ProposalSweepService
 import bg.taxfiller.practice.service.ProposalSweepSettings
 import bg.taxfiller.practice.service.RecordCore
+import bg.taxfiller.practice.service.WaitingWork
 import bg.taxfiller.records.AccessProjection
 import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.beans.factory.annotation.Value
@@ -132,6 +132,6 @@ class ProposalSweepSchedulingConfig {
     @Bean
     fun proposalSweepScheduler(
         sweep: ProposalSweepService,
-        starts: ConsumerStartService,
-    ): ProposalSweepScheduler = ProposalSweepScheduler(sweep, starts)
+        work: WaitingWork,
+    ): ProposalSweepScheduler = ProposalSweepScheduler(sweep, work)
 }

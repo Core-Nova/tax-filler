@@ -18,6 +18,7 @@ data class SelfSignupSources(
     val pages: PublicPageStore,
     val identity: SelfSignups,
     val flags: FeatureFlags,
+    val readiness: PageReadiness,
 )
 
 /**
@@ -70,7 +71,11 @@ class SelfSignupService(
                 return@inFirm null
             }
             val page = sources.pages.find(firmId)
-            if (page.enabled && sources.flags.enabled(FeatureFlags.PUBLIC_PAGE, firmId.toString(), emptySet())) return@inFirm page
+            if (sources.readiness.serves(firmId, page) &&
+                sources.flags.enabled(FeatureFlags.PUBLIC_PAGE, firmId.toString(), emptySet())
+            ) {
+                return@inFirm page
+            }
             refuse(firmId, signupId)
             log.info("self sign-up refused (page closed) firm={} signup={}", firmId, signupId)
             null

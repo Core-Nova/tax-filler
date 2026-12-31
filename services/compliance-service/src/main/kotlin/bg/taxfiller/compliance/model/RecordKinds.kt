@@ -240,6 +240,12 @@ object ClientStatuses {
     /** Not a client yet: no relationship began. practice-service announces a status only when it changes. */
     const val PROSPECT = "prospect"
 
+    /** V47: a prospect that will not become a client: nothing will end later, so the period starts then `[verify]`. */
+    const val LOST = "lost"
+
+    /** The relationship runs, also while the client is being handed over: the files have no end date. */
+    val RUNNING = setOf("client", "leaving")
+
     /** The relationship ended: the client's files are kept for the retention period, then deleted. */
     const val FORMER = "former"
 }

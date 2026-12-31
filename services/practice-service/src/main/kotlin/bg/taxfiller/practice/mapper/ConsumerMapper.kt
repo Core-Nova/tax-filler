@@ -26,7 +26,11 @@ import java.time.LocalDate
 
 /** A consumer's information and contract (V44) to their contract shapes. */
 object ConsumerMapper {
-    fun block(view: ConsumerView): ConsumerBlockBody {
+    /** [forFirm] false (the portal): `started` says only that the work may have started; a hold inside the firm is not shown (V47). */
+    fun block(
+        view: ConsumerView,
+        forFirm: Boolean = false,
+    ): ConsumerBlockBody {
         val facts = view.information.facts
         return ConsumerBlockBody(
             informationVersion = view.information.version,
@@ -41,7 +45,7 @@ object ConsumerMapper {
             withdrawalAcknowledgement = statement(facts.acknowledgement),
             withdrawalStatement = statement(facts.withdrawalStatement),
             modelForm = text(facts.modelForm),
-            contract = view.contract?.let { contract(it, view, facts) },
+            contract = view.contract?.let { contract(it, view, forFirm) },
         )
     }
 
@@ -59,7 +63,7 @@ object ConsumerMapper {
     private fun contract(
         contract: ConsumerContract,
         view: ConsumerView,
-        facts: ConsumerFacts,
+        forFirm: Boolean,
     ): ConsumerContractBody =
         ConsumerContractBody(
             concludedAt = contract.concludedAt,
@@ -67,9 +71,9 @@ object ConsumerMapper {
             lastDay = view.lastDay!!,
             earlyStart = contract.earlyStart != null,
             startsAt = contract.startsAt,
-            started = contract.startedAt != null,
+            started = if (forFirm) contract.startedAt != null else view.mayHaveStarted,
             canWithdraw = view.canWithdraw,
-            withdrawal = contract.withdrawal?.let { withdrawal(it, view.refundBy!!, facts) },
+            withdrawal = contract.withdrawal?.let { withdrawal(it, view.refundBy!!, view.information.facts) },
         )
 
     private fun withdrawal(
@@ -105,7 +109,7 @@ object ConsumerMapper {
         )
     }
 
-    private fun trader(details: FirmLegalDetails): ConsumerTraderBody =
+    fun trader(details: FirmLegalDetails): ConsumerTraderBody =
         ConsumerTraderBody(
             name = details.name.orEmpty(),
             seat = details.seat.orEmpty(),

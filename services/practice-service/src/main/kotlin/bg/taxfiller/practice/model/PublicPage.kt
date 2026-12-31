@@ -23,10 +23,24 @@ data class PublicPage(
     val updatedAt: Instant?,
     /** The member who last saved the page (token `act`, else `sub`); null before the first save. */
     val updatedBy: String? = null,
+    /** V47: the firm's own privacy information for the people who sign up: an https link, a text per language, or both. */
+    val privacyUrl: String? = null,
+    val privacyText: Map<String, String> = emptyMap(),
 ) {
+    /** Whether the person signing up can read how the firm handles their data; a text needs its Bulgarian version. */
+    val hasPrivacy: Boolean get() = privacyUrl != null || !privacyText["bg"].isNullOrBlank()
+
     companion object {
         val NONE = PublicPage(false, null, emptyMap(), emptyMap(), emptyList(), null, emptyList(), false, 0, null)
     }
+}
+
+/** The page as members see it: [missing] names what keeps an open page from being served (`privacy`, `firm.<detail>`; V47). */
+data class PublicPageView(
+    val page: PublicPage,
+    val missing: List<String>,
+) {
+    val served: Boolean get() = page.enabled && missing.isEmpty()
 }
 
 /** A catalogue service as the public page shows it: only `live` ones, with the default fee as a decimal string. */
@@ -38,6 +52,8 @@ data class PublicService(
     val recurrence: String?,
     val feeAmount: String?,
     val feeCurrency: String?,
+    /** The VAT rate in percent already in [feeAmount]; null: the firm charges none, or the fee as members set it (net). */
+    val vatRate: String? = null,
 )
 
 /** What the tokenless read of a page answers: the page, the firm's branding when it has it on, and its live services. */
@@ -47,6 +63,8 @@ data class PublicFirmPage(
     val branding: Branding?,
     val services: List<PublicService>,
     val signUpOpen: Boolean,
+    /** Who the firm is in law (ЗЕТ чл. 4 [verify]); complete, or the page is not served. */
+    val trader: FirmLegalDetails,
 )
 
 /**

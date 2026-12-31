@@ -23,6 +23,11 @@ data class FirmPublicPageBody(
     val poaWithProposal: Boolean,
     val version: Int,
     val updatedAt: Instant?,
+    val privacyUrl: String?,
+    val privacyText: Map<String, String>,
+    /** V47: open and nothing [missing], so the public can read it. */
+    val served: Boolean,
+    val missing: List<String>,
 )
 
 /** `FirmPublicPageUpdate`: the whole page; absent lists and texts are empty, absent switches off. */
@@ -35,15 +40,18 @@ data class FirmPublicPageUpdateRequest(
     val leadOwnerId: UUID? = null,
     @field:Size(max = 20) val notifyMemberIds: List<UUID>? = null,
     val poaWithProposal: Boolean? = null,
+    @field:Size(max = 500) val privacyUrl: String? = null,
+    @field:Size(max = 2) val privacyText: Map<String, String>? = null,
 )
 
-/** `PublicFirmService`: a live service of the page with its default fee (`feeFrom`, a decimal amount and its currency). */
+/** `PublicFirmService`: a live service of the page with its default fee (`feeFrom`, all taxes included; [vatRate] the VAT in it). */
 data class PublicFirmServiceBody(
     val key: String,
     val name: String,
     val description: String?,
     val recurrence: String?,
     val feeFrom: MoneyData?,
+    val vatRate: String?,
 )
 
 /**
@@ -60,6 +68,9 @@ data class PublicFirmPageBody(
     val services: List<PublicFirmServiceBody>,
     val signUpOpen: Boolean,
     val pageVersion: Int,
+    val trader: ConsumerTraderBody,
+    val privacyUrl: String?,
+    val privacyText: Map<String, String>,
 )
 
 /** `IndividualProposalRequest` (AF62): the tax year the proposal is for. */

@@ -93,7 +93,7 @@ class SelfSignupTest : JourneyTestBase() {
         verified(f.firm, knownSignup(f.firm))
         notices(f.firm, "practice.lead.self_signup").single()["recipientIds"].map { it.asText() } shouldContainExactly listOf(named.sub)
 
-        putPage(f.partner, mapOf("enabled" to true, "slug" to slugFor(f.firm)), "\"1\"").status shouldBe 200
+        putPage(f.partner, plainPage(f.firm), "\"1\"").status shouldBe 200
         val signup = knownSignup(f.firm)
         verified(f.firm, signup)
         val lead = get("leads/${selfSignupRow(f.firm, signup)!!["leadId"]}", f.partner).body!!

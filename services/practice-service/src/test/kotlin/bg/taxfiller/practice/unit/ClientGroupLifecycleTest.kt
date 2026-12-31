@@ -47,7 +47,7 @@ class ClientGroupLifecycleTest {
     @Test
     fun `a new client group is a prospect`() {
         ClientGroupKind.initialStatus shouldBe "prospect"
-        machine.statuses shouldBe setOf("prospect", "client", "leaving", "former")
+        machine.statuses shouldBe setOf("prospect", "client", "leaving", "former", "lost")
     }
 
     @Test

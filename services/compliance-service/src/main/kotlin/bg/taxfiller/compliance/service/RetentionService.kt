@@ -1,12 +1,15 @@
 package bg.taxfiller.compliance.service
 
 import bg.taxfiller.compliance.entity.SweptFile
+import bg.taxfiller.compliance.event.AmlFileFacts
 import bg.taxfiller.compliance.model.AmlFileKind
 import bg.taxfiller.compliance.model.Caller
 import bg.taxfiller.compliance.model.ClientStatuses
 import bg.taxfiller.compliance.model.RetentionPolicy
+import bg.taxfiller.compliance.model.StoredRecord
 import bg.taxfiller.compliance.repository.ClientStatusStore
 import bg.taxfiller.messaging.ClientStatusChanged
+import bg.taxfiller.messaging.ComplianceEvents
 import java.time.LocalDate
 
 /**
@@ -14,7 +17,8 @@ import java.time.LocalDate
  * checked against ЗМИП). When practice-service reports that a client became `former`, every file of the client gets
  * `keepUntil` = the day the relationship ended (Europe/Sofia) plus the period, by the system with a history line; when
  * the client comes back, `keepUntil` is removed. A file rejected for a prospect has an end date from its rejection
- * ([AmlFileRules]); becoming a client removes that too. What a partner decided ([AmlRetentionService]) stays: a later start or
+ * ([AmlFileRules]); becoming a client removes that too. A prospect closed as `lost` (V47) starts the period of every file without
+ * an end date, and reopening it clears them again, except a rejected file's. A status this release does not know decides nothing. What a partner decided ([AmlRetentionService]) stays: a later start or
  * end counts when it is the later one, and a hold survives the client coming back and leaving again. The sweep deletes
  * a file whose `keepUntil` has passed and that nobody holds, with its sealed answers and owners, its earlier review
  * rounds, its reminders and alerts and its history lines, and releases its evidence in document-service, which deletes
@@ -40,22 +44,31 @@ class RetentionService(
             if (statuses.record(event.firmId, event.clientId, event.to, event.occurredAt)) {
                 when (event.to) {
                     ClientStatuses.FORMER -> setEnd(event, policy.keepUntil(event.occurredAt, AmlFileRules.ZONE))
-                    // no relationship yet: the end date of a rejected file stays
-                    ClientStatuses.PROSPECT -> Unit
-                    else -> setEnd(event, null)
+                    // a file that has an end date already (a rejected one) keeps it
+                    ClientStatuses.LOST -> {
+                        val until = policy.keepUntil(event.occurredAt, AmlFileRules.ZONE)
+                        setEnd(event, until) { retentionOf(it).baseUntil == null }
+                    }
+                    // reopened, no relationship yet: only the end date of a rejected file stays
+                    ClientStatuses.PROSPECT -> setEnd(event, null) { it.status != AmlFileKind.REJECTED }
+                    in ClientStatuses.RUNNING -> setEnd(event, null)
+                    // a status this release does not know decides nothing
+                    else -> Unit
                 }
             }
         }
     }
 
-    /** The ordinary period of every file of the client ends on [until], or (null) it has no end; in the firm's transaction. */
+    /** The ordinary period of the client's files that [applies] picks ends on [until], or (null) has no end; in the firm's transaction. */
     private fun setEnd(
         event: ClientStatusChanged,
         until: LocalDate?,
+        applies: (StoredRecord) -> Boolean = { true },
     ) {
         val kind = AmlFileKind
         store.reader.ofClient(kind.table, event.firmId, event.clientId, kind.machine.statuses).forEach { row ->
             val current = store.reader.findForUpdate(kind.table, event.firmId, row.id)?.let(store.rows::toModel) ?: return@forEach
+            if (!applies(current)) return@forEach
             commands.changeIn(kind, Caller.system(event.firmId), current) { opened ->
                 val dates = retentionOf(opened)
                 opened.data.deepCopy().putRetention(if (until == null) dates.resumed() else policy.ended(dates, until))
@@ -84,6 +97,11 @@ class RetentionService(
         ports.reminders.deleteFor(file.firmId, file.id)
         ports.history.erase(file.firmId, kind.type, file.id)
         ports.evidence.retentionEnded(current)
+        // V47: an approval that is not on file any more clears nobody
+        if (current.status == kind.APPROVED) {
+            val facts = AmlFileFacts(file.firmId, file.id, current.clientId!!, rating = null)
+            ports.evidence.events.amlFile(ComplianceEvents.AML_CLEARANCE_ENDED, null, facts)
+        }
         return true
     }
 }

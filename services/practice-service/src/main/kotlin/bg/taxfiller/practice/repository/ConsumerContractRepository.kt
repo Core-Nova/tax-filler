@@ -50,11 +50,12 @@ interface ConsumerContractStore {
     /** The firms with a contract that may start by [now]; no firm is bound, a policy opens exactly this. */
     fun firmsWithDueStarts(now: Instant): List<UUID>
 
-    /** The firm's contracts that may start by [now] and have not, locked; one another run holds is left out. */
+    /** The proposals of the firm's contracts that may start by [now] and have not, the oldest first; of [clientId] only when given. */
     fun dueStarts(
         firmId: UUID,
+        clientId: UUID?,
         now: Instant,
-    ): List<ConsumerContract>
+    ): List<UUID>
 }
 
 class JdbcConsumerContracts(
@@ -175,12 +176,15 @@ class JdbcConsumerContracts(
 
     override fun dueStarts(
         firmId: UUID,
+        clientId: UUID?,
         now: Instant,
-    ): List<ConsumerContract> =
+    ): List<UUID> =
         jdbc
-            .sql("$SELECT where firm_id = ? and $WAITING and starts_at <= ? order by starts_at, proposal_id for update skip locked")
-            .params(firmId, Timestamp.from(now))
-            .query { rs, _ -> row(rs) }
+            .sql(
+                "select proposal_id from consumer_contract where firm_id = ? and $WAITING and starts_at <= ? " +
+                    "and client_id = coalesce(?::uuid, client_id) order by starts_at, proposal_id",
+            ).params(firmId, Timestamp.from(now), clientId)
+            .query(UUID::class.java)
             .list()
 
     override fun held(

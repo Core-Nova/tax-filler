@@ -7,7 +7,7 @@ import java.util.UUID
 
 /** `client_aml_gate`: which client groups have an approved AML file, and which wait for one to become clients. */
 interface AmlClearances {
-    /** Whether compliance-service approved an AML file of [clientId]. */
+    /** Whether compliance-service's latest word on [clientId] is an approved AML file. */
     fun approved(
         firmId: UUID,
         clientId: UUID,
@@ -20,7 +20,14 @@ interface AmlClearances {
         at: Instant,
     )
 
-    /** Records the approval of [amlFileId]; true when the group was waiting for it (the wait ends here). */
+    /** Records that the group has had no approved AML file since [at]; an older word changes nothing. */
+    fun recordEnd(
+        firmId: UUID,
+        clientId: UUID,
+        at: Instant,
+    )
+
+    /** Records the approval of [amlFileId] at [at]; true when the group waited for it and is cleared now (the wait ends here). */
     fun recordApproval(
         firmId: UUID,
         clientId: UUID,
@@ -37,8 +44,10 @@ class JdbcAmlClearances(
         clientId: UUID,
     ): Boolean =
         jdbc
-            .sql("select count(*) from client_aml_gate where firm_id = ? and client_id = ? and approved_at is not null")
-            .params(firmId, clientId)
+            .sql(
+                "select count(*) from client_aml_gate where firm_id = ? and client_id = ? and approved_at is not null " +
+                    "and (ended_at is null or ended_at < approved_at)",
+            ).params(firmId, clientId)
             .query(Int::class.java)
             .single() > 0
 
@@ -61,20 +70,31 @@ class JdbcAmlClearances(
         amlFileId: UUID,
         at: Instant,
     ): Boolean {
-        val waiting =
-            jdbc
-                .sql("select waiting_since is not null from client_aml_gate where firm_id = ? and client_id = ? for update")
-                .params(firmId, clientId)
-                .query(Boolean::class.java)
-                .optional()
-                .orElse(false)
         jdbc
             .sql(
                 "insert into client_aml_gate (firm_id, client_id, aml_file_id, approved_at) values (?, ?, ?, ?) " +
                     "on conflict (firm_id, client_id) do update set aml_file_id = excluded.aml_file_id, " +
-                    "approved_at = excluded.approved_at, waiting_since = null",
+                    "approved_at = excluded.approved_at " +
+                    "where client_aml_gate.approved_at is null or client_aml_gate.approved_at <= excluded.approved_at",
             ).params(firmId, clientId, amlFileId, Timestamp.from(at))
             .update()
-        return waiting
+        if (!approved(firmId, clientId)) return false
+        return jdbc
+            .sql("update client_aml_gate set waiting_since = null where firm_id = ? and client_id = ? and waiting_since is not null")
+            .params(firmId, clientId)
+            .update() > 0
+    }
+
+    override fun recordEnd(
+        firmId: UUID,
+        clientId: UUID,
+        at: Instant,
+    ) {
+        jdbc
+            .sql(
+                "insert into client_aml_gate (firm_id, client_id, ended_at) values (?, ?, ?) " +
+                    "on conflict (firm_id, client_id) do update set ended_at = greatest(client_aml_gate.ended_at, excluded.ended_at)",
+            ).params(firmId, clientId, Timestamp.from(at))
+            .update()
     }
 }

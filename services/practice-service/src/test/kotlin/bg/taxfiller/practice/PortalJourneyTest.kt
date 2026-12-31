@@ -72,7 +72,7 @@ class PortalJourneyTest : JourneyTestBase() {
         val p = Person()
         p.proposal(member(p.firm, "reception")).status shouldBe 403
         p.proposal(partner(newFirm())).status shouldBe 404
-        putPage(p.partner, mapOf("enabled" to true, "slug" to slugFor(p.firm)), "\"1\"").status shouldBe 200
+        putPage(p.partner, plainPage(p.firm), "\"1\"").status shouldBe 200
         val empty = p.proposal()
         empty.status shouldBe 400
         empty.body!!["errors"][0]["field"].asText() shouldBe "lines"

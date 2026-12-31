@@ -33,11 +33,12 @@ data class SignatureInbox(
     val signatures: SignatureStore,
 )
 
-/** The services a signature sets off: the engagements of the proposal and the prospect becoming a client. */
+/** What a signature sets off: the engagements of the proposal, the prospect becoming a client, or work that has to wait (V47). */
 data class SigningEffects(
     val engagements: EngagementFactory,
     val activation: ClientActivation,
     val events: PracticeEventRecorder,
+    val held: HeldWork,
 ) {
     /**
      * Starts the work of a signed [proposal]: its engagements and `practice.proposal.signed.v1`, from which work-service
@@ -117,8 +118,11 @@ class ProposalSigningService(
         proposal: StoredRecord,
         signedAt: Instant,
     ) {
-        val waits = consumers.waitsAfterSigning(proposal, signedAt)
-        if (!waits) effects.begin(proposal, LocalDate.ofInstant(signedAt, clock.zone))
+        val cleared = effects.held.cleared(proposal)
+        val consumerWaits = consumers.waitsAfterSigning(proposal, signedAt, cleared)
+        if (consumerWaits == null && !cleared) effects.held.hold(proposal, signedAt)
+        if (!cleared) effects.held.tellFirm(proposal)
+        if (cleared && consumerWaits != true) effects.begin(proposal, LocalDate.ofInstant(signedAt, clock.zone))
         effects.activation.activate(proposal.firmId, proposal.clientId, Actor.SYSTEM)
     }
 

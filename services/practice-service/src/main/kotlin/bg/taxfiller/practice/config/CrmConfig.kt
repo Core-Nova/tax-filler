@@ -5,6 +5,7 @@ import bg.taxfiller.practice.model.RecordDataShape
 import bg.taxfiller.practice.service.ClientReferences
 import bg.taxfiller.practice.service.LeadConversion
 import bg.taxfiller.practice.service.LeadRules
+import bg.taxfiller.practice.service.ProspectClosing
 import bg.taxfiller.practice.service.RecordRules
 import bg.taxfiller.practice.service.RecordStore
 import bg.taxfiller.practice.service.RelatedPersonRules
@@ -28,7 +29,10 @@ class CrmConfig {
     fun leadRules(
         projection: AccessProjection,
         conversion: LeadConversion,
-    ): RecordRules = LeadRules(projection, conversion)
+        store: RecordStore,
+        events: PracticeEventRecorder,
+        clock: Clock,
+    ): RecordRules = LeadRules(projection, conversion, ProspectClosing(store, events, clock))
 
     @Bean
     fun relatedPersonRules(

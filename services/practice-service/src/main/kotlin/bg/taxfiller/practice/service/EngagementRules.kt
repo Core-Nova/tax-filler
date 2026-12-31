@@ -96,6 +96,7 @@ data class EngagementEffects(
     val events: EngagementEvents,
     val activation: ClientActivation,
     val holds: ConsumerHolds = ConsumerHolds.NONE,
+    val gate: AmlGate = AmlGate.NONE,
 )
 
 /** The engagement's own dates, checked together. */
@@ -127,6 +128,7 @@ class EngagementRules(
     private val events = effects.events
     private val activation = effects.activation
     private val holds = effects.holds
+    private val gate = effects.gate
 
     override fun prepare(draft: Draft): ObjectNode {
         val data = draft.data
@@ -146,6 +148,8 @@ class EngagementRules(
         val entity = entityId?.let { reader.find(RecordTables.ENTITY, draft.caller.firmId, it) }
         clients.requireClient(draft.caller, entity?.clientId, PracticePermissions.CLIENT_WRITE, EngagementPeriods.ENTITY_ID)
         if (before == null) catalogue.requireLive(draft.caller.firmId, serviceKey, EngagementPeriods.SERVICE_KEY)
+        // V47: no work before the firm's own checks of the client are done (flag firm.aml_required)
+        if (before == null) gate.requireCleared(draft.caller.firmId, entity!!.clientId)
         // V44: what a private person ordered online does not start by hand either before the withdrawal period has ended
         if (before == null && holds.held(draft.caller.firmId, entityId!!, serviceKey)) {
             throw ValidationFailedException(FROM, "within_withdrawal_period")

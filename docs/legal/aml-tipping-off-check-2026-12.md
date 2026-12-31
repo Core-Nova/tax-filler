@@ -104,6 +104,8 @@ file's `note`, in a firm file's `note`, in a task, a triage item, an internal co
   never sees a confidential file (list, counts, read, content, history, own upload) or the note, a contact's history has
   no comment and no firm field, the client export leaves confidential files out while the firm's export keeps them.
 
+- practice-service `AmlGateTest` (V47): the refusal reaches the member only, the contact gets the ordinary confirmation, and no portal
+  answer names a hold; compliance-service `LostProspectTest`: the event of a rejection carries ids only.
 - document-service `tests/service/test_evidence_hold.py` (V43): the purge's event, the history, the run's answers and the logs
   name neither the AML file nor the reason of the hold.
 

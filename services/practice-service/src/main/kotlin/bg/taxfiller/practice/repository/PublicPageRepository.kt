@@ -41,7 +41,8 @@ class JdbcPublicPageStore(
         jdbc
             .sql(
                 "select enabled, slug, intro::text as intro, how_it_works::text as how_it_works, service_ids, lead_owner_id, " +
-                    "notify_member_ids, poa_with_proposal, version, updated_at, updated_by from firm_public_page where firm_id = ?",
+                    "notify_member_ids, poa_with_proposal, version, updated_at, updated_by, privacy_url, " +
+                    "privacy_text::text as privacy_text from firm_public_page where firm_id = ?",
             ).param(firmId)
             .query { rs, _ -> row(rs) }
             .optional()
@@ -56,12 +57,13 @@ class JdbcPublicPageStore(
         jdbc
             .sql(
                 "insert into firm_public_page (firm_id, enabled, slug, intro, how_it_works, service_ids, lead_owner_id, " +
-                    "notify_member_ids, poa_with_proposal, updated_at, updated_by) " +
-                    "values (?, ?, ?, ?::jsonb, ?::jsonb, ?, ?, ?, ?, ?, ?) " +
+                    "notify_member_ids, poa_with_proposal, updated_at, updated_by, privacy_url, privacy_text) " +
+                    "values (?, ?, ?, ?::jsonb, ?::jsonb, ?, ?, ?, ?, ?, ?, ?, ?::jsonb) " +
                     "on conflict (firm_id) do update set enabled = excluded.enabled, slug = excluded.slug, intro = excluded.intro, " +
                     "how_it_works = excluded.how_it_works, service_ids = excluded.service_ids, lead_owner_id = excluded.lead_owner_id, " +
                     "notify_member_ids = excluded.notify_member_ids, poa_with_proposal = excluded.poa_with_proposal, " +
-                    "version = firm_public_page.version + 1, updated_at = excluded.updated_at, updated_by = excluded.updated_by",
+                    "version = firm_public_page.version + 1, updated_at = excluded.updated_at, updated_by = excluded.updated_by, " +
+                    "privacy_url = excluded.privacy_url, privacy_text = excluded.privacy_text",
             ).params(
                 firmId,
                 page.enabled,
@@ -74,6 +76,8 @@ class JdbcPublicPageStore(
                 page.poaWithProposal,
                 Timestamp.from(at),
                 by,
+                page.privacyUrl,
+                json.writeValueAsString(page.privacyText),
             ).update()
         return find(firmId)
     }
@@ -133,6 +137,8 @@ class JdbcPublicPageStore(
             version = rs.getInt("version"),
             updatedAt = rs.getTimestamp("updated_at")?.toInstant(),
             updatedBy = rs.getString("updated_by"),
+            privacyUrl = rs.getString("privacy_url"),
+            privacyText = texts(rs.getString("privacy_text")),
         )
 
     private fun texts(text: String?): Map<String, String> = if (text.isNullOrBlank()) emptyMap() else json.readValue(text, TEXTS)

@@ -25,7 +25,7 @@ class ClientGroupTest : PracticeTestBase() {
         created.body!!["status"]["tone"].asText() shouldBe "info"
         created.body!!["data"]["restricted"].asBoolean() shouldBe false
         created.body!!["lock"].isNull shouldBe true
-        created.body!!["actions"].map { it["key"].asText() } shouldContainExactly listOf("edit")
+        created.body!!["actions"].map { it["key"].asText() } shouldContainExactly listOf("lose", "edit")
 
         val read = get("clients/${created.id}", partner)
         read.status shouldBe 200
