@@ -420,8 +420,8 @@ Built on the firm files above; migration `0009_document_store.py` (expand only).
 - **Restore** (`POST /v1/files/{id}/restore`, `If-Match`): clears `deletedAt`, history line `restored`, search feed upsert.
 - **Views.** List filters `period` (`YYYY-MM` or `YYYY`), `docStatus`, `source`, `new=true` (needs `client`); the first
   page adds `periods` (months with counts), `newCount`, and `data.isNew` on each new file. **Last visit**: `file_visit`
-  (member `sub` x client x entity, entity-less files use the nil UUID); `POST /v1/files/visits` sets it and returns the
-  earlier one; with no marker the last 14 days are new; a member's own uploads are never new to them. Re-filing is the
+  (member `sub` x client x entity, entity-less files use the nil UUID); `POST /v1/files/visits` sets it by the
+  database's clock, as `created_at`, and returns the earlier one; with no marker the last 14 days are new; a member's own uploads are never new to them. Re-filing is the
   existing PATCH (client, entity, year, kind, period). Bulk upload is client-side: each file is its own record.
 - **Retention** (`docscan/firmretention`, pure, import-linter keeps it free of layers): `rules/<CC>/v<N>.yaml` (the highest
   version runs; a change is a new version: BG v2 keeps `other` 5 years, v1 kept 3), country

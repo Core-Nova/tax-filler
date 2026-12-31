@@ -255,9 +255,8 @@ class StoreService:
         if is_contact(principal):
             raise not_found("not_found")
         self.files.access.require(principal, READ, {"client": client_id, "entity": entity_id})
-        now = datetime.now(UTC)
-        before = self.repo.visit(firm, principal.subject, client_id, entity_id, now)
-        out: dict[str, Any] = {"visitedAt": _iso(now)}
+        visited, before = self.repo.visit(firm, principal.subject, client_id, entity_id)
+        out: dict[str, Any] = {"visitedAt": _iso(visited)}
         if before is not None:
             out["previousVisitAt"] = _iso(before)
         return out

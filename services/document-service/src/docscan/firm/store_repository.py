@@ -104,23 +104,25 @@ class StoreRepository:
 
     # ---------------------------------------------------------------- last visits
     def visit(
-        self, firm_id: str, sub: str, client_id: str, entity_id: str | None, at: datetime
-    ) -> datetime | None:
-        """Sets the marker; the one it replaced (None for a first visit)."""
+        self, firm_id: str, sub: str, client_id: str, entity_id: str | None
+    ) -> tuple[datetime, datetime | None]:
+        """Sets the marker; it and the one it replaced (None for a first visit). The database's
+        clock, as for ``firm_file.created_at``, which the marker is compared with."""
         with self.fdb.bound(firm_id) as c:
             before = c.execute(
                 """select visited_at from file_visit where firm_id = %s and member_sub = %s
                    and client_id = %s and entity_key = coalesce(%s::uuid, %s::uuid)""",
                 (firm_id, sub, client_id, entity_id, NIL),
             ).fetchone()
-            c.execute(
+            marker = c.execute(
                 """insert into file_visit (firm_id, member_sub, client_id, entity_key, visited_at)
-                   values (%s, %s, %s, coalesce(%s::uuid, %s::uuid), %s)
+                   values (%s, %s, %s, coalesce(%s::uuid, %s::uuid), now())
                    on conflict (firm_id, member_sub, client_id, entity_key)
-                   do update set visited_at = excluded.visited_at""",
-                (firm_id, sub, client_id, entity_id, NIL, at),
-            )
-        return before["visited_at"] if before else None
+                   do update set visited_at = excluded.visited_at
+                   returning visited_at""",
+                (firm_id, sub, client_id, entity_id, NIL),
+            ).fetchone()
+        return one(marker)["visited_at"], before["visited_at"] if before else None
 
     # ---------------------------------------------------------------- evidence, L1-12
     def evidence_marked_again(self, firm_id: str, file_id: uuid.UUID) -> bool:

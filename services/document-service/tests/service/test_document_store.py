@@ -384,6 +384,30 @@ async def test_new_since_my_last_visit_is_per_member_and_per_entity(client, on, 
     ).status_code == 200
 
 
+@pytest.mark.usefixtures("on")
+@pytest.mark.parametrize("skew", [timedelta(hours=-1), timedelta(hours=1)])
+async def test_a_visit_is_timed_by_the_database_like_the_files_it_is_compared_with(
+    client, member, sample, monkeypatch, skew
+):
+    class SkewedClock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime.now(tz) + skew
+
+    monkeypatch.setattr("docscan.firm.store.datetime", SkewedClock)
+    mine, other = member(), member(PARTNER, "partner")
+    body = {"clientId": CLIENT, "entityId": ENTITY}
+    query = f"/v1/files?client={CLIENT}&new=true"
+    await stored(client, other, sample.pdf, name="before.pdf")
+    first = (await client.post("/v1/files/visits", json=body, headers=mine)).json()
+    assert (await client.get(query, headers=mine)).json()["items"] == []
+    await stored(client, other, sample.pdf, name="after.pdf")
+    items = (await client.get(query, headers=mine)).json()["items"]
+    assert [i["data"]["name"] for i in items] == ["after.pdf"]
+    again = (await client.post("/v1/files/visits", json=body, headers=mine)).json()
+    assert again["previousVisitAt"] == first["visitedAt"]
+
+
 async def test_visits_are_for_members_of_the_firm_that_may_read_the_client(
     client, on, member, contact, comps
 ):
