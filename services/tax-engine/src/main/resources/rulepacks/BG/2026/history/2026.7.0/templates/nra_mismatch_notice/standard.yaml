@@ -1,0 +1,78 @@
+# Notice of the revenue agency about differences in a filed declaration (ДОПК чл. 103): which declaration, which
+# period, in how many days to correct it. Anchors are the labels such papers usually print; the geometry is the
+# synthetic layout of docscan_bg.samples `[verify]` against a real, consented document.
+doc_type: nra_mismatch_notice
+layout: standard
+version: 1
+locale: bg-BG
+languages: [bul]
+validYears: any
+
+classify:
+  threshold: 0.7
+  margin: 0.15
+  form_number: null
+  title_phrases:
+    - "чл. 103 от ДОПК"
+    - "ПОКАНА"
+  negative_phrases:
+    - "ИСКАНЕ ЗА ПРЕДСТАВЯНЕ НА ДОКУМЕНТИ"
+    - "СПРАВКА ЗА ЗАДЪЛЖЕНИЯТА"
+    - "НАКАЗАТЕЛНО ПОСТАНОВЛЕНИЕ"
+  anchors:
+    - { text: "НАЦИОНАЛНА АГЕНЦИЯ ЗА ПРИХОДИТЕ", zone: top }
+    - { text: "установени несъответствия", zone: middle }
+    - { text: "Вид на декларацията", zone: middle }
+
+fields:
+  doc_number:
+    anchor: ["Изх. №", "Изходящ номер"]
+    region: right_of
+    pattern: '[A-ZА-Я0-9][A-ZА-Я0-9/-]{3,}'
+    type: text
+    max_gap: 0.5
+    required: true
+  doc_date:
+    anchor: "Дата"
+    region: right_of
+    type: date
+    required: true
+  recipient_name:
+    anchor: "До"
+    region: right_of
+    type: text
+    required: true
+  recipient_eik:
+    anchor: ["ЕИК/Булстат", "ЕИК", "Булстат"]
+    region: right_of
+    type: eik
+    ocr: { psm: 7, whitelist: "0123456789" }
+    required: true
+  declaration:
+    anchor: "Вид на декларацията"
+    region: right_of
+    type: text
+    required: true
+  period_from:
+    anchor: "За период от"
+    region: right_of
+    type: date
+  period_to:
+    anchor: "За период до"
+    region: right_of
+    type: date
+  due_days:
+    anchor: "в срок до"
+    region: right_of
+    pattern: '\d{1,3}'
+    type: text
+    ocr: { psm: 7, whitelist: "0123456789" }
+    required: true
+
+checks:
+  - name: period_in_order
+    expr: "period_from <= period_to"
+    tolerance: 0
+    on_fail: flag
+
+maps_to: {}

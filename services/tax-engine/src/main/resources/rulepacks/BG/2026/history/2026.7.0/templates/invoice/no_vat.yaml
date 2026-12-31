@@ -1,0 +1,79 @@
+# Invoice of a supplier that charges no VAT (not registered, or an exempt supply): a total, and the article it rests
+# on, which is required here, so an ordinary invoice whose VAT line was not read never passes as one without VAT.
+# Anchors are the labels such papers usually print; the geometry is the synthetic layout of docscan_bg.samples
+# `[verify]` against a real, consented document.
+doc_type: invoice
+layout: no_vat
+version: 1
+locale: bg-BG
+languages: [bul]
+validYears: any
+
+classify:
+  threshold: 0.75
+  margin: 0.15
+  form_number: null
+  title_phrases:
+    - "ФАКТУРА"
+    - "Номер на фактурата"
+  negative_phrases:
+    - "КРЕДИТНО ИЗВЕСТИЕ"
+    - "ДЕБИТНО ИЗВЕСТИЕ"
+    - "Клиентски номер"
+    - "ИЗВЛЕЧЕНИЕ ПО СМЕТКА"
+  anchors:
+    - { text: "Дата на издаване", zone: top }
+    - { text: "Наименование на доставчика", zone: top }
+    - { text: "Основание за неначисляване на ДДС", zone: middle }
+
+fields:
+  invoice_number:
+    anchor: "Номер на фактурата"
+    region: right_of
+    pattern: '\d{10}'
+    type: text
+    ocr: { psm: 7, whitelist: "0123456789" }
+    required: true
+  invoice_date:
+    anchor: "Дата на издаване"
+    region: right_of
+    type: date
+    required: true
+  supplier_name:
+    anchor: "Наименование на доставчика"
+    region: right_of
+    type: text
+    required: true
+  supplier_eik:
+    anchor: "ЕИК на доставчика"
+    region: right_of
+    type: eik
+    ocr: { psm: 7, whitelist: "0123456789" }
+    required: true
+  recipient_name:
+    anchor: "Наименование на получателя"
+    region: right_of
+    type: text
+    required: true
+  recipient_eik:
+    anchor: "ЕИК на получателя"
+    region: right_of
+    type: eik
+    ocr: { psm: 7, whitelist: "0123456789" }
+  total_amount:
+    anchor: "Сума за плащане"
+    region: right_of
+    type: money
+    max_gap: 0.6
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+    required: true
+  no_vat_basis:
+    anchor: ["Основание за неначисляване на ДДС", "Основание за прилагане на нулева ставка"]
+    region: right_of
+    pattern: '(?i)чл\.? ?\d+.*'
+    type: text
+    required: true
+
+checks: []
+
+maps_to: {}

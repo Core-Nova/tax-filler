@@ -40,7 +40,11 @@ internal object VatPackCheck {
                 ledger.rateChecks
                     .flatMap { it.bases + it.tax }
                     .filterNot { it in amounts }
-                    .map { "$name: rate check of unknown column $it" }
+                    .map { "$name: rate check of unknown column $it" } +
+                ledger.rateChecks
+                    .flatMap { it.exceptKinds }
+                    .filter { pack.operationKind(it) == null }
+                    .map { "$name: rate check of unknown operation kind $it" }
         } +
             pack.main.registrationKinds
                 .flatMap { it.salesColumns.orEmpty() }
@@ -169,7 +173,10 @@ internal object VatPackCheck {
             p.rules
                 .flatMap { it.condition.reasons.orEmpty() }
                 .filterNot { it in reasons }
-                .map { "postings: unknown reason $it" }
+                .map { "postings: unknown reason $it" } +
+            p.rules
+                .filter { r -> r.rows.any { it.received } && !r.protocol }
+                .map { "posting ${it.key}: a received document stands only beside a protocol" }
     }
 
     private fun duplicates(

@@ -1,0 +1,116 @@
+# Debit note (дебитно известие, ЗДДС чл. 115): raises the base and the VAT of an invoice. Amounts are printed
+# positive; the type says the direction. VAT rates come from constants.yaml. Anchors are the labels such papers
+# usually print; the geometry is the synthetic layout of docscan_bg.samples `[verify]` against a real, consented
+# document.
+doc_type: debit_note
+layout: standard
+version: 1
+locale: bg-BG
+languages: [bul]
+validYears: any
+
+classify:
+  threshold: 0.7
+  margin: 0.15
+  form_number: null
+  title_phrases:
+    - "ДЕБИТНО ИЗВЕСТИЕ"
+    - "Номер на известието"
+  negative_phrases:
+    - "КРЕДИТНО ИЗВЕСТИЕ"
+    - "ИЗВЛЕЧЕНИЕ ПО СМЕТКА"
+    - "Номер на фактурата"
+  anchors:
+    - { text: "към фактура", zone: top }
+    - { text: "Наименование на доставчика", zone: top }
+    - { text: "Данъчна основа", zone: middle }
+
+fields:
+  doc_number:
+    anchor: "Номер на известието"
+    region: right_of
+    pattern: '\d{10}'
+    type: text
+    ocr: { psm: 7, whitelist: "0123456789" }
+    required: true
+  doc_date:
+    anchor: "Дата на издаване"
+    region: right_of
+    type: date
+    required: true
+  original_invoice_number:
+    anchor: "към фактура"
+    region: right_of
+    pattern: '\d{10}'
+    type: text
+    ocr: { psm: 7, whitelist: "0123456789" }
+    required: true
+  original_invoice_date:
+    anchor: "към фактура"
+    region: right_of
+    type: date
+  supplier_name:
+    anchor: "Наименование на доставчика"
+    region: right_of
+    type: text
+    required: true
+  supplier_eik:
+    anchor: "ЕИК на доставчика"
+    region: right_of
+    type: eik
+    ocr: { psm: 7, whitelist: "0123456789" }
+    required: true
+  recipient_name:
+    anchor: "Наименование на получателя"
+    region: right_of
+    type: text
+    required: true
+  recipient_eik:
+    anchor: "ЕИК на получателя"
+    region: right_of
+    type: eik
+    ocr: { psm: 7, whitelist: "0123456789" }
+  reason:
+    anchor: "Основание за издаване"
+    region: right_of
+    type: text
+  tax_base:
+    anchor: "Данъчна основа"
+    region: right_of
+    type: money
+    max_gap: 0.6
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+    required: true
+  vat_amount:
+    anchor: "Сума на ДДС"
+    region: right_of
+    type: money
+    max_gap: 0.6
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+    required: true
+  total_amount:
+    anchor: "Сума за плащане"
+    region: right_of
+    type: money
+    max_gap: 0.6
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+    required: true
+
+checks:
+  - name: vat_is_a_rate_of_the_base
+    any_of:
+      - "vat_amount == tax_base * {vat_standard}"
+      - "vat_amount == tax_base * {vat_reduced}"
+      - "vat_amount == 0"
+    tolerance: 0.01
+    on_fail: flag
+  - name: total_equals_base_plus_vat
+    expr: "total_amount == tax_base + vat_amount"
+    tolerance: 0.01
+    on_fail: flag
+  - name: invoice_is_older
+    expr: "doc_date >= original_invoice_date"
+    tolerance: 0
+    on_fail: flag
+
+maps_to: {}

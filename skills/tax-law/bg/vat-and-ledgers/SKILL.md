@@ -272,7 +272,9 @@ and 9.
 | Exempt supply                                                                 | 01   | 24                            | –                             |
 | ВОП of goods                                                                  | 09   | 9, 10, 13, 15                 | 10, 11                        |
 | Service from abroad (чл. 82, ал. 2)                                           | 09   | 9, 10, 14, 15                 | 10, 11                        |
-| Waste or grain bought (чл. 163а)                                              | 09   | 9, 10, 14, 15 and 8а          | 10, 11 and 8а `[verify]`      |
+| Waste or grain bought (чл. 163а): our protocol                                | 09   | 9, 10, 14, 15 and 8а          | 10, 11 and 8а `[verify]`      |
+| Waste or grain bought: the supplier's invoice as well                         | 01   | –                             | 1 to 8а only, no amounts      |
+| Waste or grain sold (чл. 163а) to a registered buyer                          | 01   | 9, 11 and 8а; not 10 and 12   | –                             |
 | Import, VAT paid at customs                                                   | 07   | –                             | 10, 11                        |
 | Domestic purchase, full / partial / no credit                                 | 01   | –                             | 10, 11 / 12, 13 / 9           |
 | Private use                                                                   | 09   | 10, 16                        | –                             |
@@ -282,6 +284,11 @@ Confirmed in the ordinance: the columns of the sales report (ППЗДДС чл. 
 type code 81 there is `[derived]`). Period of the row: a sales document goes in the period of its issue; a ВОД document in the
 period the tax becomes due, which is the 15th of the next month or an earlier invoice date (чл. 124, ал. 3; чл. 51). An invoice for a
 payment received before the tax event does not count (чл. 51, ал. 5; for acquisitions чл. 63, ал. 5).
+
+**Waste and grain** (ППЗДДС чл. 97а): code `01` or `02` in column 8а (ал. 1); the seller leaves columns 10 and 12 empty, so the base
+stands in 9 and 11 (ал. 3) and the 20% check does not apply to such a row; the buyer enters the supplier's invoice too, with columns
+1 to 8а only (ал. 5). `[verify]` the code on the buyer's purchase rows: ал. 1 speaks of both ledgers, appendix 12 names the sales
+ledger.
 
 **Cancelled documents** (appendix 12):
 

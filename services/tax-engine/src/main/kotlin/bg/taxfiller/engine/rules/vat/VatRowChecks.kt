@@ -106,7 +106,7 @@ internal class VatRowWarningCheck(
         if (at.type?.freeTotal == true) return emptyList()
         val t = at.pack.main.tolerance
         val tolerance = if (at.type?.role == VatDocumentRole.SUMMARY) t.summary else t.document
-        return at.def.rateChecks.mapNotNull { check ->
+        return at.def.rateChecks.filterNot { at.row.operationKind?.trim() in it.exceptKinds }.mapNotNull { check ->
             val base = check.bases.map(at.row::amount).total()
             val bounds = listOf(check.from, check.to).map { base.multiply(it).movePointLeft(2) }
             val tax = at.row.amount(check.tax)

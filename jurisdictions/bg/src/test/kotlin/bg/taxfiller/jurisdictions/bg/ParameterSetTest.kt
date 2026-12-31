@@ -70,7 +70,8 @@ class ParameterSetTest {
                 .map { it.provisional }
                 .toSet() shouldBe setOf(false)
         }
-        val provisional = listOf("relief.order", "relief.blocked_by_public_debts", "selfinsured.employment_cap")
+        val provisional =
+            listOf("relief.order", "relief.blocked_by_public_debts", "selfinsured.employment_cap", "selfinsured.employment_minimum")
         set.parameters.filter { it.provisional }.map { it.key } shouldContainAll provisional
         // the children amounts of 2026 rest on the State Budget Act, not on чл. 22в alone
         set.get("relief.children.one").article shouldBe "ЗДДФЛ чл. 22в; § 3 ПЗР ЗДБРБ 2026"

@@ -17,9 +17,9 @@
 # extends    the pack this one builds on (<country>/<year>), resolved at build time (CY08); null: a complete pack
 country: BG
 year: 2025
-version: '2025.2.0'
+version: '2025.3.0'
 currency: BGN
 languages: [bg, en]
 deadline: '2026-04-30'
-adapter: { id: bg, range: '^1.1' }
+adapter: { id: bg, range: '^1.2' }
 extends: null

@@ -11,4 +11,5 @@ data class EqualisationMonthsItem(
     val minimum: String,
     val maximum: String,
     val advanceIncome: String,
+    val employmentIncome: String? = null,
 )

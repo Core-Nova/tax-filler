@@ -1,0 +1,7 @@
+# Numbers the checks of this pack's scanner templates use. A template names one as {key} in a check
+# (docscan.pipeline.templates, "constants"), so a rate changes here and not in fifteen templates.
+# Values are quoted decimals; rates are fractions of the tax base.
+constants:
+  # ЗДДС as described in skills/tax-law/bg/vat-and-ledgers/SKILL.md, section 3
+  - { key: vat_standard, value: "0.20", unit: share, article: "ЗДДС чл. 66", verify: false }
+  - { key: vat_reduced, value: "0.09", unit: share, article: "ЗДДС чл. 66а", verify: false }

@@ -1,7 +1,7 @@
 # Question set for tax year 2025 (BG/2025, CY20: copied from BG/2026 at 2026.0.18; texts name 2025, amounts in leva). Source: design document, tab "UI 2 · Questionnaire".
 # Wording has had no accountant or native-speaker review yet.
 taxYear: 2025
-version: '2025.2.0'
+version: '2025.3.0'
 currency: BGN
 
 blocks:
@@ -505,6 +505,199 @@ questions:
       - { value: '10', label: { bg: 'Октомври', en: 'October' } }
       - { value: '11', label: { bg: 'Ноември', en: 'November' } }
       - { value: '12', label: { bg: 'Декември', en: 'December' } }
+
+  # L3-06: the maximum of a month holds for all the income of the person, the employment first (КСО чл. 6, ал. 11), so whoever is
+  # employed and self-insured in one year gives the insurable income of the employment by month. [verify] that column 3 of Table 1 of
+  # form 2004 takes the insurable income of the employer's declaration 1 (read only in a secondary source). Without these answers the
+  # balance is an estimate, with WARNING selfinsured_employment_estimate
+  - key: F8
+    block: freelance
+    type: MULTI
+    when: { all: [{ eq: [F3, 'yes'] }, { includes: [S1, employed] }] }
+    text:
+      {
+        bg: 'През кои месеци беше осигурен/а и от работодател?',
+        en: 'In which months were you also insured by an employer?',
+      }
+    help:
+      {
+        bg: 'Отбележи всички месеци с трудов договор, и тези, в които не си се осигурявал/а сам/а. Максималният осигурителен доход е общ за месеца: първо се брои доходът от работодателя.',
+        en: 'Tick every month with an employment contract, also those in which you did not insure yourself. The maximum insurable income is one for the month: the income from the employer counts first.',
+      }
+    options:
+      - { value: '1', label: { bg: 'Януари', en: 'January' } }
+      - { value: '2', label: { bg: 'Февруари', en: 'February' } }
+      - { value: '3', label: { bg: 'Март', en: 'March' } }
+      - { value: '4', label: { bg: 'Април', en: 'April' } }
+      - { value: '5', label: { bg: 'Май', en: 'May' } }
+      - { value: '6', label: { bg: 'Юни', en: 'June' } }
+      - { value: '7', label: { bg: 'Юли', en: 'July' } }
+      - { value: '8', label: { bg: 'Август', en: 'August' } }
+      - { value: '9', label: { bg: 'Септември', en: 'September' } }
+      - { value: '10', label: { bg: 'Октомври', en: 'October' } }
+      - { value: '11', label: { bg: 'Ноември', en: 'November' } }
+      - { value: '12', label: { bg: 'Декември', en: 'December' } }
+
+  - key: F8A
+    block: freelance
+    type: SINGLE
+    when: { all: [{ eq: [F3, 'yes'] }, { includes: [S1, employed] }, { answered: F8 }] }
+    text:
+      {
+        bg: 'Еднакъв ли беше осигурителният доход от работодателя през тези месеци?',
+        en: 'Was the insurable income from the employer the same in these months?',
+      }
+    help: &employerInsurable
+      {
+        bg: 'Това е осигурителният доход, а не сумата за получаване или облагаемият доход от служебната бележка. Виждаш го във фиша за заплата и в справките за осигуряването ти в портала на НАП. При няколко работодатели събери доходите им за месеца.',
+        en: 'This is the insurable income, not the pay you received or the taxable income on the certificate. You see it on the payslip and in the records of your insurance on the NRA portal. With several employers, add up their amounts for the month.',
+      }
+    options:
+      - { value: same, label: { bg: 'Да, една и съща сума', en: 'Yes, the same amount' } }
+      - { value: differs, label: { bg: 'Не, различен беше', en: 'No, it changed' } }
+
+  - key: F8B
+    block: freelance
+    type: MONEY
+    when: { all: [{ eq: [F3, 'yes'] }, { includes: [S1, employed] }, { eq: [F8A, same] }] }
+    text:
+      {
+        bg: 'Какъв беше осигурителният ти доход от работодателя на месец?',
+        en: 'What was your insurable income from the employer per month?',
+      }
+    help: *employerInsurable
+
+  - key: F8C1
+    block: freelance
+    type: MONEY
+    when: { all: [{ eq: [F3, 'yes'] }, { includes: [S1, employed] }, { eq: [F8A, differs] }, { includes: [F8, '1'] }] }
+    text:
+      {
+        bg: 'Какъв беше осигурителният ти доход от работодателя за януари?',
+        en: 'What was your insurable income from the employer in January?',
+      }
+    help: *employerInsurable
+
+  - key: F8C2
+    block: freelance
+    type: MONEY
+    when: { all: [{ eq: [F3, 'yes'] }, { includes: [S1, employed] }, { eq: [F8A, differs] }, { includes: [F8, '2'] }] }
+    text:
+      {
+        bg: 'Какъв беше осигурителният ти доход от работодателя за февруари?',
+        en: 'What was your insurable income from the employer in February?',
+      }
+    help: *employerInsurable
+
+  - key: F8C3
+    block: freelance
+    type: MONEY
+    when: { all: [{ eq: [F3, 'yes'] }, { includes: [S1, employed] }, { eq: [F8A, differs] }, { includes: [F8, '3'] }] }
+    text:
+      {
+        bg: 'Какъв беше осигурителният ти доход от работодателя за март?',
+        en: 'What was your insurable income from the employer in March?',
+      }
+    help: *employerInsurable
+
+  - key: F8C4
+    block: freelance
+    type: MONEY
+    when: { all: [{ eq: [F3, 'yes'] }, { includes: [S1, employed] }, { eq: [F8A, differs] }, { includes: [F8, '4'] }] }
+    text:
+      {
+        bg: 'Какъв беше осигурителният ти доход от работодателя за април?',
+        en: 'What was your insurable income from the employer in April?',
+      }
+    help: *employerInsurable
+
+  - key: F8C5
+    block: freelance
+    type: MONEY
+    when: { all: [{ eq: [F3, 'yes'] }, { includes: [S1, employed] }, { eq: [F8A, differs] }, { includes: [F8, '5'] }] }
+    text:
+      {
+        bg: 'Какъв беше осигурителният ти доход от работодателя за май?',
+        en: 'What was your insurable income from the employer in May?',
+      }
+    help: *employerInsurable
+
+  - key: F8C6
+    block: freelance
+    type: MONEY
+    when: { all: [{ eq: [F3, 'yes'] }, { includes: [S1, employed] }, { eq: [F8A, differs] }, { includes: [F8, '6'] }] }
+    text:
+      {
+        bg: 'Какъв беше осигурителният ти доход от работодателя за юни?',
+        en: 'What was your insurable income from the employer in June?',
+      }
+    help: *employerInsurable
+
+  - key: F8C7
+    block: freelance
+    type: MONEY
+    when: { all: [{ eq: [F3, 'yes'] }, { includes: [S1, employed] }, { eq: [F8A, differs] }, { includes: [F8, '7'] }] }
+    text:
+      {
+        bg: 'Какъв беше осигурителният ти доход от работодателя за юли?',
+        en: 'What was your insurable income from the employer in July?',
+      }
+    help: *employerInsurable
+
+  - key: F8C8
+    block: freelance
+    type: MONEY
+    when: { all: [{ eq: [F3, 'yes'] }, { includes: [S1, employed] }, { eq: [F8A, differs] }, { includes: [F8, '8'] }] }
+    text:
+      {
+        bg: 'Какъв беше осигурителният ти доход от работодателя за август?',
+        en: 'What was your insurable income from the employer in August?',
+      }
+    help: *employerInsurable
+
+  - key: F8C9
+    block: freelance
+    type: MONEY
+    when: { all: [{ eq: [F3, 'yes'] }, { includes: [S1, employed] }, { eq: [F8A, differs] }, { includes: [F8, '9'] }] }
+    text:
+      {
+        bg: 'Какъв беше осигурителният ти доход от работодателя за септември?',
+        en: 'What was your insurable income from the employer in September?',
+      }
+    help: *employerInsurable
+
+  - key: F8C10
+    block: freelance
+    type: MONEY
+    when: { all: [{ eq: [F3, 'yes'] }, { includes: [S1, employed] }, { eq: [F8A, differs] }, { includes: [F8, '10'] }] }
+    text:
+      {
+        bg: 'Какъв беше осигурителният ти доход от работодателя за октомври?',
+        en: 'What was your insurable income from the employer in October?',
+      }
+    help: *employerInsurable
+
+  - key: F8C11
+    block: freelance
+    type: MONEY
+    when: { all: [{ eq: [F3, 'yes'] }, { includes: [S1, employed] }, { eq: [F8A, differs] }, { includes: [F8, '11'] }] }
+    text:
+      {
+        bg: 'Какъв беше осигурителният ти доход от работодателя за ноември?',
+        en: 'What was your insurable income from the employer in November?',
+      }
+    help: *employerInsurable
+
+  - key: F8C12
+    block: freelance
+    type: MONEY
+    when: { all: [{ eq: [F3, 'yes'] }, { includes: [S1, employed] }, { eq: [F8A, differs] }, { includes: [F8, '12'] }] }
+    text:
+      {
+        bg: 'Какъв беше осигурителният ти доход от работодателя за декември?',
+        en: 'What was your insurable income from the employer in December?',
+      }
+    help: *employerInsurable
 
   # ---- rent --------------------------------------------------------------------------------
   - key: R1

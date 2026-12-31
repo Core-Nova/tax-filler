@@ -316,16 +316,70 @@ class VatPostingTest {
             listOf(Triple("SALES", "09", mapOf("14" to "300.00", "15" to "60.00")), Triple("PURCHASES", "09", mapOf("9" to "360.00")))
     }
 
+    private fun waste(reason: String? = "reverse_charge") =
+        bought(home, line("1000.00", reason = reason))
+            .copy(operationKind = "01", protocolNumber = "0000000011", protocolDate = LocalDate.of(2026, 4, 2))
+
     @Test
-    fun `waste and grain are charged by the buyer, the code only in the sales ledger`() {
-        val waste =
-            bought(
-                home,
-                line("100.00", reason = "reverse_charge"),
-            ).copy(operationKind = "01", protocolNumber = "0000000011", protocolDate = LocalDate.of(2026, 3, 25))
-        val proposal = proposer.propose(waste)
-        proposal.postings.map { it.ledger.name to it.row.operationKind } shouldBe listOf("SALES" to "01", "PURCHASES" to null)
+    fun `waste and grain give the buyer the protocol in both ledgers and the supplier's invoice without amounts`() {
+        // ППЗДДС чл. 97а, ал. 1 and 5
+        val proposal = proposer.propose(waste())
+        proposal.short() shouldBe
+            listOf(
+                Triple("SALES", "09", mapOf("14" to "1000.00", "15" to "200.00")),
+                Triple("PURCHASES", "09", mapOf("10" to "1000.00", "11" to "200.00")),
+                Triple("PURCHASES", "01", emptyMap()),
+            )
+        proposal.postings.map { it.row.operationKind } shouldBe listOf("01", "01", "01")
+        proposal.postings.map { it.row.documentNumber to it.period } shouldBe
+            listOf("0000000011" to "2026-04", "0000000011" to "2026-04", "0000000777" to "2026-03")
+        proposal.postings.last().verify shouldBe true
         proposal.persons().shouldBeEmpty()
+        val credit = proposer.propose(waste().copy(kind = VatDocumentKind.CREDIT_NOTE))
+        credit.short().map { it.second } shouldBe listOf("09", "09", "03")
+    }
+
+    @Test
+    fun `our own protocol for waste leaves the supplier's invoice to a person`() {
+        val proposal = proposer.propose(waste().copy(kind = VatDocumentKind.PROTOCOL))
+        proposal.short().map { it.first to it.second } shouldBe listOf("SALES" to "09", "PURCHASES" to "09")
+        proposal.persons() shouldBe listOf("received_invoice_row")
+    }
+
+    @Test
+    fun `an invoice with waste and a taxed line stays one row of the purchase ledger`() {
+        val mixed = waste().copy(lines = listOf(line("1000.00", reason = "reverse_charge"), line("50.00", "10.00", "20")))
+        val invoice = proposer.propose(mixed).postings.single { it.row.documentType == "01" }
+        invoice.filled() shouldBe mapOf("10" to "50.00", "11" to "10.00")
+        invoice.row.operationKind shouldBe "01"
+    }
+
+    @Test
+    fun `the seller of waste or grain enters the base in 9 and 11 with the code and no tax`() {
+        // ППЗДДС чл. 97а, ал. 1 and 3
+        listOf("01" to "reverse_charge", "02" to null).forEach { (kind, reason) ->
+            val proposal = proposer.propose(sold(home, line("1000.00", reason = reason)).copy(operationKind = kind))
+            val row = proposal.postings.single().row
+            row.operationKind shouldBe kind
+            row.amounts.mapValues { it.value.toPlainString() } shouldBe mapOf("9" to "1000.00", "10" to "0.00", "11" to "1000.00")
+            proposal.persons().shouldBeEmpty()
+            VatFixtures.codes(VatFixtures.month(sales = listOf(row.copy(number = 1)))).shouldBeEmpty()
+        }
+    }
+
+    @Test
+    fun `a reverse charge without its code or its buyer's number is left to a person`() {
+        val sale = sold(home, line("1000.00", reason = "reverse_charge"))
+        val unregistered = home.copy(vatNumber = null, identifier = "000000018")
+        listOf(
+            sale to "operation_kind_missing",
+            waste().copy(operationKind = null) to "operation_kind_missing",
+            sale.copy(operationKind = "01", partner = unregistered) to "buyer_vat_number_missing",
+        ).forEach { (request, person) ->
+            val proposal = proposer.propose(request)
+            proposal.postings.shouldBeEmpty()
+            proposal.persons() shouldBe listOf(person)
+        }
     }
 
     @Test

@@ -460,7 +460,8 @@ paths:
         A proposal, never a decision: from the document's type, our side, the partner's country, the rate lines and the
         reason for no VAT to the row or rows of the ledgers, each with the reason. `needsPerson` is true wherever the
         treatment is unsure or a fact is missing (`personReasons` say which). A reverse-charge purchase gives a row in both
-        ledgers of type 09 and `protocolRequired`. No match gives no rows and `needsPerson`.
+        ledgers of type 09 and `protocolRequired`; for waste and grain (operation kinds 01 and 02) also a purchase row of the
+        supplier's document, whose `amounts` are empty. No match gives no rows and `needsPerson`.
       x-permission: none
       x-permission-reason: 'stateless computation on the request body; tax-engine stores and reads no user data'
       parameters: [{ $ref: '#/components/parameters/Country' }, { $ref: '#/components/parameters/Year' }]
@@ -1900,12 +1901,13 @@ components:
               minimum: { $ref: '#/components/schemas/Money' }
               maximum: { $ref: '#/components/schemas/Money' }
               advanceIncome: { $ref: '#/components/schemas/Money' }
+              employmentIncome: { $ref: '#/components/schemas/Money', description: 'Insurable income from employment in the month, only when it was given by month (answers F8 to F8C12); lowers the maximum of the month' }
         activityIncome: { $ref: '#/components/schemas/Money' }
         employmentIncome: { $ref: '#/components/schemas/Money' }
         minimumTotal: { $ref: '#/components/schemas/Money' }
         maximumTotal: { $ref: '#/components/schemas/Money' }
         insurableIncome: { $ref: '#/components/schemas/Money' }
-        limit: { type: string, enum: [NONE, MINIMUM, MAXIMUM, EMPLOYMENT] }
+        limit: { type: string, enum: [NONE, MINIMUM, MAXIMUM, EMPLOYMENT], description: 'EMPLOYMENT: employment left less of the maximum than the activity income' }
         pensionDue: { $ref: '#/components/schemas/Money' }
         healthDue: { $ref: '#/components/schemas/Money' }
         sicknessDue: { $ref: '#/components/schemas/Money', description: 'Only for who also insures themselves for sickness and maternity (answer F3A `sickness`); part of `contributionsDue`' }

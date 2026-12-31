@@ -1,0 +1,70 @@
+# Reverse charge for waste and grain (ЗДДС чл. 163а, ППЗДДС чл. 97а). Computed by hand.
+# Sold: scrap 500.00 to a registered buyer: base in 9 and 11, no tax, code 01, no warning on the rate (ал. 3).
+# Bought: scrap invoice 1 000.00: our protocol in both ledgers (14 = 1 000.00, 15 = 20% = 200.00; credit 10 and 11), and the
+# supplier's invoice with columns 1 to 8а only (ал. 5). [verify] code 01 in 8а of the two purchase rows.
+input:
+  period: '2026-03'
+  asOf: '2026-12-31'
+  sales:
+    - {
+        number: 1,
+        documentType: '01',
+        documentNumber: '0000000101',
+        documentDate: '2026-03-05',
+        partnerId: 'BG000000018',
+        partnerName: 'Клиент Пример ЕООД',
+        subject: 'Скрап',
+        operationKind: '01',
+        amounts: { '11': '500.00' },
+      }
+    - {
+        number: 2,
+        documentType: '09',
+        documentNumber: '0000000011',
+        documentDate: '2026-03-20',
+        partnerId: 'BG000000025',
+        partnerName: 'Доставчик Пример ООД',
+        subject: 'Скрап',
+        operationKind: '01',
+        amounts: { '14': '1000.00', '15': '200.00' },
+      }
+  purchases:
+    - {
+        number: 1,
+        documentType: '09',
+        documentNumber: '0000000011',
+        documentDate: '2026-03-20',
+        partnerId: 'BG000000025',
+        partnerName: 'Доставчик Пример ООД',
+        subject: 'Скрап',
+        operationKind: '01',
+        amounts: { '10': '1000.00', '11': '200.00' },
+      }
+    - {
+        number: 2,
+        documentType: '01',
+        documentNumber: '0000000777',
+        documentDate: '2026-03-18',
+        partnerId: 'BG000000025',
+        partnerName: 'Доставчик Пример ООД',
+        subject: 'Скрап',
+        operationKind: '01',
+        amounts: {},
+      }
+expected:
+  # every other cell is 0.00; 01 = 500 + 1 000
+  cells:
+    {
+      '01': '1500.00',
+      '20': '200.00',
+      '11': '500.00',
+      '12': '1000.00',
+      '22': '200.00',
+      '31': '1000.00',
+      '41': '200.00',
+      '40': '200.00',
+    }
+  result: { outcome: NOTHING_DUE, payable: '0.00', refundRequested: '0.00', carriedAfter: '0.00' }
+  findings: []
+  vies: []
+  records: { DEKLAR.TXT: 1, PRODAGBI.TXT: 2, POKUPKI.TXT: 2 }

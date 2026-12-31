@@ -4,6 +4,20 @@ One entry per released version and per change of a golden result (`src/test/reso
 `pnpm rulepacks:golden` fails when a golden case was changed or deleted and this file was not changed in the same
 change (rule and details: services/tax-engine/README.md, "Released versions"). Newest first.
 
+## 2026.7.0
+
+- **V51 (L3-06): employed and self-insured in one year.** New questions F8 (months with an employer), F8A (the same amount or not), F8B and F8C1 to
+  F8C12 (the insurable income from the employer), only for who is both. Each month's maximum is lowered by that month's employment, never below
+  zero (КСО чл. 6, ал. 11), and employment outside the self-insured months changes nothing. A case without the answers keeps its result and the
+  WARNING `selfinsured_employment_estimate`. No key was removed or changed its type. Adapter `bg` ^1.2.
+- New parameter `selfinsured.employment_minimum` (provisional): the minimum holds in a month with employment too, up to what is left of the maximum,
+  with WARNING `selfinsured_employment_minimum` when it changes the result. `[verify]` with an accountant.
+- New golden cases: 132 to 134. No existing golden case changed.
+- **V52 (L5-10), VAT: waste and grain (чл. 163а).** The buyer also gets the row of the supplier's invoice (columns 1 to 8а only; ППЗДДС чл. 97а, ал. 5) and
+  the code in 8а of the purchase rows (`[verify]`: ал. 1 against приложение № 12); the seller gets the rule `domestic_reverse_charge_sale` (base in 9
+  and 11, no tax; ал. 3); the 20% check leaves out codes 01 and 02. New person reasons `received_invoice_row`, `operation_kind_missing` and
+  `buyer_vat_number_missing`. New golden month 11.
+
 ## 2026.6.0
 
 - **Legal review of December 2026 (docs: skills/tax-law/bg; findings L3-01 to L3-23).** Results of existing cases can change; the pack asks

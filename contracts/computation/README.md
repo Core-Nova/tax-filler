@@ -506,7 +506,11 @@ two document types.
   `selfinsured.months` (comma list), as many as F7, else the first F7 months with WARNING `selfinsured_months_assumed`.
   Each month reads its own `selfinsured.income.min|max` (date ranges: 2026-01-01..07-31 and from 2026-08-01). Final
   insurable income = the activity income in equal parts over the months, each part held between the minimum and maximum of its
-  month, then summed (КСО чл. 6, ал. 9). With employment it is an estimate, with WARNING `selfinsured_employment_estimate`: income from
+  month, then summed (КСО чл. 6, ал. 9). With employment in the same year (L3-06) the
+  person gives its insurable income by month: F8 (months), F8A `same` with F8B, or `differs` with F8C1 to F8C12
+  (`months[].employmentIncome`). The upper limit of a month is then its maximum less that amount, not below 0 (чл. 6, ал. 11), and the lower
+  one its minimum, not above the upper (`selfinsured.employment_minimum`, `[verify]`), with WARNING `selfinsured_employment_minimum` when
+  that decides the result. Without every amount it is an estimate, with WARNING `selfinsured_employment_estimate`: income from
   employment (`gross` of the employment incomes) counts towards the maximum (cap = sum of maxima less it, not below 0)
   and then no minimum applies; `limit` says which bound hit (`NONE|MINIMUM|MAXIMUM|EMPLOYMENT`). Contributions due =
   19.8% pension + 8% health on it, each rounded to 2 places; advance paid = the same rates on F6 x months (F6 as

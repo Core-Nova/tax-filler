@@ -1,7 +1,8 @@
 # Columns of the two VAT ledgers (TX10): ППЗДДС, приложения № 10, 11 and 12. `column` is the number printed in the ledger and the
 # key of an amount in the API; `field` the code of приложение № 12. `cell`: the return cell the column goes into;
 # `inTotalOf`: the total column of the same row it is part of. `rateChecks` (ours, a warning): the tax column lies between
-# the two rates of the base columns.
+# the two rates of the base columns; `exceptKinds`: codes of column 8а whose rows are not checked (the seller of goods under чл. 163а
+# charges no tax: ППЗДДС чл. 97а, ал. 3).
 SALES:
   columns:
     - { column: '2', field: '02-02', name: { bg: 'Клон', en: 'Branch' } }
@@ -31,7 +32,7 @@ SALES:
     - { column: '24', field: '02-19', amount: true, cell: '19', name: { bg: 'Данъчна основа на освободени доставки и придобивания', en: 'Base of exempt supplies and acquisitions' } }
     - { column: '25', field: '02-25', amount: true, cell: '18', name: { bg: 'Данъчна основа на доставки като посредник в тристранна операция', en: 'Base of supplies as the middle party of a triangular operation' } }
   rateChecks:
-    - { tax: '12', bases: ['11'], from: '20', to: '20' }
+    - { tax: '12', bases: ['11'], from: '20', to: '20', exceptKinds: ['01', '02'] }
     - { tax: '18', bases: ['17'], from: '9', to: '9' }
     - { tax: '15', bases: ['13', '14'], from: '0', to: '20' }
 PURCHASES:

@@ -320,7 +320,8 @@ export interface paths {
          * @description A proposal, never a decision: from the document's type, our side, the partner's country, the rate lines and the
          *     reason for no VAT to the row or rows of the ledgers, each with the reason. `needsPerson` is true wherever the
          *     treatment is unsure or a fact is missing (`personReasons` say which). A reverse-charge purchase gives a row in both
-         *     ledgers of type 09 and `protocolRequired`. No match gives no rows and `needsPerson`.
+         *     ledgers of type 09 and `protocolRequired`; for waste and grain (operation kinds 01 and 02) also a purchase row of the
+         *     supplier's document, whose `amounts` are empty. No match gives no rows and `needsPerson`.
          */
         post: operations["proposeVatPostings"];
         delete?: never;
@@ -1489,13 +1490,18 @@ export interface components {
                 minimum: components["schemas"]["Money"];
                 maximum: components["schemas"]["Money"];
                 advanceIncome: components["schemas"]["Money"];
+                /** @description Insurable income from employment in the month, only when it was given by month (answers F8 to F8C12); lowers the maximum of the month */
+                employmentIncome?: components["schemas"]["Money"];
             }[];
             activityIncome: components["schemas"]["Money"];
             employmentIncome: components["schemas"]["Money"];
             minimumTotal: components["schemas"]["Money"];
             maximumTotal: components["schemas"]["Money"];
             insurableIncome: components["schemas"]["Money"];
-            /** @enum {string} */
+            /**
+             * @description EMPLOYMENT: employment left less of the maximum than the activity income
+             * @enum {string}
+             */
             limit: "NONE" | "MINIMUM" | "MAXIMUM" | "EMPLOYMENT";
             pensionDue: components["schemas"]["Money"];
             healthDue: components["schemas"]["Money"];

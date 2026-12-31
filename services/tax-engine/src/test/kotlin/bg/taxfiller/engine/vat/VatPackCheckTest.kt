@@ -31,6 +31,13 @@ class VatPackCheckTest {
         term: VatTerm,
     ) = good.returnDef.copy(cells = good.returnDef.cells.map { if (it.cell == cell) it.copy(sum = listOf(term)) else it })
 
+    private fun salesExcept(kind: String): VatPack {
+        val sales = good.ledger(VatLedgerName.SALES)
+        val changed = sales.copy(rateChecks = sales.rateChecks.map { it.copy(exceptKinds = listOf(kind)) })
+        val ledgers = good.ledgers + (VatLedgerName.SALES to changed)
+        return VatPack(good.main, ledgers, good.returnDef, good.files, VatRulesDef(good.rules), good.postings)
+    }
+
     private fun shorterFile() =
         good.files.copy(
             files =
@@ -51,6 +58,8 @@ class VatPackCheckTest {
             "stands twice" to pack(main = good.main.copy(documentTypes = good.main.documentTypes + good.main.documentTypes.first())),
             "is not YYYY-MM" to pack(main = good.main.copy(lastPeriod = "2028")),
             "no text for person reason" to pack(postings = good.postings.copy(personReasons = emptyMap())),
+            "unknown operation kind 77" to salesExcept("77"),
+            "only beside a protocol" to pack(postings = good.postings.copy(rules = good.postings.rules.map { it.copy(protocol = false) })),
             "unknown document type" to pack(postings = good.postings.copy(rules = good.postings.rules.map { it.copy(type = "98") })),
         ).map { (message, broken) ->
             DynamicTest.dynamicTest(message) {

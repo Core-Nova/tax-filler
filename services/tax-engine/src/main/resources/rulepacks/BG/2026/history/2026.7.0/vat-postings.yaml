@@ -1,0 +1,303 @@
+# From one confirmed document to its ledger rows (TX10): skills/tax-law/bg/vat-and-ledgers/SKILL.md, table 2.7. That table is [derived]
+# from the column headings, so every rule is `verify: true` (for OSS turnover only the type code is derived; its column is in the
+# ordinance). For each line of the document the first rule whose `when` holds is used; lines of one row are added up.
+#
+# when      kinds, side, partner (DOMESTIC, EU, THIRD, UNKNOWN), rate (a rate, `zero` for 0 or none with no tax), supply,
+#           reasons (noVatReasons; `none` when no reason was given), vatNumber (the partner has one), privateUse,
+#           operationKind (the document has one of these)
+# type      the document type of the row; BY_KIND takes it from `kinds`
+# amounts   ledger column: BASE, VAT (as printed) or COMPUTED_VAT (base x rate, half up)
+# credit    PURCHASES only: the columns of `credit` for the chosen credit instead of `amounts`
+# period    DOCUMENT (month of the document) or INTRA_COMMUNITY (15th of the month after the supply, or the document if earlier; a
+#           document from before the supply is taken as one for an advance and does not count: ЗДДС чл. 51, ал. 5 and чл. 63, ал. 5)
+# rows      `operationKind: true`: the row carries the code in column 8а; `received: true`: the supplier's document beside our
+#           protocol, with its own type, number and date (left out when the document is our protocol itself)
+# person    keys of `personReasons`: a person must decide or add something
+kinds: { INVOICE: '01', DEBIT_NOTE: '02', CREDIT_NOTE: '03', CUSTOMS_DECLARATION: '07', PROTOCOL: '09', SALES_REPORT: '81', OSS_REPORT: '81' }
+negativeKinds: [CREDIT_NOTE]
+# Rows of a report have no counterparty (ППЗДДС чл. 112, ал. 4 and чл. 113, ал. 19: columns 1 to 5).
+summaryKinds: [SALES_REPORT, OSS_REPORT]
+credit:
+  FULL: { base: '10', tax: '11' }
+  PARTIAL: { base: '12', tax: '13' }
+  NONE: { together: '9' }
+rules:
+  - key: oss_turnover
+    when: { side: SELLER, kinds: [OSS_REPORT] }
+    type: BY_KIND
+    rows: [{ ledger: SALES, amounts: { '23': BASE } }]
+    legalRef: 'ППЗДДС чл. 113, ал. 19'
+    verify: true
+    reason:
+      bg: 'Оборотът по режима OSS се вписва на един ред в колона 23.'
+      en: 'Turnover under the OSS scheme goes on one row, in column 23.'
+  - key: private_use
+    when: { side: SELLER, privateUse: true }
+    type: '09'
+    rows: [{ ledger: SALES, amounts: { '16': VAT } }]
+    legalRef: 'ЗДДС чл. 6, ал. 3 и чл. 9, ал. 3'
+    verify: true
+    reason: { bg: 'Данъкът за лични нужди се вписва в колона 16.', en: 'Tax on private use goes into column 16.' }
+  - key: sale_standard_rate
+    when: { side: SELLER, rate: '20' }
+    type: BY_KIND
+    rows: [{ ledger: SALES, amounts: { '11': BASE, '12': VAT } }]
+    legalRef: 'ЗДДС чл. 66'
+    verify: true
+    reason: { bg: 'Продажба със ставка 20 %: основа в колона 11, данък в колона 12.', en: 'Sale at 20%: base in column 11, tax in column 12.' }
+  - key: sale_reduced_rate
+    when: { side: SELLER, rate: '9' }
+    type: BY_KIND
+    rows: [{ ledger: SALES, amounts: { '17': BASE, '18': VAT } }]
+    legalRef: 'ЗДДС чл. 66а'
+    verify: true
+    reason: { bg: 'Продажба със ставка 9 %: основа в колона 17, данък в колона 18.', en: 'Sale at 9%: base in column 17, tax in column 18.' }
+  - key: export
+    when: { side: SELLER, rate: zero, reasons: [export], partner: [THIRD] }
+    type: BY_KIND
+    rows: [{ ledger: SALES, amounts: { '19': BASE } }]
+    legalRef: 'ЗДДС глава трета'
+    verify: true
+    reason: { bg: 'Износ: основата е в колона 19 със ставка 0 %.', en: 'Export: the base is in column 19 at 0%.' }
+  - key: export_partner_not_abroad
+    when: { side: SELLER, rate: zero, reasons: [export] }
+    type: BY_KIND
+    rows: [{ ledger: SALES, amounts: { '19': BASE } }]
+    legalRef: 'ЗДДС глава трета'
+    person: [partner_place]
+    verify: true
+    reason: { bg: 'Посочен е износ: основата е в колона 19 със ставка 0 %.', en: 'Export is stated: the base is in column 19 at 0%.' }
+  - key: intra_community_supply
+    when: { side: SELLER, rate: zero, reasons: [intra_community_supply], partner: [EU], vatNumber: true }
+    type: BY_KIND
+    rows: [{ ledger: SALES, amounts: { '20': BASE } }]
+    period: INTRA_COMMUNITY
+    legalRef: 'ЗДДС чл. 7 и чл. 53'
+    verify: true
+    reason:
+      bg: 'Вътреобщностна доставка: основата е в колона 20 и влиза във VIES декларацията.'
+      en: 'Intra-Community supply: the base is in column 20 and goes into the VIES declaration.'
+  - key: triangular_supply
+    when: { side: SELLER, rate: zero, reasons: [triangular], partner: [EU], vatNumber: true }
+    type: BY_KIND
+    rows: [{ ledger: SALES, amounts: { '25': BASE } }]
+    period: INTRA_COMMUNITY
+    legalRef: 'ЗДДС чл. 15'
+    verify: true
+    reason:
+      bg: 'Доставка като посредник в тристранна операция: основата е в колона 25 и влиза във VIES декларацията.'
+      en: 'Supply as the middle party of a triangular operation: the base is in column 25 and goes into the VIES declaration.'
+  - key: service_other_member_state
+    when: { side: SELLER, rate: zero, reasons: [service_other_member_state], partner: [EU], vatNumber: true }
+    type: BY_KIND
+    rows: [{ ledger: SALES, amounts: { '22': BASE } }]
+    legalRef: 'ЗДДС чл. 21, ал. 2'
+    verify: true
+    reason:
+      bg: 'Услуга за фирма в друга държава членка: основата е в колона 22 и влиза във VIES декларацията.'
+      en: 'Service to a business in another member state: the base is in column 22 and goes into the VIES declaration.'
+  - key: other_zero_rate
+    when: { side: SELLER, rate: zero, reasons: [other_zero_rate] }
+    type: BY_KIND
+    rows: [{ ledger: SALES, amounts: { '21': BASE } }]
+    legalRef: 'ЗДДС чл. 140, чл. 146 и чл. 173'
+    verify: true
+    reason: { bg: 'Доставка по чл. 140, чл. 146 или чл. 173: основата е в колона 21.', en: 'Supply under Art. 140, 146 or 173: the base is in column 21.' }
+  - key: outside_country
+    when: { side: SELLER, rate: zero, reasons: [outside_country] }
+    type: BY_KIND
+    rows: [{ ledger: SALES, amounts: { '23': BASE } }]
+    legalRef: 'ЗДДС чл. 69, ал. 2'
+    verify: true
+    reason: { bg: 'Доставка с място извън страната: основата е в колона 23.', en: 'Supply placed outside the country: the base is in column 23.' }
+  - key: exempt_supply
+    when: { side: SELLER, rate: zero, reasons: [exempt] }
+    type: BY_KIND
+    rows: [{ ledger: SALES, amounts: { '24': BASE } }]
+    legalRef: 'ЗДДС глава четвърта'
+    verify: true
+    reason: { bg: 'Освободена доставка: основата е в колона 24.', en: 'Exempt supply: the base is in column 24.' }
+  - key: domestic_reverse_charge_sale
+    # ППЗДДС чл. 97а, ал. 1 and 3: code 01 or 02 in column 8а, nothing in 10 and 12, so the base stands in 9 and 11. The buyer
+    # must be registered under the act (ЗДДС чл. 163а); one without a number goes to a person.
+    when: { side: SELLER, kinds: [INVOICE, DEBIT_NOTE, CREDIT_NOTE], partner: [DOMESTIC], rate: zero, vatNumber: true, reasons: [reverse_charge, none], operationKind: ['01', '02'] }
+    type: BY_KIND
+    rows: [{ ledger: SALES, amounts: { '11': BASE }, operationKind: true }]
+    legalRef: 'ЗДДС чл. 163а; ППЗДДС чл. 97а'
+    verify: true
+    reason:
+      bg: 'Продажба на отпадъци, зърно или технически култури: основата е в колона 11, без данък. Данъка начислява купувачът.'
+      en: 'Sale of waste, grain or industrial crops: the base is in column 11, with no tax. The buyer charges the tax.'
+  - key: likely_intra_community_supply
+    when: { side: SELLER, rate: zero, reasons: [none], partner: [EU], supply: GOODS, vatNumber: true }
+    type: BY_KIND
+    rows: [{ ledger: SALES, amounts: { '20': BASE } }]
+    period: INTRA_COMMUNITY
+    legalRef: 'ЗДДС чл. 7 и чл. 53'
+    person: [no_vat_reason_missing]
+    verify: true
+    reason:
+      bg: 'Стоки за регистрирана фирма в друга държава членка: вероятно вътреобщностна доставка, колона 20.'
+      en: 'Goods to a registered business in another member state: probably an intra-Community supply, column 20.'
+  - key: likely_service_other_member_state
+    when: { side: SELLER, rate: zero, reasons: [none], partner: [EU], supply: SERVICES, vatNumber: true }
+    type: BY_KIND
+    rows: [{ ledger: SALES, amounts: { '22': BASE } }]
+    legalRef: 'ЗДДС чл. 21, ал. 2'
+    person: [no_vat_reason_missing]
+    verify: true
+    reason:
+      bg: 'Услуга за регистрирана фирма в друга държава членка: вероятно по чл. 21, ал. 2, колона 22.'
+      en: 'Service to a registered business in another member state: probably under Art. 21(2), column 22.'
+  - key: likely_export
+    when: { side: SELLER, rate: zero, reasons: [none], partner: [THIRD], supply: GOODS }
+    type: BY_KIND
+    rows: [{ ledger: SALES, amounts: { '19': BASE } }]
+    legalRef: 'ЗДДС глава трета'
+    person: [no_vat_reason_missing]
+    verify: true
+    reason: { bg: 'Стоки за държава извън ЕС: вероятно износ, колона 19.', en: 'Goods to a country outside the EU: probably an export, column 19.' }
+  - key: import
+    when: { side: BUYER, kinds: [CUSTOMS_DECLARATION], operationKind: [none] }
+    type: BY_KIND
+    rows: [{ ledger: PURCHASES, credit: VAT }]
+    legalRef: 'ЗДДС чл. 71, т. 3'
+    person: [customs_vat_paid]
+    verify: true
+    reason:
+      bg: 'Внос с платен на митницата данък: вписва се само в дневника за покупките.'
+      en: 'Import with VAT paid at customs: entered only in the purchase ledger.'
+  - key: domestic_reverse_charge
+    # ППЗДДС чл. 97а, ал. 5: the supplier's invoice too, columns 1 to 8а only. [verify] the code in 8а of the purchase rows: ал. 1
+    # speaks of both ledgers, приложение № 12 names the sales ledger.
+    when: { side: BUYER, kinds: [INVOICE, DEBIT_NOTE, CREDIT_NOTE, PROTOCOL], partner: [DOMESTIC], rate: zero, operationKind: ['01', '02'] }
+    type: '09'
+    protocol: true
+    rows:
+      - { ledger: SALES, amounts: { '14': BASE, '15': COMPUTED_VAT }, operationKind: true }
+      - { ledger: PURCHASES, credit: COMPUTED_VAT, operationKind: true }
+      - { ledger: PURCHASES, received: true, operationKind: true }
+    legalRef: 'ЗДДС чл. 163а; ППЗДДС чл. 97а'
+    verify: true
+    reason:
+      bg: 'Отпадъци, зърно или технически култури: данъкът се начислява от купувача с протокол, в двата дневника. Фактурата на доставчика се вписва в дневника за покупките без суми.'
+      en: 'Waste, grain or industrial crops: the buyer charges the tax with a protocol, in both ledgers. The supplier''s invoice goes into the purchase ledger without amounts.'
+  - key: triangular_purchase
+    when: { side: BUYER, kinds: [INVOICE, DEBIT_NOTE, CREDIT_NOTE], partner: [EU], rate: zero, reasons: [triangular] }
+    type: BY_KIND
+    rows: [{ ledger: PURCHASES, amounts: { '15': BASE } }]
+    legalRef: 'ППЗДДС чл. 113, ал. 12'
+    verify: true
+    reason:
+      bg: 'Стоки, купени като посредник в тристранна операция: само в колона 15, без протокол.'
+      en: 'Goods bought as the middle party of a triangular operation: only in column 15, with no protocol.'
+  - key: intra_community_acquisition
+    when: { side: BUYER, kinds: [INVOICE, DEBIT_NOTE, CREDIT_NOTE, PROTOCOL], partner: [EU], rate: zero, supply: GOODS, vatNumber: true }
+    type: '09'
+    protocol: true
+    rows:
+      - { ledger: SALES, amounts: { '13': BASE, '15': COMPUTED_VAT } }
+      - { ledger: PURCHASES, credit: COMPUTED_VAT }
+    period: INTRA_COMMUNITY
+    legalRef: 'ЗДДС чл. 84 и чл. 117'
+    verify: true
+    reason:
+      bg: 'Вътреобщностно придобиване: данъкът се начислява с протокол, в двата дневника.'
+      en: 'Intra-Community acquisition: the tax is charged with a protocol, in both ledgers.'
+  - key: service_from_abroad
+    when: { side: BUYER, kinds: [INVOICE, DEBIT_NOTE, CREDIT_NOTE, PROTOCOL], partner: [EU, THIRD], rate: zero, supply: SERVICES }
+    type: '09'
+    protocol: true
+    rows:
+      - { ledger: SALES, amounts: { '14': BASE, '15': COMPUTED_VAT } }
+      - { ledger: PURCHASES, credit: COMPUTED_VAT }
+    legalRef: 'ЗДДС чл. 82, ал. 2 и чл. 117'
+    verify: true
+    reason:
+      bg: 'Услуга от чуждестранен доставчик: данъкът се начислява с протокол, в двата дневника.'
+      en: 'Service of a foreign supplier: the tax is charged with a protocol, in both ledgers.'
+  - key: domestic_purchase
+    when: { side: BUYER, kinds: [INVOICE, DEBIT_NOTE, CREDIT_NOTE], partner: [DOMESTIC], rate: taxed }
+    type: BY_KIND
+    rows: [{ ledger: PURCHASES, credit: VAT }]
+    legalRef: 'ЗДДС чл. 68 до 71'
+    verify: true
+    reason: { bg: 'Покупка от страната с начислен ДДС.', en: 'Domestic purchase with VAT charged.' }
+  - key: domestic_purchase_without_vat
+    when: { side: BUYER, kinds: [INVOICE, DEBIT_NOTE, CREDIT_NOTE], partner: [DOMESTIC], rate: zero, reasons: [exempt, supplier_not_registered], operationKind: [none] }
+    type: BY_KIND
+    rows: [{ ledger: PURCHASES, amounts: { '9': BASE } }]
+    legalRef: 'ППЗДДС, приложение № 11'
+    verify: true
+    reason: { bg: 'Покупка без начислен ДДС: сумата е в колона 9.', en: 'Purchase without VAT: the amount is in column 9.' }
+  - key: likely_purchase_without_vat
+    when: { side: BUYER, kinds: [INVOICE, DEBIT_NOTE, CREDIT_NOTE], partner: [DOMESTIC], rate: zero, reasons: [none], operationKind: [none] }
+    type: BY_KIND
+    rows: [{ ledger: PURCHASES, amounts: { '9': BASE } }]
+    legalRef: 'ППЗДДС, приложение № 11'
+    person: [no_vat_reason_missing]
+    verify: true
+    reason: { bg: 'Покупка без начислен ДДС: сумата е в колона 9.', en: 'Purchase without VAT: the amount is in column 9.' }
+# Why no rule fits, when the reason is known: the first whose `when` holds; else `no_rule`.
+undecided:
+  - { when: { partner: [UNKNOWN] }, person: partner_country_missing }
+  - { when: { partner: [DOMESTIC], rate: zero, reasons: [reverse_charge], operationKind: [none] }, person: operation_kind_missing }
+  - { when: { side: SELLER, partner: [DOMESTIC], rate: zero, vatNumber: false, operationKind: ['01', '02'] }, person: buyer_vat_number_missing }
+  - { when: { side: BUYER, partner: [EU, THIRD], rate: taxed }, person: foreign_vat }
+  - { when: { side: BUYER, partner: [EU, THIRD], supply: UNKNOWN }, person: supply_missing }
+  - { when: { side: BUYER, partner: [THIRD], supply: GOODS }, person: customs_document_needed }
+personReasons:
+  no_rule:
+    bg: 'За този случай няма правило. Избери колоните.'
+    en: 'There is no rule for this case. Choose the columns yourself.'
+  partner_country_missing:
+    bg: 'Не е ясно от коя държава е контрагентът.'
+    en: 'The country of the counterparty is not known.'
+  partner_place:
+    bg: 'Посочен е износ, но контрагентът не е извън ЕС. Провери документите за износа.'
+    en: 'Export is stated, but the counterparty is not outside the EU. Check the export documents.'
+  no_vat_reason_missing:
+    bg: 'В документа няма ДДС и няма посочено основание. Потвърдете защо.'
+    en: 'The document has no VAT and states no ground. Confirm why.'
+  foreign_vat:
+    bg: 'Чуждестранен доставчик е начислил данък. Чужд ДДС не дава данъчен кредит тук.'
+    en: 'A foreign supplier has charged tax. Foreign VAT gives no credit here.'
+  supply_missing:
+    bg: 'Посочете дали покупката е на стоки, или на услуга.'
+    en: 'Say whether the purchase is of goods or of a service.'
+  customs_document_needed:
+    bg: 'Стоки от държава извън ЕС се вписват с митническия документ, не с фактурата.'
+    en: 'Goods from outside the EU are entered with the customs document, not with the invoice.'
+  customs_vat_paid:
+    bg: 'Провери, че данъкът на митницата е платен и че вносителят е фирмата.'
+    en: 'Check that the VAT at customs was paid and that you are the importer.'
+  credit_decision:
+    bg: 'Потвърдете дали има право на пълен, частичен или никакъв данъчен кредит.'
+    en: 'Confirm whether the credit is full, partial or none.'
+  credit_exception:
+    bg: 'За този разход обикновено няма данъчен кредит. Провери дали има изключение.'
+    en: 'This expense usually gives no credit. Check whether an exception applies.'
+  protocol_needed:
+    bg: 'Издай протокол и попълни номера и датата му.'
+    en: 'Issue a protocol and fill in its number and date.'
+  received_invoice_row:
+    bg: 'Впиши и фактурата на доставчика в дневника за покупките: само колони 1 до 8а, без суми.'
+    en: 'Enter the supplier''s invoice in the purchase ledger too: only columns 1 to 8а, no amounts.'
+  operation_kind_missing:
+    bg: 'Посочете дали стоката е отпадъци (01), или зърно и технически култури (02).'
+    en: 'Say whether the goods are waste (01) or grain and industrial crops (02).'
+  buyer_vat_number_missing:
+    bg: 'Купувачът начислява данъка само ако е регистриран по ДДС. Провери номера му.'
+    en: 'The buyer charges the tax only when registered for VAT. Check the buyer''s number.'
+  advance_invoice:
+    bg: 'Документът е отпреди данъчното събитие. Месецът е по 15-о число след събитието, както при фактура за аванс. Ако преди това не е имало плащане, месецът е този на фактурата.'
+    en: 'The document is from before the tax event. The month is that of the 15th after the event, as for an invoice for an advance. If nothing was paid before, the month is that of the invoice.'
+  partner_id_missing:
+    bg: 'Липсва номер на контрагента.'
+    en: 'The number of the counterparty is missing.'
+  rate_unknown:
+    bg: 'Ставката в документа не е сред ставките за тази година.'
+    en: 'The rate on the document is not among the rates of this year.'
+  vat_mismatch:
+    bg: 'Данъкът в документа не отговаря на основата и ставката.'
+    en: 'The tax on the document does not match the base and the rate.'

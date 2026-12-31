@@ -142,12 +142,13 @@ data class VatColumnDef(
     val verify: Boolean = false,
 )
 
-/** A tax column lies between [from] and [to] percent of the sum of its [bases]. */
+/** A tax column lies between [from] and [to] percent of the sum of its [bases]; not checked for a row of [exceptKinds] (column 8а). */
 data class VatRateCheck(
     val tax: String,
     val bases: List<String>,
     val from: BigDecimal,
     val to: BigDecimal,
+    val exceptKinds: List<String> = emptyList(),
 )
 
 /** One ledger of `vat-ledgers.yaml`. */
@@ -279,12 +280,16 @@ data class VatPostingCondition(
     val operationKind: List<String>? = null,
 )
 
-/** One row a rule gives: [amounts] by column, or for a purchase the columns of the chosen credit with the tax from [credit]. */
+/**
+ * One row a rule gives: [amounts] by column, or for a purchase the columns of the chosen credit with the tax from [credit].
+ * [received]: the supplier's document beside our protocol, with its own type, number and date.
+ */
 data class VatPostingRowDef(
     val ledger: VatLedgerName,
     val amounts: Map<String, VatAmountSource> = emptyMap(),
     val credit: VatAmountSource? = null,
     val operationKind: Boolean = false,
+    val received: Boolean = false,
 )
 
 enum class VatPostingPeriod { DOCUMENT, INTRA_COMMUNITY }

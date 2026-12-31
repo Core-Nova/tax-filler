@@ -223,7 +223,11 @@ parameters:
   # Codes with no yearly equalisation: a registered farmer's unprocessed produce, and the subsidies for it (L3-04)
   - { key: selfinsured.codes.no_final, list: ['301', '3011'], unit: list, article: 'КСО чл. 6, ал. 10; ЗЗО чл. 40, ал. 1, т. 2', provisional: false }
   - { key: selfinsured.rate.health, value: '8', unit: percent, article: 'ЗБНЗОК 2025, чл. 2', provisional: false }
-  # Insurable income from employment insured elsewhere counts towards the maximum; the minimum then does not apply. An
-  # estimate for the whole year: КСО чл. 6, ал. 9 and 11 work month by month and we have no monthly insurable income of the
-  # employment, so WARNING selfinsured_employment_estimate sends the person to an accountant (L3-06).
+  # Insurable income from employment insured elsewhere counts towards the maximum: КСО чл. 6, ал. 9 and 11 work month by month
+  # (answers F8 to F8C12, L3-06). `employment_minimum`: `applies` or `lifted`, whether the minimum holds in a month that also has
+  # employment. [verify] with an accountant; `applies`, up to what is left of the maximum, never shows less than may be owed, and
+  # WARNING selfinsured_employment_minimum says so when it changes the result.
+  - { key: selfinsured.employment_minimum, unit: reference, text: applies, article: 'КСО чл. 6, ал. 9 и 11', provisional: true }
+  # Without the monthly amounts: an estimate for the whole year, where the minimum does not apply, with WARNING
+  # selfinsured_employment_estimate.
   - { key: selfinsured.employment_cap, unit: reference, text: 'employment income insured elsewhere reduces the maximum and lifts the minimum', article: 'КСО, общ максимален осигурителен доход', provisional: true }

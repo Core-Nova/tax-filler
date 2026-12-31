@@ -107,6 +107,10 @@ data class EqualisationMonth(
     @get:JsonSerialize(using = MoneySerializer::class) val maximum: BigDecimal,
     /** The monthly insurable income the advance contributions were paid on. */
     @get:JsonSerialize(using = MoneySerializer::class) val advanceIncome: BigDecimal,
+    /** The insurable income from employment in the month, when it is given by month (F8, L3-06). */
+    @get:JsonInclude(JsonInclude.Include.NON_NULL)
+    @get:JsonSerialize(using = MoneySerializer::class)
+    val employmentIncome: BigDecimal? = null,
 )
 
 /**

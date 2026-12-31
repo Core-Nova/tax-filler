@@ -181,6 +181,34 @@ class InterviewTest {
     }
 
     @Test
+    fun `the insurable income from employment is asked only of who is employed and self-insured (L3-06)`() {
+        val base =
+            mapOf(
+                "S1" to listOf("employed", "freelance"),
+                "S2" to "yes",
+                "S3" to "no",
+                "E1" to "1",
+                "F1" to listOf("civil"),
+                "F2" to listOf("companies"),
+                "F3" to "yes",
+                "F3A" to "pension_health",
+                "F4" to "none",
+                "F6A" to "minimum",
+                "F7" to 12,
+                "F8" to listOf("1", "11"),
+                "F8A" to "same",
+                "F8B" to "2000.00",
+            ) + noReliefs
+        walk(base).filter { it.startsWith("F8") } shouldContainExactly listOf("F8", "F8A", "F8B")
+        val each = base - "F8B" + mapOf("F8A" to "differs", "F8C1" to "900.00", "F8C11" to "950.00")
+        walk(each).filter { it.startsWith("F8") } shouldContainExactly listOf("F8", "F8A", "F8C1", "F8C11")
+        walk(base + mapOf("S1" to listOf("freelance"))).none { it.startsWith("F8") } shouldBe true
+        walk(base + mapOf("F3" to "no")).none { it.startsWith("F8") } shouldBe true
+        // who stops being employed leaves no amounts behind for the computation
+        interview.effective(each + mapOf("S1" to listOf("freelance"))).keys.none { it.startsWith("F8") } shouldBe true
+    }
+
+    @Test
     fun `answers given before the new questions still count`() {
         val before =
             mapOf(
@@ -255,6 +283,10 @@ class InterviewTest {
                 "F6" to "700",
                 "F7" to 6,
                 "F7A" to listOf("1", "2", "3", "4", "5", "6"),
+                "F8" to listOf("1", "2"),
+                "F8A" to "differs",
+                "F8C1" to "500.00",
+                "F8C2" to "700.00",
                 "R1" to "2",
                 "R2" to "both",
                 "R3" to "100",
@@ -306,7 +338,9 @@ class InterviewTest {
         }
         // all of them at once asks every question in the pack, except the "none of these" path S5 and S6, and A4, which S7 replaced
         val noneOnly = setOf("S5", "S6", "A4")
-        walk(everything + mapOf("S1" to types)).size shouldBe pack.questions.count { it.key !in noneOnly }
+        // F8B and F8C1 to F8C12 exclude each other, and an amount is asked only for a ticked month (two here)
+        val otherAmounts = listOf("F8B") + (3..12).map { "F8C$it" }
+        walk(everything + mapOf("S1" to types)).size shouldBe pack.questions.count { it.key !in noneOnly + otherAmounts }
     }
 
     @Test

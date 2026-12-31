@@ -1,0 +1,203 @@
+# Checks of payroll and of declarations № 1 and № 6 (TX11): skills/tax-law/bg/payroll-and-insurance/SKILL.md, section 7.1, with its ids.
+# Codes with a dot are our own. BLOCKS_FILING: must be corrected first. WARNING: a person decides.
+schemaVersion: 1
+rules:
+  - code: P01
+    severity: BLOCKS_FILING
+    text: { bg: 'Основното възнаграждение е под минималната работна заплата за договореното време.', en: 'The basic pay is below the minimum wage for the agreed hours.' }
+    legalRef: 'КТ чл. 244'
+  - code: P02
+    severity: BLOCKS_FILING
+    text: { bg: 'Отработените дни и отсъствията не дават работните дни по договора за месеца.', en: 'The days worked and the absences do not add up to the working days of the contract in the month.' }
+  - code: P03
+    severity: BLOCKS_FILING
+    text: { bg: 'Доплащането за стаж е под минималния процент за година.', en: 'The seniority supplement is below the minimum percentage for each year.' }
+    legalRef: 'НСОРЗ чл. 12'
+  - code: P04
+    severity: BLOCKS_FILING
+    text: { bg: 'Осигурителният доход не е между минималния доход и оставащия максимум.', en: 'The insurable income is not between the minimum and what is left of the maximum.' }
+    legalRef: 'КСО чл. 6, ал. 2, 3 и 11'
+  - code: P05
+    severity: BLOCKS_FILING
+    text: { bg: 'Работодателят плаща най-много първите два дни от нов болничен лист, а при продължение не плаща.', en: 'The employer pays at most the first two days of a new sick note, and none of a continuation.' }
+    legalRef: 'КСО чл. 40, ал. 5'
+  - code: P06
+    severity: BLOCKS_FILING
+    text: { bg: 'Дневното възнаграждение за болнични е под 70 на сто от договореното дневно възнаграждение.', en: 'The sick pay for a day is below 70 percent of the agreed daily pay.' }
+    legalRef: 'КСО чл. 40, ал. 5'
+  - code: P07
+    severity: BLOCKS_FILING
+    text: { bg: 'Нетната сума от ведомостта не е равна на изчислената.', en: 'The net pay on the payroll sheet is not the computed one.' }
+  - code: P08
+    severity: BLOCKS_FILING
+    text: { bg: 'Нетната сума е отрицателна или има удръжка без съгласие на работника.', en: 'The net pay is negative, or a deduction lacks the consent of the worker.' }
+    legalRef: 'КТ чл. 272'
+  - code: P09
+    severity: WARNING
+    text: { bg: 'Запорът е над посочения лимит или няма посочен лимит. Провери границата по ГПК.', en: 'The garnishment is above the given limit, or no limit was given. Check the limit of the civil procedure code.' }
+    legalRef: 'КТ чл. 272, ал. 2'
+  - code: P10
+    severity: WARNING
+    text: { bg: 'Неплатеният отпуск за годината е над 30 работни дни. Останалите дни не се зачитат за стаж и осигуряването се прекъсва.', en: 'Unpaid leave in the year is above 30 working days. The rest does not count as service and the insurance is interrupted.' }
+    legalRef: 'КТ чл. 160, ал. 3'
+  - code: P11
+    severity: WARNING
+    text: { bg: 'Брутната сума се различава с над 20 на сто от предходния месец без посочена причина.', en: 'The gross pay differs by more than 20 percent from the previous month without a recorded reason.' }
+  - code: P12
+    severity: WARNING
+    text: { bg: 'Дните платен отпуск са повече от остатъка.', en: 'The days of paid leave are more than the balance.' }
+  - code: P13
+    severity: BLOCKS_FILING
+    text: { bg: 'Сборът по лица не е равен на общата сума във ведомостта.', en: 'The sum over the people is not the total of the payroll sheet.' }
+  - code: payroll.kind_not_supported
+    severity: BLOCKS_FILING
+    text: { bg: 'Този вид осигурен не е в правилата за изчисление. Нищо не е предположено.', en: 'This kind of insured is not in the rules for the calculation. Nothing was assumed.' }
+  - code: payroll.category
+    severity: BLOCKS_FILING
+    text: { bg: 'Категорията труд не отговаря на вида осигурен.', en: 'The labour category does not fit the kind of insured.' }
+  - code: payroll.floor_missing
+    severity: BLOCKS_FILING
+    text: { bg: 'Няма минимален осигурителен доход в правилата за този ред и тази група професии.', en: 'The rules have no minimum insurable income for this row and profession group.' }
+    legalRef: 'ЗБДОО, приложение № 1'
+  - code: payroll.accident_missing
+    severity: BLOCKS_FILING
+    text: { bg: 'Няма процент за трудова злополука в правилата за тази дейност.', en: 'The rules have no accident fund rate for this activity.' }
+    legalRef: 'ЗБДОО, приложение № 2'
+  - code: payroll.reduced_capacity
+    severity: WARNING
+    text: { bg: 'Месечното облекчение за намалена работоспособност по закона не е приложено тук и данъкът е по-висок. Приспадни го ръчно или остави лицето да го ползва с годишната декларация.', en: 'The monthly relief for reduced working capacity given by the act is not applied here, so the tax is higher. Deduct it by hand, or let the person use it in the yearly return.' }
+    legalRef: 'ЗДДФЛ чл. 18, ал. 2'
+  - code: civil.reduced_capacity
+    severity: WARNING
+    text: { bg: 'Лицето е с намалена работоспособност: авансов данък може още да не се дължи. Той започва, след като доходът от началото на годината, намален с осигуровките, надхвърли прага в закона. Провери дохода за годината и решението на ТЕЛК или НЕЛК.', en: 'The person has reduced working capacity: advance tax may not be due yet. It starts once the income since the start of the year, less the contributions, passes the threshold in the act. Check the income of the year and the medical board decision.' }
+    legalRef: 'ЗДДФЛ чл. 43, ал. 2 и 9'
+  - code: payroll.leave_base
+    severity: WARNING
+    text: { bg: 'Няма среднодневно възнаграждение за отпуска. Използвано е договореното за месеца.', en: 'No average daily pay was given for the leave. The agreed pay of the month was used.' }
+    legalRef: 'КТ чл. 177'
+  - code: D1-01
+    severity: BLOCKS_FILING
+    text: { bg: 'Задължително поле е празно, идентификатор е невалиден или стойност има грешен вид.', en: 'A required field is empty, an identifier is not valid, or a value has the wrong shape.' }
+    legalRef: 'Н-13, приложение № 1'
+  - code: D1-02
+    severity: BLOCKS_FILING
+    text: { bg: 'Видът осигурен не е в списъка.', en: 'The kind of insured is not in the list.' }
+    legalRef: 'Н-13, приложение № 1'
+  - code: D1-03
+    severity: BLOCKS_FILING
+    text: { bg: 'Полета 12.1 до 12.3 липсват, не трябва да са попълнени или не са от таблицата.', en: 'Fields 12.1 to 12.3 are missing, should be empty, or are not in the table.' }
+    legalRef: 'Н-13, приложение № 1'
+  - code: D1-04
+    severity: BLOCKS_FILING
+    text: { bg: 'Поле 13 се попълва само при сумирано работно време и поредният месец е в периода.', en: 'Field 13 is only for averaged working time, and the month must be inside the period.' }
+    legalRef: 'Н-13, приложение № 1'
+  - code: D1-05
+    severity: BLOCKS_FILING
+    text: { bg: 'Началният или крайният ден не е ден от месеца или началото е след края.', en: 'The first or the last day is not a day of the month, or the first is after the last.' }
+    legalRef: 'Н-13, приложение № 1'
+  - code: D1-06
+    severity: BLOCKS_FILING
+    text: { bg: 'Общият брой дни не е сборът от дните по видове или е над работните дни в месеца.', en: 'The total of days is not the sum of its parts, or is above the working days of the month.' }
+    legalRef: 'Н-13, приложение № 1'
+  - code: D1-07
+    severity: BLOCKS_FILING
+    text: { bg: 'Договорените часове са повече от законоустановените или не са 0 за този вид осигурен.', en: 'The agreed hours are above the statutory ones, or are not 0 for this kind of insured.' }
+    legalRef: 'Н-13, приложение № 1'
+  - code: D1-08
+    severity: BLOCKS_FILING
+    text: { bg: 'Извънредните часове са повече от общите или часовете не се попълват за този вид осигурен.', en: 'The overtime hours are above the total, or hours are not filled for this kind of insured.' }
+    legalRef: 'Н-13, приложение № 1'
+  - code: D1-09
+    severity: BLOCKS_FILING
+    text: { bg: 'Дните с вноски и осигурителният доход трябва да са попълнени заедно.', en: 'Days with contributions and the insurable income must be filled together.' }
+    legalRef: 'Н-13, приложение № 1'
+  - code: D1-10
+    severity: BLOCKS_FILING
+    text: { bg: 'Осигурителният доход е над максимума или под минималния за отработените дни.', en: 'The insurable income is above the maximum, or below the minimum for the days worked.' }
+    legalRef: 'КСО чл. 6'
+  - code: D1-11
+    severity: BLOCKS_FILING
+    text: { bg: 'При дни с обезщетение или отглеждане на дете липсват полета 17 и 18, а при отпуск по чл. 167а КТ полета 27 и 28.', en: 'With days of benefit or child care fields 17 and 18 are missing, or 27 and 28 for leave under чл. 167а КТ.' }
+    legalRef: 'ЗЗО чл. 40'
+  - code: D1-12
+    severity: BLOCKS_FILING
+    text: { bg: 'При неплатен отпуск без друго осигуряване липсват полета 27 и 28.', en: 'With unpaid leave and no other insurance, fields 27 and 28 are missing.' }
+    legalRef: 'ЗЗО чл. 40'
+  - code: D1-13
+    severity: BLOCKS_FILING
+    text: { bg: 'Процентите не са тези за вида осигурен, годината на раждане, категорията, дейността и месеца.', en: 'The rates are not those for the kind of insured, year of birth, category, activity and month.' }
+    legalRef: 'КСО чл. 6'
+  - code: D1-14
+    severity: BLOCKS_FILING
+    text: { bg: 'Процент за УПФ, ППФ или учителския фонд е попълнен за лице, за което не се дължи, или липсва.', en: 'A rate for a pension fund is filled for a person who does not owe it, or is missing.' }
+    legalRef: 'КСО чл. 157'
+  - code: D1-15
+    severity: BLOCKS_FILING
+    text: { bg: 'Поле 30 трябва да е празно.', en: 'Field 30 must be empty.' }
+    legalRef: 'Н-13, приложение № 1'
+  - code: D1-16
+    severity: BLOCKS_FILING
+    text: { bg: 'Данъкът в поле 31а не отговаря на облагаемия доход, вноските и облекченията.', en: 'The tax in field 31а does not follow from the taxable income, the contributions and the reliefs.' }
+    legalRef: 'ЗДДФЛ чл. 42'
+  - code: D1-17
+    severity: WARNING
+    text: { bg: 'Нетното възнаграждение е над максималния осигурителен доход или не отговаря на ведомостта.', en: 'The net pay is above the maximum insurable income, or does not agree with the payroll.' }
+    legalRef: 'НПОПДОО чл. 32'
+  - code: D1-18
+    severity: BLOCKS_FILING
+    text: { bg: 'Активен договор няма декларация № 1 или има декларация без договор.', en: 'An active contract has no declaration № 1, or a declaration has no contract.' }
+    legalRef: 'Н-13 чл. 2'
+  - code: D1-19
+    severity: BLOCKS_FILING
+    text: { bg: 'Заличаването има излишни полета или корекцията променя месеца, задълженото лице, лицето или вида осигурен.', en: 'The deletion has more fields than allowed, or the correction changes the month, the liable person, the person or the kind of insured.' }
+    legalRef: 'Н-13 чл. 9'
+  - code: D1-20
+    severity: WARNING
+    text: { bg: 'Началото или краят на договора не съвпада с трудовия запис.', en: 'The start or end of the contract does not agree with the employment register.' }
+  - code: D6-01
+    severity: BLOCKS_FILING
+    text: { bg: 'Сумата за ДОО не е сборът от закръглените вноски в декларации № 1.', en: 'The sum for state insurance is not the sum of the rounded contributions of the declarations № 1.' }
+    legalRef: 'Н-13 чл. 2, ал. 4'
+  - code: D6-02
+    severity: BLOCKS_FILING
+    text: { bg: 'Сумата за учителския фонд или ППФ не е сборът от закръглените вноски.', en: 'The sum for the teachers or the professional fund is not the sum of the rounded contributions.' }
+    legalRef: 'Н-13 чл. 2, ал. 4'
+  - code: D6-03
+    severity: BLOCKS_FILING
+    text: { bg: 'Сумата за УПФ не е сборът от закръглените вноски.', en: 'The sum for the universal pension fund is not the sum of the rounded contributions.' }
+    legalRef: 'Н-13 чл. 2, ал. 4'
+  - code: D6-04
+    severity: BLOCKS_FILING
+    text: { bg: 'Сумата за здравно осигуряване не е сборът от закръглените вноски.', en: 'The sum for health insurance is not the sum of the rounded contributions.' }
+    legalRef: 'Н-13 чл. 2, ал. 4'
+  - code: D6-05
+    severity: BLOCKS_FILING
+    text: { bg: 'Вноските по граждански договори са под код 4, а останалите под код 5 или 6.', en: 'Contributions of civil contracts go under code 4, the others under code 5 or 6.' }
+    legalRef: 'Н-13, приложение № 4'
+  - code: D6-06
+    severity: BLOCKS_FILING
+    text: { bg: 'Данъкът под код 8 не е сборът от удържания през месеца данък.', en: 'The tax under code 8 is not the sum of the tax withheld in the month.' }
+    legalRef: 'Н-13, приложение № 4'
+  - code: D6-07
+    severity: BLOCKS_FILING
+    text: { bg: 'Датата в поле 18 не е тази за вида плащане или колоните не са по реда на датите.', en: 'The date in field 18 is not the one for the kind of payment, or the columns are not in the order of dates.' }
+    legalRef: 'Н-13, приложение № 4'
+  - code: D6-08
+    severity: BLOCKS_FILING
+    text: { bg: 'Под код 9 се попълва само данък, за месец 12.', en: 'Under code 9 only tax is filled, for month 12.' }
+    legalRef: 'Н-13, приложение № 4'
+  - code: D6-09
+    severity: BLOCKS_FILING
+    text: { bg: 'Корекция с код К се подава само за намаление. Увеличението е нова декларация с разликата.', en: 'A correction with code К is only for a decrease. An increase is a new declaration with the difference.' }
+    legalRef: 'Н-13 чл. 9'
+  - code: D6-10
+    severity: BLOCKS_FILING
+    text: { bg: 'Срокът за корекция е изтекъл. Нужно е разрешение от НАП.', en: 'The time for corrections has passed. Permission of the tax authority is needed.' }
+    legalRef: 'Н-13 чл. 9, ал. 8 и 10'
+  - code: D6-11
+    severity: WARNING
+    text: { bg: 'Платежните нареждания не съвпадат с декларация № 6 по сметки или имат повече от един идентификатор.', en: 'The payment orders do not agree with declaration № 6 by account, or carry more than one identifier.' }
+  - code: tax.assumed_paid_in_month
+    severity: WARNING
+    text: { bg: 'Няма данни кога е удържан данъкът. Прието е, че е удържан през същия месец.', en: 'It was not said when the tax was withheld. It is taken as withheld in the same month.' }
+    legalRef: 'Н-13, приложение № 4'

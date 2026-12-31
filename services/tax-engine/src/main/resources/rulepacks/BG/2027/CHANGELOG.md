@@ -2,6 +2,10 @@
 
 One entry per released version, newest first (rules: services/tax-engine/README.md, "Released versions").
 
+## 2027.0.3 (draft, not released)
+
+- V52 (L5-10): what 2026.7.0 changes in VAT for waste and grain (чл. 163а), for 2027 too.
+
 ## 2027.0.2 (draft, not released)
 
 - Legal review of December 2026: what 2026.6.0 changes in payroll, VAT, deadlines and obligations, for 2027 too. For 2027 only:

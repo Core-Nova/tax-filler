@@ -144,6 +144,50 @@ class EqualisationStepsTest {
         small.limit shouldBe InsurableLimit.NONE
     }
 
+    private fun employedToo(
+        gross: String,
+        vararg employment: Pair<String, Any?>,
+    ): CalculationInput {
+        val base = selfInsured(gross, "700.00", months = 2, details = mapOf("selfinsured.months" to "11,12"))
+        val answers = base.answers + mapOf("S1" to listOf("employed", "freelance"), "E1" to "1") + employment
+        return input(answers, listOf(employer("e1", "20000.00", "2000.00")), base.details)
+    }
+
+    @Test
+    fun `employment by month takes its part of each month's maximum and never leaves less than zero`() {
+        // November 2300.00 - 2000.00 = 300.00; December 2300.00 - 2500.00 is under zero; October is not a self-insured month
+        val amounts = arrayOf("F8C10" to "9000.00", "F8C11" to "2000.00", "F8C12" to "2500.00")
+        val c = compute(employedToo("8000.00", "F8" to listOf("10", "11", "12"), "F8A" to "differs", *amounts))
+        val e = c.equalisation!!
+        e.insurableIncome.toPlainString() shouldBe "300.00"
+        e.limit shouldBe InsurableLimit.EMPLOYMENT
+        e.months.map { it.employmentIncome?.toPlainString() } shouldBe listOf("2000.00", "2500.00")
+        e.refs shouldContain "answer:F8C11"
+        c.codes().shouldBeEmpty()
+        c.verify shouldContain "selfinsured.employment_minimum"
+    }
+
+    @Test
+    fun `the minimum in a month with employment is applied up to the rest of the maximum, with a warning`() {
+        // 300.00 a month: November is raised to 620.20, December cut to 2300.00 - 2200.00
+        val amounts = arrayOf("F8A" to "differs", "F8C11" to "500.00", "F8C12" to "2200.00")
+        val c = compute(employedToo("800.00", "F8" to listOf("11", "12"), *amounts))
+        c.equalisation!!.insurableIncome.toPlainString() shouldBe "720.20"
+        c.codes() shouldBe listOf("selfinsured_employment_minimum")
+    }
+
+    @Test
+    fun `without every monthly amount the estimate and its warning stay`() {
+        val whole = compute(employedToo("8000.00"))
+        whole.codes() shouldBe listOf("selfinsured_employment_estimate")
+        val partly = compute(employedToo("8000.00", "F8" to listOf("11", "12"), "F8A" to "differs", "F8C11" to "500.00"))
+        partly.codes() shouldBe listOf("selfinsured_employment_estimate")
+        partly.equalisation!!.insurableIncome shouldBe whole.equalisation!!.insurableIncome
+        partly.equalisation!!.months.map { it.employmentIncome } shouldBe listOf(null, null)
+        val noAmount = compute(employedToo("8000.00", "F8" to listOf("11"), "F8A" to "same"))
+        noAmount.codes() shouldBe listOf("selfinsured_employment_estimate")
+    }
+
     @Test
     fun `contributions come off several freelance incomes in turn, with the same result as one income`() {
         val whole = compute(selfInsured("20000.00", "800.00"))

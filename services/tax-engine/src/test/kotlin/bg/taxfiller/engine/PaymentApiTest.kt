@@ -33,7 +33,7 @@ class PaymentApiTest {
             status { isOk() }
             jsonPath("$.taxYear") { value(2026) }
             jsonPath("$.currency") { value("EUR") }
-            jsonPath("$.packVersion") { value("2026.6.0") }
+            jsonPath("$.packVersion") { value("2026.7.0") }
             jsonPath("$.annualReturn.payee.en") { value("National Revenue Agency") }
             jsonPath("$.annualReturn.iban") { value("BG00XXXX00000000000000") }
             jsonPath("$.annualReturn.paymentCode") { value("110000") }

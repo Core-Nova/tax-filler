@@ -356,6 +356,9 @@ each other at start (unknown column or cell, a cell that sums itself, a record w
 - A finding says where (ledger, row, column, cell, file), never what: no name, number or amount. It may be stored.
 - 400 `vat_period_invalid`, `vat_period_outside_year`, `vat_credit_invalid`, `vat_file_unknown`, `vat_file_unreadable`; 404 `vat_not_defined`; 413
   `vat_input_too_large` (100 000 rows, 8 MiB of files). Amounts are decimal strings with at most 2 places, else 400.
+- **Waste and grain** (чл. 163а; ППЗДДС чл. 97а): the buyer gets three rows, the third (`received: true` in `vat-postings.yaml`) the supplier's document with
+  no amounts; the seller's base stands in 9 and 11 with no tax. `exceptKinds` in `vat-ledgers.yaml` names the codes of 8а the 20% check leaves out. Lines of
+  one document are one row per type, also when only some of them carry the code.
 - Tests: `engine/vat/*`; golden months in `src/test/resources/golden-vat/BG/2026` (hand-computed, each also written and read back).
 
 ## Payroll of a month (TX11)

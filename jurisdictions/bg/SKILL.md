@@ -36,7 +36,8 @@ service. tax-engine, submission-service and filing-service (CY11) load it as `ru
   (`Equalisation2026`, H16, with `SelfInsuredMonths2026`: the activity income spread over the months, each held between its own
   date-ranged minimum and maximum, L3-05; the rates by F3A, L3-07; against the advance paid, F6A or F6 and the months F7, F7A,
   L3-08; result in `equalisation`, contributions of the year taken off the freelance incomes; codes 301 and 3011 have no balance,
-  L3-04; with employment in the year it is an estimate and a warning, L3-06),
+  L3-04; employment in the year lowers the maximum of its own month, given by month in F8 to F8C12 and read by `EmploymentMonths2026`, else
+  it is an estimate and a warning, L3-06),
   sales (`SalesBuilder2026`, H18: `transfers` for appendix 5 plus TRANSFER incomes; `PropertySales2026` is Table 1 from
   `notary_deed` items: share of price and cost, `acquired_by` (inheritance or restitution exempt by чл. 13, ал. 1, т. 26;
   gift cost 0), holding period from the item, its two dates or P2, code 501 or 502 with the part of the gain received in
@@ -46,7 +47,7 @@ service. tax-engine, submission-service and filing-service (CY11) load it as `ru
   issue; S7, shares or property abroad and large loans, warns that Appendices 8 and 11 are not prepared, L3-10; a vehicle held up to a year and "something else" sold still raise `sales_needs_accountant`).
 - `model/Neutral` turns the result into the neutral `Computation` (summary, `tree` = `ComputationTree`, steps, issues,
   verify) with the full Bulgarian computation as its `document`, which tax-engine returns as the response body unchanged.
-  `BgModule` (adapter `bg` 1.1.0, years 2025..2026) also gives `BgFormFiller` (form 2001 rows from the computation),
+  `BgModule` (adapter `bg` 1.2.0, years 2025..2026) also gives `BgFormFiller` (form 2001 rows from the computation),
   `BgFilingChannels` (electronic only for the self-insured; the only copy of the rule since CY16, submission-service asks for it
   through the registry; table in `BgFilingChannelsTest`),
   `BgIdentifier` (ЕГН, ЛНЧ, ЕИК with their checksums in `BgIdentifiers.kt` (`Egn`, `Lnch`, `Eik`, moved from libs/validation

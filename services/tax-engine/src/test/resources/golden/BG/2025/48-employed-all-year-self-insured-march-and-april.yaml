@@ -1,0 +1,58 @@
+# Synthetic case, no real person. Engineering case pending accountant sign-off (Q11).
+# Expected values worked by hand from the BG/2025 parameters (rate 10%, rounding half up at the row), not copied from the engine.
+# L3-06: employed all year on 3000.00 a month, self-insured in March and April, whose maxima differ.
+#   activity income   8000.00 - 25%                              = 6000.00, 3000.00 a month
+#   left of the max   March 3750.00 - 3000.00 = 750.00, April 4130.00 - 3000.00 = 1130.00 -> 1880.00, limit EMPLOYMENT
+#   due               372.24 + 150.40                            = 522.64
+#   advance (minimum) 933.00 + 1077.00 = 2010.00: 397.98 + 160.80 = 558.78; balance -36.14
+#   freelance taxable 6000.00 - 522.64                           = 5477.36
+#   employment        36000.00 less 13.78% (4960.80)             = 31039.20 taxable, tax 3103.92
+#   tax due           36516.56 x 10% = 3651.66; result 3651.66 - 3103.92 = 547.74
+name: '2025: Employed all year, self-insured in March and April'
+status: engineering
+input:
+  answers:
+    S1: [employed, freelance]
+    S2: 'yes'
+    S3: 'no'
+    S4: 'no'
+    L3: 'no'
+    L4: 'no'
+    L5: 'no'
+    L6: 'no'
+    L7: 'no'
+    L8: 'no'
+    L9: 'no'
+    L10: 'no'
+    S7: [none]
+    E1: '1'
+    F1: [civil]
+    F2: [individuals]
+    F3: 'yes'
+    F3A: pension_health
+    F4: none
+    F6A: minimum
+    F5: '8000.00'
+    F7: 2
+    F7A: ['3', '4']
+    F8: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12']
+    F8A: same
+    F8B: '3000.00'
+  items:
+    - {
+        id: item-1,
+        docType: sb_45_1,
+        source: TYPED,
+        fields: { taxable_income: '31039.20', tax_total: '3103.92' },
+      }
+  details: {}
+expected:
+  /equalisation/insurableIncome: '1880.00'
+  /equalisation/limit: EMPLOYMENT
+  /equalisation/contributionsDue: '522.64'
+  /equalisation/advancePaid: '558.78'
+  /equalisation/balance: '-36.14'
+  /incomes/1/taxable: '5477.36'
+  /tax/due: '3651.66'
+  /tax/result: '547.74'
+issueCodes: []

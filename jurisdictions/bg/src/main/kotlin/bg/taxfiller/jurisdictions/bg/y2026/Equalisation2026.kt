@@ -36,6 +36,13 @@ private class Contributions(
     val total: BigDecimal get() = pension + health + (sickness ?: BigDecimal.ZERO)
 }
 
+/** The limits of one month's self-insured income; [employment]: narrowed by employment in the same month. */
+private class MonthLimits(
+    val lower: BigDecimal,
+    val upper: BigDecimal,
+    val employment: Boolean,
+)
+
 /**
  * The yearly contribution balance of a self-insured person (H16), in the order of the skill
  * bg-social-security-self-insured: the year's taxable income from the activity (after statutory expenses) is spread
@@ -44,26 +51,28 @@ private class Contributions(
  * the advance contributions paid ([SelfInsuredMonths2026]), are the balance. All contributions due for the year
  * reduce the base of the freelance income.
  *
- * With employment in the year the limits need the employment's insurable income of each month, which we do not have: the
- * maxima of the year less the employment income stand in for them, as an estimate a WARNING sends to an accountant
- * (L3-06). A registered farmer's unprocessed produce has no final insurable income (КСО чл. 6, ал. 10; L3-04): no balance,
+ * With employment in the year the limits need the employment's insurable income of each month ([EmploymentMonths2026]): it takes
+ * its part of the month's maximum first (КСО чл. 6, ал. 11). Without it the maxima of the year less the employment income stand
+ * in for them, as an estimate a WARNING sends to an accountant (L3-06). A registered farmer's unprocessed produce has no final insurable income (КСО чл. 6, ал. 10; L3-04): no balance,
  * and only the advance contributions reduce the base; next to other activities a WARNING asks for an accountant.
  */
 class Equalisation2026(
     private val run: Run2026,
 ) {
     private val months = SelfInsuredMonths2026(run)
+    private val employed = EmploymentMonths2026(run)
 
     fun apply(incomes: List<Income>): EqualisationResult {
         if (run.eq("F3", "unsure")) run.warning("selfinsured_unsure", "answer:F3")
         val none = EqualisationResult(incomes, null, emptyList())
         if (!run.eq("F3", "yes")) return none
-        val table = months.read() ?: return none
+        val byMonth = employed.read()
+        val table = months.read()?.map { it.copy(employmentIncome = byMonth?.get(it.month)) } ?: return none
         val kind = kind()
         val activities = incomes.filter { it.category == IncomeCategory.FREELANCE }
         val farming = activities.filter { it.code in run.params.list("selfinsured.codes.no_final") }
         if (farming.isNotEmpty()) return advanceOnly(incomes, table, kind, farming.size < activities.size)
-        val equalisation = compute(table, kind, incomes)
+        val equalisation = compute(table, kind, incomes, estimate = byMonth == null)
         return EqualisationResult(deduct(incomes, equalisation.contributionsDue), equalisation, steps(equalisation))
     }
 
@@ -96,11 +105,13 @@ class Equalisation2026(
         table: List<EqualisationMonth>,
         kind: InsuranceKind,
         incomes: List<Income>,
+        estimate: Boolean,
     ): Equalisation {
         val activity = incomes.filter { it.category == IncomeCategory.FREELANCE }.sumOf { it.gross - it.statutoryExpenses }
         val employment = incomes.filter { it.category == IncomeCategory.EMPLOYMENT }.sumOf { it.gross }
         val maximum = table.sumOf { it.maximum }
-        val (insurable, limit) = if (employment.signum() > 0) estimated(activity, maximum, employment) else monthly(activity, table)
+        val estimated = estimate && employment.signum() > 0
+        val (insurable, limit) = if (estimated) estimated(activity, maximum, employment) else monthly(activity, table)
         val due = contributions(insurable, kind)
         val paid = contributions(table.sumOf { it.advanceIncome }, kind).total
         return Equalisation(
@@ -117,12 +128,12 @@ class Equalisation2026(
             contributionsDue = due.total,
             advancePaid = paid,
             balance = Money.round(due.total - paid),
-            refs = refsOf(incomes.filter { it.category in COUNTED }),
+            refs = refsOf(incomes.filter { it.category in COUNTED }) + employed.refs(),
         )
     }
 
     /**
-     * The activity income in equal parts over the months, each part held between the minimum and the maximum of its month.
+     * The activity income in equal parts over the months, each part held between the lower and the upper limit of its month.
      * The months no limit touches are added as one share of the year, so no cent is lost by rounding a month.
      */
     private fun monthly(
@@ -130,12 +141,15 @@ class Equalisation2026(
         table: List<EqualisationMonth>,
     ): Pair<BigDecimal, InsurableLimit> {
         val size = BigDecimal(table.size)
-        val above = table.filter { activity > it.maximum * size }
-        val below = table.filter { activity < it.minimum * size }
+        val limits = table.map(::limitsOf)
+        val above = limits.filter { activity > it.upper * size }
+        val below = limits.filter { activity < it.lower * size }
         val free = BigDecimal(table.size - above.size - below.size)
-        val insurable = above.sumOf { it.maximum } + below.sumOf { it.minimum } + Money.ratio(activity, free, size)
+        val insurable = above.sumOf { it.upper } + below.sumOf { it.lower } + Money.ratio(activity, free, size)
+        if (below.any { it.employment }) run.warning("selfinsured_employment_minimum", employed.refs())
         val limit =
             when {
+                above.any { it.employment } -> InsurableLimit.EMPLOYMENT
                 above.isNotEmpty() -> InsurableLimit.MAXIMUM
                 below.isNotEmpty() -> InsurableLimit.MINIMUM
                 else -> InsurableLimit.NONE
@@ -143,7 +157,20 @@ class Equalisation2026(
         return Money.round(insurable) to limit
     }
 
-    /** With employment: the maxima of the self-insured months less the employment income of the year, and no minimum. */
+    /**
+     * What the self-insured income of a month may be: the employment takes its part of the maximum first, never leaving less than
+     * zero (КСО чл. 6, ал. 11). Whether the minimum applies in a month with employment is open, so the pack says it
+     * (`selfinsured.employment_minimum`); it never asks for more than what is left of the maximum.
+     */
+    private fun limitsOf(month: EqualisationMonth): MonthLimits {
+        val employment = month.employmentIncome ?: BigDecimal.ZERO
+        if (employment.signum() == 0) return MonthLimits(month.minimum, month.maximum, false)
+        val upper = (month.maximum - employment).max(BigDecimal.ZERO)
+        val applies = run.params.text("selfinsured.employment_minimum") == "applies"
+        return MonthLimits(if (applies) month.minimum.min(upper) else BigDecimal.ZERO, upper, true)
+    }
+
+    /** Employment not given by month: the maxima of the self-insured months less the employment income of the year, and no minimum. */
     private fun estimated(
         activity: BigDecimal,
         maximum: BigDecimal,

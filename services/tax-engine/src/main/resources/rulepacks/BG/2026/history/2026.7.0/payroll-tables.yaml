@@ -1,0 +1,388 @@
+# Tables of the social security budget act for 2026 (TX11), ДВ бр. 68 от 28.07.2026: annexes 1 and 1А (minimum insurable income, МОД)
+# and 2 and 2А (accident fund, ТЗПБ), copied row by row from the text of the gazette. Each value set starts with the month
+# it is keyed by and holds until the next one. Codes are КИД-2025; `row` is the number field 12.3 of declaration 1 takes.
+# Spelling mistakes and capitals of the gazette are corrected in the names; numbers are as printed.
+schemaVersion: 1
+legalRef: ЗБДОО 2026, приложения № 1, 1А, 2 и 2А
+# Row for employers without МОД (budget enterprises, elected bodies of a condominium): the floor is the minimum wage.
+noFloorRow: 99
+# Profession groups, the 9 columns of the table (field 12.1).
+professionGroups:
+  - { group: 1, name: { bg: 'Ръководители', en: 'Managers' } }
+  - { group: 2, name: { bg: 'Специалисти', en: 'Specialists' } }
+  - { group: 3, name: { bg: 'Техници и приложни специалисти', en: 'Technicians and associate specialists' } }
+  - { group: 4, name: { bg: 'Помощен административен персонал', en: 'Administrative support staff' } }
+  - { group: 5, name: { bg: 'Персонал, зает с услуги за населението, търговията и охраната', en: 'Services, trade and security staff' } }
+  - { group: 6, name: { bg: 'Квалифицирани работници в селското, горското, ловното и рибното стопанство', en: 'Skilled agricultural, forestry, hunting and fishery workers' } }
+  - { group: 7, name: { bg: 'Квалифицирани работници и сродни на тях занаятчии', en: 'Skilled workers and craftsmen' } }
+  - { group: 8, name: { bg: 'Машинни оператори и монтажници', en: 'Machine operators and assemblers' } }
+  - { group: 9, name: { bg: 'Професии, неизискващи специална квалификация', en: 'Elementary occupations' } }
+# Values of groups 1 to 9 for every row without values of its own.
+commonFloors:
+  '2026-01': ['550.66', '550.66', '550.66', '550.66', '550.66', '550.66', '550.66', '550.66', '550.66']
+  '2026-08': ['936.00', '826.00', '771.00', '716.00', '620.20', '620.20', '661.00', '661.00', '620.20']
+# `floors`: this row's own values; a list of three covers groups 1 to 3 only. `single`: one value for the only profession of the row (the gazette
+# text does not say in which column it stands, so it is taken for any group; verify).
+floors:
+  - row: 1
+    codes: '01 без 1.48; 03'
+    name: { bg: 'Растениевъдство, животновъдство и лов, спомагателни дейности; Рибно стопанство', en: 'Crop and animal production, hunting and related services; fishing and aquaculture' }
+  - row: 2
+    codes: '02'
+    name: { bg: 'Горско стопанство и дърводобив', en: 'Forestry and logging' }
+  - row: 3
+    codes: '1.48'
+    name: { bg: 'Отглеждане на други животни', en: 'Raising of other animals' }
+  - row: 4
+    codes: '05'
+    name: { bg: 'Добив на въглища', en: 'Mining of coal' }
+  - row: 5
+    codes: '06'
+    name: { bg: 'Добив на нефт и природен газ', en: 'Extraction of oil and natural gas' }
+  - row: 6
+    codes: '07'
+    name: { bg: 'Добив на метални руди', en: 'Mining of metal ores' }
+  - row: 7
+    codes: '08.11'
+    name: { bg: 'Добив на строителни материали', en: 'Quarrying of building stone' }
+  - row: 8
+    codes: '08.11'
+    name: { bg: 'Добив на декоративни скални материали', en: 'Quarrying of ornamental stone' }
+  - row: 9
+    codes: '08.11'
+    name: { bg: 'Добив на варовик, суров гипс, креда, доломит и шисти и други скални материали', en: 'Quarrying of limestone, crude gypsum, chalk, dolomite, slate and other stone' }
+  - row: 10
+    codes: '08.12'
+    name: { bg: 'Добив на трошен камък, чакъл и пясък', en: 'Quarrying of crushed stone, gravel and sand' }
+  - row: 11
+    codes: '08.12'
+    name: { bg: 'Добив на глина и каолин', en: 'Extraction of clay and kaolin' }
+  - row: 12
+    codes: '08.9 и 09'
+    name: { bg: 'Добив на други неметални материали и суровини; Спомагателни дейности в добива', en: 'Other mining and quarrying; mining support services' }
+  - row: 13
+    codes: '10.1 без 10.12; 10.2'
+    name: { bg: 'Производство и преработка на месо; производство на месни продукти, без готови ястия; Преработка и консервиране на риба и други водни животни, без готови ястия', en: 'Processing of meat and production of meat products, without ready meals; processing of fish and other aquatic animals, without ready meals' }
+    floors: { '2026-01': ['759.78', '550.66', '550.66', '550.66', '550.66', '550.66', '550.66', '550.66', '550.66'], '2026-08': ['1292.00', '826.00', '771.00', '716.00', '620.20', '620.20', '661.00', '661.00', '620.20'] }
+  - row: 14
+    codes: '10.12'
+    name: { bg: 'Производство и преработка на месо от домашни птици', en: 'Processing of poultry meat' }
+    floors: { '2026-01': ['626.84', '550.66', '550.66', '550.66', '550.66', '550.66', '550.66', '550.66', '550.66'], '2026-08': ['1066.00', '826.00', '771.00', '716.00', '620.20', '620.20', '661.00', '661.00', '620.20'] }
+  - row: 15
+    codes: '10.3'
+    name: { bg: 'Преработка и консервиране на плодове и зеленчуци, без готови ястия', en: 'Processing of fruit and vegetables, without ready meals' }
+  - row: 16
+    codes: '10.4'
+    name: { bg: 'Производство на растителни и животински масла и мазнини', en: 'Manufacture of vegetable and animal oils and fats' }
+  - row: 17
+    codes: '10.5'
+    name: { bg: 'Производство на мляко и млечни продукти и сладолед', en: 'Manufacture of milk, dairy products and ice cream' }
+  - row: 18
+    codes: '10.6'
+    name: { bg: 'Производство на мелничарски продукти, нишесте и нишестени продукти', en: 'Manufacture of grain mill products, starches and starch products' }
+    floors: { '2026-01': ['637.58', '550.66', '550.66', '550.66', '550.66', '550.66', '550.66', '550.66', '550.66'], '2026-08': ['1084.00', '826.00', '771.00', '716.00', '620.20', '620.20', '661.00', '661.00', '620.20'] }
+  - row: 19
+    codes: '10.7; 10.8 без 10.81 и 10.82'
+    name: { bg: 'Производство на хлебни и тестени изделия; Производство на други хранителни продукти', en: 'Manufacture of bakery and pasta products; other food products' }
+  - row: 20
+    codes: '10.81 и 10.82'
+    name: { bg: 'Производство на захар; Производство на какао, шоколадови и захарни изделия', en: 'Manufacture of sugar; cocoa, chocolate and sugar confectionery' }
+    floors: { '2026-01': ['584.41', '550.66', '550.66', '550.66', '550.66', '550.66', '550.66', '550.66', '550.66'], '2026-08': ['993.00', '826.00', '771.00', '716.00', '620.20', '620.20', '661.00', '661.00', '620.20'] }
+  - row: 21
+    codes: '10.9'
+    name: { bg: 'Производство на готови храни за животни', en: 'Manufacture of prepared animal feeds' }
+    floors: { '2026-01': ['573.67', '550.66', '550.66', '550.66', '550.66', '550.66', '550.66', '550.66', '550.66'], '2026-08': ['975.00', '826.00', '771.00', '716.00', '620.20', '620.20', '661.00', '661.00', '620.20'] }
+  - row: 22
+    codes: '11 без 11.05, 11.06 и 11.07'
+    name: { bg: 'Производство на напитки', en: 'Manufacture of beverages' }
+  - row: 23
+    codes: '11.05 и 11.06'
+    name: { bg: 'Производство на пиво; Производство на малц', en: 'Manufacture of beer; manufacture of malt' }
+  - row: 24
+    codes: '11.07'
+    name: { bg: 'Производство на безалкохолни напитки, минерални и други бутилирани води', en: 'Manufacture of soft drinks, mineral waters and other bottled waters' }
+  - row: 25
+    codes: '12'
+    name: { bg: 'Производство на тютюневи изделия', en: 'Manufacture of tobacco products' }
+  - row: 26
+    codes: '13'
+    name: { bg: 'Производство на текстил и изделия от текстил, без облекло', en: 'Manufacture of textiles, without clothing' }
+  - row: 27
+    codes: '14 без 14.1'
+    name: { bg: 'Производство на облекло', en: 'Manufacture of clothing' }
+  - row: 28
+    codes: '14.1'
+    name: { bg: 'Производство на трикотажно и плетено облекло, включително чорапи и чорапогащи', en: 'Manufacture of knitted and crocheted clothing, with hosiery' }
+  - row: 29
+    codes: '15'
+    name: { bg: 'Обработка на кожи; производство на обувки; производство на изделия за пътуване и сарашки изделия от всякакви материали', en: 'Manufacture of leather, footwear, travel goods and saddlery' }
+  - row: 30
+    codes: '16'
+    name: { bg: 'Производство на дървен материал и изделия от дървен материал и корк, без мебели; производство на изделия от слама и материали за плетене', en: 'Manufacture of wood and of products of wood and cork, without furniture; articles of straw and plaiting materials' }
+  - row: 31
+    codes: '17'
+    name: { bg: 'Производство на хартия, картон и изделия от хартия и картон', en: 'Manufacture of paper, paperboard and their products' }
+  - row: 32
+    codes: '18; 58; 59'
+    name: { bg: 'Печатна дейност и възпроизвеждане на записани носители; Издателска дейност; Производство на филми и телевизионни предавания, звукозаписване и издаване на музика', en: 'Printing and reproduction of recorded media; publishing; film, television and sound recording' }
+  - row: 33
+    codes: '19'
+    name: { bg: 'Производство на кокс и рафинирани нефтопродукти', en: 'Manufacture of coke and refined petroleum products' }
+    floors: { '2026-01': ['901.41', '669.79', '550.66', '550.66', '550.66', '550.66', '550.66', '550.66', '550.66'], '2026-08': ['1532.00', '1005.00', '771.00', '716.00', '620.20', '620.20', '661.00', '661.00', '620.20'] }
+  - row: 34
+    codes: '20'
+    name: { bg: 'Производство на химични продукти', en: 'Manufacture of chemicals' }
+  - row: 35
+    codes: '21'
+    name: { bg: 'Производство на лекарствени вещества и продукти', en: 'Manufacture of pharmaceutical substances and products' }
+  - row: 36
+    codes: '22'
+    name: { bg: 'Производство на изделия от каучук и пластмаси', en: 'Manufacture of rubber and plastic products' }
+  - row: 37
+    codes: '23'
+    name: { bg: 'Производство на изделия от други неметални минерални суровини', en: 'Manufacture of other non-metallic mineral products' }
+  - row: 38
+    codes: '24 без 24.5'
+    name: { bg: 'Производство на основни метали', en: 'Manufacture of basic metals' }
+  - row: 39
+    codes: '24.5'
+    name: { bg: 'Леене на метали', en: 'Casting of metals' }
+  - row: 40
+    codes: '25 без 25.3'
+    name: { bg: 'Производство на метални изделия, без машини и оборудване', en: 'Manufacture of metal products, without machinery' }
+  - row: 41
+    codes: '26'
+    name: { bg: 'Производство на компютърна и телекомуникационна техника, електронни и оптични продукти', en: 'Manufacture of computer, communication, electronic and optical products' }
+  - row: 42
+    codes: '27'
+    name: { bg: 'Производство на електрически съоръжения', en: 'Manufacture of electrical equipment' }
+  - row: 43
+    codes: '28 без 28.11; 25.3'
+    name: { bg: 'Производство на машини и оборудване, с общо и специално предназначение; Производство на въоръжение и боеприпаси', en: 'Manufacture of machinery; manufacture of weapons and ammunition' }
+  - row: 44
+    codes: '28.11'
+    name: { bg: 'Производство на турбини и двигатели, без авиационни, автомобилни и мотоциклетни', en: 'Manufacture of turbines and engines, without those for aircraft, cars and motorcycles' }
+  - row: 45
+    codes: '29; 30'
+    name: { bg: 'Производство на автомобили, ремаркета и полуремаркета; Производство на превозни средства, без автомобили', en: 'Manufacture of cars, trailers and semi-trailers; other transport equipment' }
+  - row: 46
+    codes: '31'
+    name: { bg: 'Производство на мебели', en: 'Manufacture of furniture' }
+  - row: 47
+    codes: '32 без 32.5; 33'
+    name: { bg: 'Производство, некласифицирано другаде; Ремонт, поддържане и инсталиране на машини и оборудване', en: 'Other manufacturing; repair, maintenance and installation of machinery' }
+  - row: 48
+    codes: '32.5'
+    name: { bg: 'Производство на медицински и зъболекарски инструменти и средства', en: 'Manufacture of medical and dental instruments and supplies' }
+  - row: 49
+    codes: '35.1; 35.4'
+    name: { bg: 'Производство, пренос и разпределение на електрическа енергия; Дейност на брокери и посредници в областта на електрическата енергия', en: 'Production, transmission and distribution of electricity; electricity brokers and agents' }
+  - row: 50
+    codes: '35.2; 35.4; 49.5'
+    name: { bg: 'Производство и разпределение на газообразни горива по газоразпределителните мрежи; Дейност на брокери и посредници в областта на природния газ; Тръбопроводен транспорт', en: 'Production and distribution of gaseous fuels; natural gas brokers and agents; transport via pipeline' }
+    floors: { '2026-01': ['747.00', '550.66', '550.66', '550.66', '550.66', '550.66', '550.66', '550.66', '550.66'], '2026-08': ['1270.00', '826.00', '771.00', '716.00', '620.20', '620.20', '661.00', '661.00', '620.20'] }
+  - row: 51
+    codes: '35.3'
+    name: { bg: 'Производство и разпределение на топлинна енергия и енергия за охлаждане', en: 'Production and distribution of heating and cooling' }
+  - row: 52
+    codes: '36; 37'
+    name: { bg: 'Събиране, пречистване и доставяне на води; Събиране, отвеждане и пречистване на отпадъчни води', en: 'Collection, treatment and supply of water; sewerage' }
+  - row: 53
+    codes: '38.11; 38.2; 39'
+    name: { bg: 'Събиране на неопасни отпадъци; Оползотворяване на отпадъци; Възстановяване и други дейности по управление на отпадъци', en: 'Collection of non-hazardous waste; recovery of waste; remediation' }
+  - row: 54
+    codes: '38.12; 38.3'
+    name: { bg: 'Събиране на опасни отпадъци; Обезвреждане на отпадъци', en: 'Collection of hazardous waste; disposal of waste' }
+  - row: 55
+    codes: '41; 42 без 42.11 и 42.22; 43'
+    name: { bg: 'Строителство на жилищни и нежилищни сгради; Строителство на съоръжения; Специализирани строителни дейности', en: 'Construction of buildings; civil engineering; specialised construction' }
+  - row: 56
+    codes: '42.11'
+    name: { bg: 'Строителство на автомагистрали, пътища и самолетни писти', en: 'Construction of motorways, roads and runways' }
+  - row: 57
+    codes: '42.22'
+    name: { bg: 'Строителство на преносни и разпределителни електрически и телекомуникационни мрежи', en: 'Construction of electricity and telecommunication networks' }
+  - row: 58
+    codes: '46 без 46.46; 47 без 47.73 и 47.74; 95.3'
+    name: { bg: 'Търговия на едро (без търговия на едро с фармацевтични стоки, медицинска техника и апаратура); Търговия на дребно (без търговия на дребно с лекарства и други фармацевтични стоки, както и медицински и ортопедични стоки); Техническо обслужване и ремонт на автомобили и мотоциклети', en: 'Wholesale and retail trade, without pharmaceutical and medical goods; maintenance and repair of cars and motorcycles' }
+    floors: { '2026-01': ['664.17', '550.66', '550.66', '550.66', '550.66', '550.66', '550.66', '550.66', '550.66'], '2026-08': ['1129.00', '826.00', '771.00', '716.00', '620.20', '620.20', '661.00', '661.00', '620.20'] }
+  - row: 59
+    codes: '46.46; 47.73; 47.74'
+    name: { bg: 'Търговия на едро с фармацевтични стоки, медицинска техника и апаратура; Търговия на дребно с лекарства и други фармацевтични стоки; Търговия на дребно с медицински и ортопедични стоки', en: 'Wholesale and retail trade in pharmaceutical, medical and orthopaedic goods' }
+  - row: 60
+    codes: '79'
+    name: { bg: 'Туристическа агентска и операторска дейност и други дейности, свързани с пътувания и резервации', en: 'Travel agencies, tour operators and other reservation services' }
+  - row: 61
+    codes: '55; 56'
+    name: { bg: 'Хотелиерство; Ресторантьорство', en: 'Hotels; restaurants' }
+    floors: { '2026-01': ['647.30', '557.31', '550.66', '550.66', '550.66', '550.66', '550.66', '550.66', '550.66'], '2026-08': ['1100.00', '836.00', '771.00', '716.00', '620.20', '620.20', '661.00', '661.00', '620.20'] }
+  - row: 62
+    codes: '49.1; 49.2; 52 (само за железопътен транспорт)'
+    name: { bg: 'Пътнически релсов транспорт; Товарен железопътен транспорт; Складиране и съхраняване на товари и спомагателни дейности в транспорта (само за железопътния транспорт)', en: 'Rail transport of passengers and freight; warehousing and support for rail transport only' }
+  - row: 63
+    codes: '49.3; 49.4'
+    name: { bg: 'Друг пътнически сухопътен транспорт; Товарен автомобилен транспорт и услуги по преместване', en: 'Other land transport of passengers; road freight and removal services' }
+  - row: 64
+    codes: '50'
+    name: { bg: 'Воден транспорт', en: 'Water transport' }
+  - row: 65
+    codes: '51'
+    name: { bg: 'Въздушен транспорт', en: 'Air transport' }
+    floors: { '2026-01': ['614.06', '563.95', '550.66', '550.66', '550.66', '550.66', '550.66', '550.66', '550.66'], '2026-08': ['1044.00', '846.00', '771.00', '716.00', '620.20', '620.20', '661.00', '661.00', '620.20'] }
+  - row: 66
+    codes: '52 (без железопътен транспорт)'
+    name: { bg: 'Складиране и съхраняване на товари и спомагателни дейности в транспорта (без железопътен транспорт)', en: 'Warehousing and support for transport, without rail transport' }
+  - row: 67
+    codes: '53'
+    name: { bg: 'Пощенски и куриерски дейности', en: 'Postal and courier services' }
+  - row: 68
+    codes: '60; 61'
+    name: { bg: 'Радио- и телевизионна дейност, дейности на информационни агенции и разпространение на друго съдържание; Телекомуникации', en: 'Radio, television and news agencies; telecommunications' }
+  - row: 69
+    codes: '64; 65; 66'
+    name: { bg: 'Финансови и застрахователни дейности', en: 'Financial and insurance activities' }
+    floors: { '2026-01': ['812.44', '550.66', '550.66', '550.66', '550.66', '550.66', '550.66', '550.66', '550.66'], '2026-08': ['1381.00', '826.00', '771.00', '716.00', '620.20', '620.20', '661.00', '661.00', '620.20'] }
+  - row: 70
+    codes: '62; 63; 68; 69; 70; 71; 73; 74; 77; 78; 81; 82'
+    name: { bg: 'Дейности в областта на информационните технологии; Инфраструктура за информационни технологии, обработка на данни, хостинг и други информационни услуги; Операции с недвижими имоти; Професионални дейности и научни изследвания; Административни и спомагателни дейности', en: 'Information technology; computing infrastructure, data processing and hosting; real estate; professional activities and research; administrative and support services' }
+  - row: 71
+    codes: '80'
+    name: { bg: 'Дейности по разследване и охрана', en: 'Investigation and security' }
+  - row: 72
+    codes: '72'
+    name: { bg: 'Научноизследователска и развойна дейност', en: 'Research and development' }
+  - row: 73
+    codes: '84'
+    name: { bg: 'Държавно управление', en: 'Public administration' }
+  - row: 74
+    codes: '85'
+    name: { bg: 'Образование', en: 'Education' }
+  - row: 75
+    codes: '86 без 86.1; 75'
+    name: { bg: 'Хуманно здравеопазване /без медицинска сестра, акушерка, рехабилитатор, фелдшер и лаборант, включително главните и старшите/; Ветеринарномедицинска дейност', en: 'Human health, without nurses, midwives, rehabilitation therapists, medical assistants and laboratory staff; veterinary services' }
+  - row: 76
+    codes: '86.1'
+    name: { bg: 'Дейност на болници /без началник клиника/отделение, медицинска сестра, акушерка, рехабилитатор, фелдшер и лаборант, включително главните и старшите/', en: 'Hospitals, without heads of clinics or wards and without nurses, midwives, rehabilitation therapists, medical assistants and laboratory staff' }
+    floors: { '2026-01': ['683.09', '550.66', '550.66', '550.66', '550.66', '550.66', '550.66', '550.66', '550.66'], '2026-08': ['1161.00', '826.00', '771.00', '716.00', '620.20', '620.20', '661.00', '661.00', '620.20'] }
+  - row: 77
+    codes: '87; 88'
+    name: { bg: 'Медико-социални грижи с настаняване; Социална работа без настаняване', en: 'Residential care; social work without accommodation' }
+  - row: 78
+    codes: '90; 91; 92; 93'
+    name: { bg: 'Култура, спорт и развлечения /за 93.12 Дейност на спортни клубове – без професионален спортист във футболен клуб/', en: 'Culture, sport and recreation (for 93.12 without professional football players)' }
+  - row: 79
+    codes: '95.1; 95.2; 95.4; 96; 97'
+    name: { bg: 'Ремонт и поддържане на компютърна и телекомуникационна техника; Ремонт и поддържане на лични и домакински вещи; Посреднически дейности при ремонта и поддържането на компютърна техника, на лични и домакински вещи и при техническото обслужване и ремонта на автомобили и мотоциклети; Персонални услуги; Дейности на домакинства като работодатели на домашен персонал', en: 'Repair of computers, communication equipment and household goods and agents for repairs; personal services; households as employers' }
+  - row: 80
+    codes: '94 без 94.91; 99'
+    name: { bg: 'Дейности на организации с нестопанска цел (без дейност на религиозни организации); Дейности на екстериториални организации и служби', en: 'Membership organisations, without religious ones; extraterritorial organisations' }
+  - row: 81
+    codes: '93.12'
+    name: { bg: 'Дейност на спортни клубове /само за професионален спортист във футболен клуб/', en: 'Sports clubs: only professional football players' }
+    single: { '2026-01': '550.66', '2026-08': '771.00' }
+  - row: 82
+    name: { bg: 'Централен кооперативен съюз', en: 'Central Cooperative Union' }
+  - row: 83
+    codes: '86 без 86.1'
+    name: { bg: 'Хуманно здравеопазване /само за медицинска сестра, акушерка, рехабилитатор, фелдшер и лаборант, включително главните и старшите/', en: 'Human health: only nurses, midwives, rehabilitation therapists, medical assistants and laboratory staff, with the head and senior ones' }
+  - row: 84
+    codes: '86.1'
+    name: { bg: 'Дейност на болници /само за началник клиника/отделение/', en: 'Hospitals: only heads of clinics or wards' }
+    single: { '2026-01': '563.95', '2026-08': '959.00' }
+  - row: 85
+    codes: '86.1'
+    name: { bg: 'Дейност на болници /само за медицинска сестра, акушерка, рехабилитатор, фелдшер и лаборант/', en: 'Hospitals: only nurses, midwives, rehabilitation therapists, medical assistants and laboratory staff' }
+    floors: { '2026-01': ['550.66', '550.66', '550.66'], '2026-08': ['936.00', '826.00', '771.00'] }
+  - row: 86
+    codes: '94.91'
+    name: { bg: 'Дейност на религиозни организации', en: 'Religious organisations' }
+    single: { '2026-01': '550.66', '2026-08': '826.00' }
+# Accident fund: percent by the two-digit code of the employer's main activity.
+accidentRates:
+  - { code: '01', name: { bg: 'Растениевъдство, животновъдство и лов; спомагателни дейности', en: 'Crop and animal production, hunting; related services' }, rates: { '2026-01': '0.9', '2026-08': '0.9' } }
+  - { code: '02', name: { bg: 'Горско стопанство и дърводобив', en: 'Forestry and logging' }, rates: { '2026-01': '1.1', '2026-08': '1.1' } }
+  - { code: '03', name: { bg: 'Рибно стопанство', en: 'Fishing and aquaculture' }, rates: { '2026-01': '0.7', '2026-08': '0.7' } }
+  - { code: '05', name: { bg: 'Добив на въглища', en: 'Mining of coal' }, rates: { '2026-01': '1.1', '2026-08': '1.1' } }
+  - { code: '06', name: { bg: 'Добив на нефт и природен газ', en: 'Extraction of oil and natural gas' }, rates: { '2026-01': '0.7', '2026-08': '0.7' } }
+  - { code: '07', name: { bg: 'Добив на метални руди', en: 'Mining of metal ores' }, rates: { '2026-01': '1.1', '2026-08': '1.1' } }
+  - { code: '08', name: { bg: 'Добив на неметални материали и суровини', en: 'Other mining and quarrying' }, rates: { '2026-01': '1.1', '2026-08': '1.1' } }
+  - { code: '09', name: { bg: 'Спомагателни дейности в добива', en: 'Mining support services' }, rates: { '2026-01': '1.1', '2026-08': '1.1' } }
+  - { code: '10', name: { bg: 'Производство на хранителни продукти', en: 'Manufacture of food' }, rates: { '2026-01': '0.7', '2026-08': '0.9' } }
+  - { code: '11', name: { bg: 'Производство на напитки', en: 'Manufacture of beverages' }, rates: { '2026-01': '0.7', '2026-08': '0.7' } }
+  - { code: '12', name: { bg: 'Производство на тютюневи изделия', en: 'Manufacture of tobacco products' }, rates: { '2026-01': '1.1', '2026-08': '1.1' } }
+  - { code: '13', name: { bg: 'Производство на текстил и изделия от текстил, без облекло', en: 'Manufacture of textiles, without clothing' }, rates: { '2026-01': '1.1', '2026-08': '1.1' } }
+  - { code: '14', name: { bg: 'Производство на облекло', en: 'Manufacture of clothing' }, rates: { '2026-01': '0.5', '2026-08': '0.5' } }
+  - { code: '15', name: { bg: 'Обработка на кожи; производство на обувки; производство на изделия за пътуване и сарашки изделия от всякакви материали', en: 'Manufacture of leather, footwear, travel goods and saddlery' }, rates: { '2026-01': '0.5', '2026-08': '0.5' } }
+  - { code: '16', name: { bg: 'Производство на дървен материал и изделия от дървен материал и корк, без мебели; производство на изделия от слама и материали за плетене', en: 'Manufacture of wood and cork products, without furniture; straw and plaiting materials' }, rates: { '2026-01': '1.1', '2026-08': '1.1' } }
+  - { code: '17', name: { bg: 'Производство на хартия, картон и изделия от хартия и картон', en: 'Manufacture of paper, paperboard and their products' }, rates: { '2026-01': '1.1', '2026-08': '1.1' } }
+  - { code: '18', name: { bg: 'Печатна дейност и възпроизвеждане на записани носители', en: 'Printing and reproduction of recorded media' }, rates: { '2026-01': '0.5', '2026-08': '0.5' } }
+  - { code: '19', name: { bg: 'Производство на кокс и рафинирани нефтопродукти', en: 'Manufacture of coke and refined petroleum products' }, rates: { '2026-01': '0.9', '2026-08': '1.1' } }
+  - { code: '20', name: { bg: 'Производство на химични продукти', en: 'Manufacture of chemicals' }, rates: { '2026-01': '1.1', '2026-08': '1.1' } }
+  - { code: '21', name: { bg: 'Производство на лекарствени вещества и продукти', en: 'Manufacture of pharmaceutical substances and products' }, rates: { '2026-01': '0.9', '2026-08': '0.9' } }
+  - { code: '22', name: { bg: 'Производство на изделия от каучук и пластмаси', en: 'Manufacture of rubber and plastic products' }, rates: { '2026-01': '1.1', '2026-08': '1.1' } }
+  - { code: '23', name: { bg: 'Производство на изделия от други неметални минерални суровини', en: 'Manufacture of other non-metallic mineral products' }, rates: { '2026-01': '1.1', '2026-08': '1.1' } }
+  - { code: '24', name: { bg: 'Производство на основни метали', en: 'Manufacture of basic metals' }, rates: { '2026-01': '1.1', '2026-08': '1.1' } }
+  - { code: '25', name: { bg: 'Производство на метални изделия, без машини и оборудване', en: 'Manufacture of metal products, without machinery' }, rates: { '2026-01': '1.1', '2026-08': '1.1' } }
+  - { code: '26', name: { bg: 'Производство на компютърна и телекомуникационна техника, електронни и оптични продукти', en: 'Manufacture of computer, communication, electronic and optical products' }, rates: { '2026-01': '0.5', '2026-08': '0.5' } }
+  - { code: '27', name: { bg: 'Производство на електрически съоръжения', en: 'Manufacture of electrical equipment' }, rates: { '2026-01': '0.7', '2026-08': '0.7' } }
+  - { code: '28', name: { bg: 'Производство на машини и оборудване, с общо и специално предназначение', en: 'Manufacture of machinery, general and special purpose' }, rates: { '2026-01': '0.9', '2026-08': '0.9' } }
+  - { code: '29', name: { bg: 'Производство на автомобили, ремаркета и полуремаркета', en: 'Manufacture of cars, trailers and semi-trailers' }, rates: { '2026-01': '0.5', '2026-08': '0.5' } }
+  - { code: '30', name: { bg: 'Производство на превозни средства, без автомобили', en: 'Manufacture of other transport equipment' }, rates: { '2026-01': '1.1', '2026-08': '1.1' } }
+  - { code: '31', name: { bg: 'Производство на мебели', en: 'Manufacture of furniture' }, rates: { '2026-01': '1.1', '2026-08': '1.1' } }
+  - { code: '32', name: { bg: 'Производство, некласифицирано другаде', en: 'Other manufacturing' }, rates: { '2026-01': '0.7', '2026-08': '0.7' } }
+  - { code: '33', name: { bg: 'Ремонт, поддържане и инсталиране на машини и оборудване', en: 'Repair, maintenance and installation of machinery' }, rates: { '2026-01': '1.1', '2026-08': '1.1' } }
+  - { code: '35', name: { bg: 'Производство и разпределение на електрическа и топлинна енергия, газообразни горива и енергия за охлаждане', en: 'Electricity, gas, heating and cooling' }, rates: { '2026-01': '0.9', '2026-08': '0.9' } }
+  - { code: '36', name: { bg: 'Събиране, пречистване и доставяне на води', en: 'Collection, treatment and supply of water' }, rates: { '2026-01': '0.9', '2026-08': '0.9' } }
+  - { code: '37', name: { bg: 'Събиране, отвеждане и пречистване на отпадъчни води', en: 'Sewerage' }, rates: { '2026-01': '1.1', '2026-08': '1.1' } }
+  - { code: '38', name: { bg: 'Събиране, оползотворяване и обезвреждане на отпадъци', en: 'Collection, recovery and disposal of waste' }, rates: { '2026-01': '1.1', '2026-08': '1.1' } }
+  - { code: '39', name: { bg: 'Възстановяване и други дейности по управление на отпадъци', en: 'Remediation and other waste management' }, rates: { '2026-01': '1.1', '2026-08': '1.1' } }
+  - { code: '41', name: { bg: 'Строителство на жилищни и нежилищни сгради', en: 'Construction of residential and non-residential buildings' }, rates: { '2026-01': '1.1', '2026-08': '1.1' } }
+  - { code: '42', name: { bg: 'Строителство на съоръжения', en: 'Civil engineering' }, rates: { '2026-01': '1.1', '2026-08': '1.1' } }
+  - { code: '43', name: { bg: 'Специализирани строителни дейности', en: 'Specialised construction' }, rates: { '2026-01': '1.1', '2026-08': '1.1' } }
+  - { code: '46', name: { bg: 'Търговия на едро', en: 'Wholesale trade' }, rates: { '2026-01': '0.5', '2026-08': '0.5' } }
+  - { code: '47', name: { bg: 'Търговия на дребно', en: 'Retail trade' }, rates: { '2026-01': '0.5', '2026-08': '0.5' } }
+  - { code: '49', name: { bg: 'Сухопътен транспорт', en: 'Land transport' }, rates: { '2026-01': '1.1', '2026-08': '1.1' } }
+  - { code: '50', name: { bg: 'Воден транспорт', en: 'Water transport' }, rates: { '2026-01': '1.1', '2026-08': '1.1' } }
+  - { code: '51', name: { bg: 'Въздушен транспорт', en: 'Air transport' }, rates: { '2026-01': '0.7', '2026-08': '0.7' } }
+  - { code: '52', name: { bg: 'Складиране и съхраняване на товари и спомагателни дейности в транспорта', en: 'Warehousing and support for transport' }, rates: { '2026-01': '1.1', '2026-08': '1.1' } }
+  - { code: '53', name: { bg: 'Пощенски и куриерски дейности', en: 'Postal and courier services' }, rates: { '2026-01': '0.7', '2026-08': '0.7' } }
+  - { code: '55', name: { bg: 'Хотелиерство', en: 'Hotels and similar accommodation' }, rates: { '2026-01': '0.5', '2026-08': '0.5' } }
+  - { code: '56', name: { bg: 'Ресторантьорство', en: 'Restaurants and food service' }, rates: { '2026-01': '0.5', '2026-08': '0.5' } }
+  - { code: '58', name: { bg: 'Издателска дейност', en: 'Publishing' }, rates: { '2026-01': '0.4', '2026-08': '0.4' } }
+  - { code: '59', name: { bg: 'Производство на филми и телевизионни предавания, звукозаписване и издаване на музика', en: 'Film, television and sound recording' }, rates: { '2026-01': '0.4', '2026-08': '0.5' } }
+  - { code: '60', name: { bg: 'Радио- и телевизионна дейност, дейности на информационни агенции и разпространение на друго съдържание', en: 'Radio, television, news agencies and distribution of other content' }, rates: { '2026-01': '0.4', '2026-08': '0.4' } }
+  - { code: '61', name: { bg: 'Телекомуникации', en: 'Telecommunications' }, rates: { '2026-01': '0.7', '2026-08': '0.7' } }
+  - { code: '62', name: { bg: 'Дейности в областта на информационните технологии', en: 'Information technology' }, rates: { '2026-01': '0.4', '2026-08': '0.4' } }
+  - { code: '63', name: { bg: 'Инфраструктура за информационни технологии, обработка на данни, хостинг и други информационни услуги', en: 'Computing infrastructure, data processing, hosting and other information services' }, rates: { '2026-01': '0.4', '2026-08': '0.4' } }
+  - { code: '64', name: { bg: 'Предоставяне на финансови услуги, без застраховане и допълнително пенсионно осигуряване', en: 'Financial services, without insurance and pension funds' }, rates: { '2026-01': '0.4', '2026-08': '0.4' } }
+  - { code: '65', name: { bg: 'Застраховане, презастраховане и допълнително пенсионно осигуряване', en: 'Insurance, reinsurance and pension funds' }, rates: { '2026-01': '0.4', '2026-08': '0.4' } }
+  - { code: '66', name: { bg: 'Спомагателни дейности във финансовите услуги и застраховането', en: 'Support for financial services and insurance' }, rates: { '2026-01': '0.4', '2026-08': '0.4' } }
+  - { code: '68', name: { bg: 'Операции с недвижими имоти', en: 'Real estate' }, rates: { '2026-01': '1.1', '2026-08': '1.1' } }
+  - { code: '69', name: { bg: 'Юридически и счетоводни дейности', en: 'Legal and accounting services' }, rates: { '2026-01': '0.4', '2026-08': '0.4' } }
+  - { code: '70', name: { bg: 'Дейност на централни офиси и консултантски дейности в областта на управлението', en: 'Head offices and management consultancy' }, rates: { '2026-01': '0.5', '2026-08': '0.5' } }
+  - { code: '71', name: { bg: 'Архитектурни и инженерни дейности; технически изпитвания и анализи', en: 'Architecture and engineering; technical testing and analysis' }, rates: { '2026-01': '0.7', '2026-08': '0.5' } }
+  - { code: '72', name: { bg: 'Научноизследователска и развойна дейност', en: 'Research and development' }, rates: { '2026-01': '0.5', '2026-08': '0.5' } }
+  - { code: '73', name: { bg: 'Рекламна дейност, проучване на пазари и връзки с обществеността', en: 'Advertising, market research and public relations' }, rates: { '2026-01': '0.4', '2026-08': '0.4' } }
+  - { code: '74', name: { bg: 'Други професионални дейности', en: 'Other professional activities' }, rates: { '2026-01': '0.5', '2026-08': '0.5' } }
+  - { code: '75', name: { bg: 'Ветеринарномедицинска дейност', en: 'Veterinary services' }, rates: { '2026-01': '0.4', '2026-08': '0.4' } }
+  - { code: '77', name: { bg: 'Даване под наем и оперативен лизинг', en: 'Rental and operating lease' }, rates: { '2026-01': '1.1', '2026-08': '1.1' } }
+  - { code: '78', name: { bg: 'Дейности по наемане и предоставяне на работна сила', en: 'Employment activities' }, rates: { '2026-01': '0.5', '2026-08': '0.5' } }
+  - { code: '79', name: { bg: 'Туристическа агентска и операторска дейност и други дейности, свързани с пътувания и резервации', en: 'Travel agencies, tour operators and other reservation services' }, rates: { '2026-01': '0.5', '2026-08': '0.5' } }
+  - { code: '80', name: { bg: 'Дейности по разследване и охрана', en: 'Investigation and security' }, rates: { '2026-01': '0.7', '2026-08': '0.7' } }
+  - { code: '81', name: { bg: 'Дейности по обслужване на сгради и озеленяване', en: 'Services to buildings and landscaping' }, rates: { '2026-01': '0.9', '2026-08': '0.9' } }
+  - { code: '82', name: { bg: 'Административни офис дейности и друго спомагателно обслужване на стопанската дейност', en: 'Office administration and other business support' }, rates: { '2026-01': '0.4', '2026-08': '0.5' } }
+  - { code: '84', name: { bg: 'Държавно управление', en: 'Public administration' }, rates: { '2026-01': '0.7', '2026-08': '0.7' } }
+  - { code: '85', name: { bg: 'Образование', en: 'Education' }, rates: { '2026-01': '0.5', '2026-08': '0.5' } }
+  - { code: '86', name: { bg: 'Хуманно здравеопазване', en: 'Human health' }, rates: { '2026-01': '0.5', '2026-08': '0.5' } }
+  - { code: '87', name: { bg: 'Медико-социални грижи с настаняване', en: 'Residential care' }, rates: { '2026-01': '0.5', '2026-08': '0.5' } }
+  - { code: '88', name: { bg: 'Социална работа без настаняване', en: 'Social work without accommodation' }, rates: { '2026-01': '0.5', '2026-08': '0.5' } }
+  - { code: '90', name: { bg: 'Артистична и творческа дейност и изпълнителско изкуство', en: 'Arts creation and performing arts' }, rates: { '2026-01': '0.7', '2026-08': '0.7' } }
+  - { code: '91', name: { bg: 'Други дейности в областта на културата', en: 'Other cultural activities' }, rates: { '2026-01': '0.5', '2026-08': '0.5' } }
+  - { code: '92', name: { bg: 'Организиране на хазартни игри', en: 'Gambling' }, rates: { '2026-01': '0.5', '2026-08': '0.5' } }
+  - { code: '93', name: { bg: 'Спортни и други дейности, свързани с развлечения и отдих', en: 'Sport, amusement and recreation' }, rates: { '2026-01': '0.5', '2026-08': '0.7' } }
+  - { code: '94', name: { bg: 'Дейности на организации с нестопанска цел', en: 'Membership organisations' }, rates: { '2026-01': '0.4', '2026-08': '0.4' } }
+  - { code: '95', name: { bg: 'Ремонт и поддържане на компютърна техника, на лични и домакински вещи и техническо обслужване и ремонт на автомобили и мотоциклети', en: 'Repair of computers and household goods; maintenance and repair of cars and motorcycles' }, rates: { '2026-01': '0.5', '2026-08': '0.5' } }
+  - { code: '96', name: { bg: 'Персонални услуги', en: 'Personal services' }, rates: { '2026-01': '0.4', '2026-08': '0.4' } }
+  - { code: '97', name: { bg: 'Дейности на домакинства като работодатели на домашен персонал', en: 'Households as employers of domestic staff' }, rates: { '2026-01': '0.4', '2026-08': '0.4' } }
+  - { code: '98', name: { bg: 'Недиференцирани дейности на домакинства по производство на стоки и услуги за собствено потребление', en: 'Undifferentiated production of households for own use' }, rates: { '2026-01': '0.4', '2026-08': '0.4' } }
+  - { code: '99', name: { bg: 'Дейности на екстериториални организации и служби', en: 'Extraterritorial organisations' }, rates: { '2026-01': '0.5', '2026-08': '0.4' } }

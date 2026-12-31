@@ -1,0 +1,66 @@
+# Certificate of the Commercial Register about the current state of a company. Anchors are the labels such papers
+# usually print; the geometry is the synthetic layout of docscan_bg.samples `[verify]` against a real, consented
+# document.
+doc_type: company_status_certificate
+layout: standard
+version: 1
+locale: bg-BG
+languages: [bul]
+validYears: any
+
+classify:
+  threshold: 0.7
+  margin: 0.15
+  form_number: null
+  title_phrases:
+    - "за актуално състояние"
+    - "УДОСТОВЕРЕНИЕ"
+  negative_phrases:
+    - "ДАНЪЧНА ОЦЕНКА"
+    - "за платени лихви"
+    - "АКТ ЗА РЕГИСТРАЦИЯ"
+  anchors:
+    - { text: "Правна форма", zone: top }
+    - { text: "Седалище и адрес", zone: middle }
+    - { text: "Капитал, размер", zone: middle }
+
+fields:
+  company_eik:
+    anchor: ["ЕИК/ПИК"]
+    region: right_of
+    type: eik
+    ocr: { psm: 7, whitelist: "0123456789" }
+    required: true
+  company_name:
+    anchor: "Фирма"
+    region: right_of
+    type: text
+    required: true
+  legal_form:
+    anchor: "Правна форма"
+    region: right_of
+    type: text
+  seat:
+    anchor: "Седалище и адрес"
+    region: right_of
+    type: text
+    max_gap: 0.2
+  managers:
+    anchor: "Управители"
+    region: right_of
+    type: text
+  capital:
+    anchor: ["Капитал, размер"]
+    region: right_of
+    type: money
+    max_gap: 0.6
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+  as_of:
+    anchor: ["Състояние към дата", "Към дата"]
+    region: right_of
+    type: date
+    required: true
+
+checks: []
+
+maps_to: {}

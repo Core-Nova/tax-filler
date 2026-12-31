@@ -24,9 +24,11 @@ private class PostingLine(
     val problems: List<String>,
 )
 
-/** A row of the ledgers one line asks for; rows with the same [ledger], type, kind and month are added up. */
+/** A row of the ledgers one line asks for; rows with the same [ledger], type, document and month are added up. */
 private class PostingPart(
     val rule: VatPostingRule,
+    /** The row books our protocol, not the document of the request. */
+    val protocol: Boolean,
     val ledger: VatLedgerName,
     val type: String,
     val operationKind: String?,
@@ -56,13 +58,14 @@ class VatPostingProposer(
         val protocol = used.any { it.protocol }
         val rows =
             parts
-                .groupBy { listOf(it.ledger, it.type, it.operationKind, it.rule.period) }
+                .groupBy { listOf(it.ledger, it.type, it.protocol, it.rule.period) }
                 .values
                 .map { posting(request, it) }
         val persons =
             undecided + lines.flatMap { it.problems } + used.flatMap { it.person } +
                 creditReasons(request, used) + partnerReasons(request) + advanceReasons(request, used) +
-                listOf(PROTOCOL_NEEDED).filter { protocol && !hasProtocol(request) }
+                listOf(PROTOCOL_NEEDED).filter { protocol && !hasProtocol(request) } +
+                listOf(RECEIVED_INVOICE).filter { ownProtocol(request) && used.any { rule -> rule.rows.any { it.received } } }
         return VatProposal(rows, protocol, persons.distinct().map { PackNote(it, postings.personReasons.getValue(it)) })
     }
 
@@ -162,12 +165,14 @@ class VatPostingProposer(
         line: PostingLine,
         rule: VatPostingRule,
     ): List<PostingPart> {
-        val type = if (rule.type == BY_KIND) postings.kinds.getValue(request.kind) else rule.type
-        return rule.rows.map { row ->
+        // our own protocol says nothing of the supplier's document: a person enters that row
+        return rule.rows.filterNot { it.received && ownProtocol(request) }.map { row ->
+            val type = if (row.received || rule.type == BY_KIND) postings.kinds.getValue(request.kind) else rule.type
             val amounts =
                 row.amounts.mapValues { (_, source) -> amountOf(source, line) } +
                     row.credit?.let { creditAmounts(request, line, amountOf(it, line)) }.orEmpty()
-            PostingPart(rule, row.ledger, type, request.operationKind.takeIf { row.operationKind }, amounts)
+            val protocol = rule.protocol && !row.received && !ownProtocol(request)
+            PostingPart(rule, protocol, row.ledger, type, request.operationKind.takeIf { row.operationKind }, amounts)
         }
     }
 
@@ -215,12 +220,12 @@ class VatPostingProposer(
             VatLedgerRow(
                 number = 0,
                 documentType = first.type,
-                documentNumber = documentNumber(request, first.rule),
-                documentDate = documentDate(request, first.rule),
+                documentNumber = if (first.protocol) request.protocolNumber.orEmpty() else request.documentNumber,
+                documentDate = documentDate(request, first),
                 partnerId = partnerId(request).takeUnless { summary },
                 partnerName = request.partner.name.takeUnless { summary },
                 subject = request.subject.takeUnless { summary },
-                operationKind = first.operationKind,
+                operationKind = parts.firstNotNullOfOrNull { it.operationKind },
                 amounts = sums.toList().sortedBy { order.indexOf(it.first) }.toMap(),
                 taxEventDate = request.taxEventDate,
                 expenseKind = request.expenseKind.takeIf { first.ledger == VatLedgerName.PURCHASES },
@@ -228,7 +233,7 @@ class VatPostingProposer(
         return VatPosting(
             ledger = first.ledger,
             row = pack.withTotals(first.ledger, row),
-            period = periodOf(request, first.rule).toString(),
+            period = periodOf(request, first).toString(),
             rules = rules.map { it.key },
             reasons = rules.map { it.reason },
             legalRefs = rules.map { it.legalRef }.distinct(),
@@ -236,32 +241,25 @@ class VatPostingProposer(
         )
     }
 
-    /** A protocol rule books our protocol, not the supplier's invoice. */
-    private fun documentNumber(
-        request: VatPostingRequest,
-        rule: VatPostingRule,
-    ): String =
-        when {
-            !rule.protocol || request.kind == VatDocumentKind.PROTOCOL -> request.documentNumber
-            else -> request.protocolNumber.orEmpty()
-        }
-
     private fun documentDate(
         request: VatPostingRequest,
-        rule: VatPostingRule,
-    ): LocalDate? = if (!rule.protocol || request.kind == VatDocumentKind.PROTOCOL) request.documentDate else request.protocolDate
+        part: PostingPart,
+    ): LocalDate? = if (part.protocol) request.protocolDate else request.documentDate
+
+    /** The document of the request is our protocol, not the supplier's invoice. */
+    private fun ownProtocol(request: VatPostingRequest): Boolean = request.kind == VatDocumentKind.PROTOCOL
 
     private fun hasProtocol(request: VatPostingRequest): Boolean =
-        request.kind == VatDocumentKind.PROTOCOL || (!request.protocolNumber.isNullOrBlank() && request.protocolDate != null)
+        ownProtocol(request) || (!request.protocolNumber.isNullOrBlank() && request.protocolDate != null)
 
     private fun periodOf(
         request: VatPostingRequest,
-        rule: VatPostingRule,
+        part: PostingPart,
     ): YearMonth {
         val event = request.taxEventDate ?: request.documentDate
         val date =
-            when (rule.period) {
-                VatPostingPeriod.DOCUMENT -> documentDate(request, rule) ?: event
+            when (part.rule.period) {
+                VatPostingPeriod.DOCUMENT -> documentDate(request, part) ?: event
                 VatPostingPeriod.INTRA_COMMUNITY ->
                     fifteenthAfter(event).let { if (early(request)) it else minOf(it, request.documentDate) }
             }
@@ -309,8 +307,9 @@ class VatPostingProposer(
         private const val PROTOCOL_NEEDED = "protocol_needed"
         private const val PARTNER_ID_MISSING = "partner_id_missing"
         private const val ADVANCE_INVOICE = "advance_invoice"
+        private const val RECEIVED_INVOICE = "received_invoice_row"
         val PERSON_KEYS =
             listOf(NO_RULE, RATE_UNKNOWN, VAT_MISMATCH, CREDIT_DECISION, CREDIT_EXCEPTION, PROTOCOL_NEEDED, PARTNER_ID_MISSING) +
-                ADVANCE_INVOICE
+                ADVANCE_INVOICE + RECEIVED_INVOICE
     }
 }

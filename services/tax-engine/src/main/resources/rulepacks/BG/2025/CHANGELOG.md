@@ -4,6 +4,16 @@ One entry per released version and per change of a golden result (`src/test/reso
 `pnpm rulepacks:golden` fails when a golden case was changed or deleted and this file was not changed in the same
 change (rule and details: services/tax-engine/README.md, "Released versions"). Newest first.
 
+## 2025.3.0
+
+- **V51 (L3-06): employed and self-insured in one year.** New questions F8 (months with an employer), F8A (the same amount or not), F8B and F8C1 to
+  F8C12 (the insurable income from the employer), only for who is both. Each month's maximum is lowered by that month's employment, never below
+  zero (КСО чл. 6, ал. 11), and employment outside the self-insured months changes nothing. A case without the answers keeps its result and the
+  WARNING `selfinsured_employment_estimate`. No key was removed or changed its type. Adapter `bg` ^1.2.
+- New parameter `selfinsured.employment_minimum` (provisional): the minimum holds in a month with employment too, up to what is left of the maximum,
+  with WARNING `selfinsured_employment_minimum` when it changes the result. `[verify]` with an accountant.
+- New golden cases: 48. No existing golden case changed.
+
 ## 2025.2.0
 
 - **Legal review of December 2026 (docs: skills/tax-law/bg; findings L3-01 to L3-23).** Results of existing cases can change; the pack asks

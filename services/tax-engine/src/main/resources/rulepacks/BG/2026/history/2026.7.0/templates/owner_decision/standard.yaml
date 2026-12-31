@@ -1,0 +1,76 @@
+# Decision of the sole owner of a company about the profit of a year and the dividend. Anchors are the labels such
+# papers usually print; the geometry is the synthetic layout of docscan_bg.samples `[verify]` against a real,
+# consented document.
+doc_type: owner_decision
+layout: standard
+version: 1
+locale: bg-BG
+languages: [bul]
+validYears: any
+
+classify:
+  threshold: 0.7
+  margin: 0.15
+  form_number: null
+  title_phrases:
+    - "РЕШЕНИЕ НА ЕДНОЛИЧНИЯ СОБСТВЕНИК"
+    - "Разпределя дивидент"
+  negative_phrases:
+    - "ЕКСПЕРТНО РЕШЕНИЕ"
+    - "ПРЕКРАТЯВАМ"
+  anchors:
+    - { text: "Дружество", zone: top }
+    - { text: "Печалба след данъци", zone: top }
+    - { text: "годишния финансов отчет", zone: top }
+
+fields:
+  doc_number:
+    anchor: "Дружество"
+    region: above
+    row: 1
+    pattern: '\d{1,6}(?= ?/)'
+    type: text
+    ocr: { psm: 7, whitelist: "0123456789" }
+  doc_date:
+    anchor: "Дружество"
+    region: above
+    row: 1
+    type: date
+  company_name:
+    anchor: "Дружество"
+    region: right_of
+    type: text
+    required: true
+  company_eik:
+    anchor: "ЕИК на дружеството"
+    region: right_of
+    type: eik
+    ocr: { psm: 7, whitelist: "0123456789" }
+    required: true
+  year:
+    anchor: "годишния финансов отчет за година"
+    region: right_of
+    type: year
+    ocr: { psm: 7, whitelist: "0123456789" }
+  profit:
+    anchor: "Печалба след данъци"
+    region: right_of
+    type: money
+    max_gap: 0.1
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+    required: true
+  dividend:
+    anchor: "Разпределя дивидент"
+    region: right_of
+    type: money
+    max_gap: 0.1
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+    required: true
+
+checks:
+  - name: dividend_within_profit
+    expr: "dividend <= profit"
+    tolerance: 0.01
+    on_fail: flag
+
+maps_to: {}

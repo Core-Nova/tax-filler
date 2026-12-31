@@ -1,0 +1,144 @@
+# Invoice with goods at the standard and at the reduced VAT rate: one base and one VAT line per rate, then the sums.
+# The rates in the labels and in the checks come from constants.yaml of this pack. Anchors are the labels such papers
+# usually print; the geometry is the synthetic layout of docscan_bg.samples `[verify]` against a real, consented
+# document.
+doc_type: invoice
+layout: mixed_rates
+version: 1
+locale: bg-BG
+languages: [bul]
+validYears: any
+
+classify:
+  threshold: 0.75
+  margin: 0.15
+  form_number: null
+  title_phrases:
+    - "ФАКТУРА"
+    - "Номер на фактурата"
+  negative_phrases:
+    - "КРЕДИТНО ИЗВЕСТИЕ"
+    - "ДЕБИТНО ИЗВЕСТИЕ"
+    - "Клиентски номер"
+    - "ИЗВЛЕЧЕНИЕ ПО СМЕТКА"
+  anchors:
+    - { text: "Дата на издаване", zone: top }
+    - { text: "ДДС номер на доставчика", zone: top }
+    - { text: "Общо данъчна основа", zone: middle }
+
+fields:
+  invoice_number:
+    anchor: "Номер на фактурата"
+    region: right_of
+    pattern: '\d{10}'
+    type: text
+    ocr: { psm: 7, whitelist: "0123456789" }
+    required: true
+  invoice_date:
+    anchor: "Дата на издаване"
+    region: right_of
+    type: date
+    required: true
+  supplier_name:
+    anchor: "Наименование на доставчика"
+    region: right_of
+    type: text
+    required: true
+  supplier_eik:
+    anchor: "ЕИК на доставчика"
+    region: right_of
+    type: eik
+    ocr: { psm: 7, whitelist: "0123456789" }
+    required: true
+  supplier_vat_number:
+    anchor: "ДДС номер на доставчика"
+    region: right_of
+    pattern: 'BG\d{9,10}'
+    type: text
+  recipient_name:
+    anchor: "Наименование на получателя"
+    region: right_of
+    type: text
+    required: true
+  recipient_eik:
+    anchor: "ЕИК на получателя"
+    region: right_of
+    type: eik
+    ocr: { psm: 7, whitelist: "0123456789" }
+  tax_base_standard:
+    anchor: "Данъчна основа {vat_standard%}"
+    region: right_of
+    type: money
+    max_gap: 0.6
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+    required: true
+  vat_amount_standard:
+    anchor: "ДДС {vat_standard%}"
+    region: right_of
+    type: money
+    max_gap: 0.6
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+    required: true
+  tax_base_reduced:
+    anchor: "Данъчна основа {vat_reduced%}"
+    region: right_of
+    type: money
+    max_gap: 0.6
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+    required: true
+  vat_amount_reduced:
+    anchor: "ДДС {vat_reduced%}"
+    region: right_of
+    type: money
+    max_gap: 0.6
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+    required: true
+  tax_base:
+    anchor: "Общо данъчна основа"
+    region: right_of
+    type: money
+    max_gap: 0.6
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+    required: true
+  vat_amount:
+    anchor: "Общо ДДС"
+    region: right_of
+    type: money
+    max_gap: 0.6
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+    required: true
+  total_amount:
+    anchor: "Сума за плащане"
+    region: right_of
+    type: money
+    max_gap: 0.6
+    ocr: { psm: 7, whitelist: "0123456789 ,.-" }
+    required: true
+  payment_method:
+    anchor: "Начин на плащане"
+    region: right_of
+    type: text
+
+checks:
+  - name: standard_vat_is_its_share
+    expr: "vat_amount_standard == tax_base_standard * {vat_standard}"
+    tolerance: 0.01
+    on_fail: flag
+  - name: reduced_vat_is_its_share
+    expr: "vat_amount_reduced == tax_base_reduced * {vat_reduced}"
+    tolerance: 0.01
+    on_fail: flag
+  - name: bases_sum
+    expr: "tax_base == tax_base_standard + tax_base_reduced"
+    tolerance: 0.01
+    on_fail: flag
+  - name: vat_sums
+    expr: "vat_amount == vat_amount_standard + vat_amount_reduced"
+    tolerance: 0.01
+    on_fail: flag
+  - name: total_equals_base_plus_vat
+    expr: "total_amount == tax_base + vat_amount"
+    tolerance: 0.01
+    on_fail: flag
+
+maps_to: {}
