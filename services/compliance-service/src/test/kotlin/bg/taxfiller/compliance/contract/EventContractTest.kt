@@ -1,9 +1,11 @@
 package bg.taxfiller.compliance.contract
 
 import bg.taxfiller.compliance.event.AmlFileFacts
+import bg.taxfiller.compliance.event.EvidenceRelease
 import bg.taxfiller.compliance.event.NotifyCommand
 import bg.taxfiller.compliance.event.OutboxComplianceEventRecorder
 import bg.taxfiller.messaging.ComplianceEvents
+import bg.taxfiller.messaging.EvidenceReleaseReasons
 import bg.taxfiller.messaging.OutboxWriter
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.databind.SerializationFeature
@@ -52,6 +54,19 @@ class EventContractTest {
             ComplianceEvents.AML_APPROVED,
             ComplianceEvents.AML_REREVIEW_DUE,
         )
+    }
+
+    @Test
+    fun `the release of evidence matches the catalogue and carries ids and a code only`() {
+        recorder.evidenceReleased(null, EvidenceRelease(firm, id(), listOf(id(), id()), EvidenceReleaseReasons.RETENTION_ENDED))
+        recorder.evidenceReleased(actor, EvidenceRelease(firm, id(), listOf(id()), EvidenceReleaseReasons.DETACHED))
+        assertAllValid(ComplianceEvents.AML_EVIDENCE_RELEASED)
+        json
+            .readTree(sent.last().second)
+            .fieldNames()
+            .asSequence()
+            .toSet() shouldBe
+            setOf("eventId", "occurredAt", "firmId", "actorId", "amlFileId", "documentIds", "reason")
     }
 
     @Test

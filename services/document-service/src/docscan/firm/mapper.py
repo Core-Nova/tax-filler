@@ -91,6 +91,12 @@ def file_data(
     return data
 
 
+def hold_view(legal_hold: bool) -> dict[str, Any]:
+    """``FileRetention`` of a file on hold itself (L1-12): held with no end date, never what for."""
+    view = {"keepUntil": None, "held": True, "rule": "hold", "verify": False}
+    return {**view, "legalHold": True} if legal_hold else view
+
+
 def lock_of(row: dict[str, Any]) -> dict[str, Any] | None:
     if row["status"] != BOOKED:
         return None

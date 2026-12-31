@@ -1,6 +1,8 @@
 package bg.taxfiller.compliance.event
 
+import bg.taxfiller.messaging.AmlEvidenceReleased
 import bg.taxfiller.messaging.AmlFileEvent
+import bg.taxfiller.messaging.ComplianceEvents
 import bg.taxfiller.messaging.NotifyContract
 import bg.taxfiller.messaging.NotifyRequested
 import bg.taxfiller.messaging.OutboxWriter
@@ -14,6 +16,14 @@ data class AmlFileFacts(
     val amlFileId: UUID,
     val clientId: UUID,
     val rating: String?,
+)
+
+/** Evidence no AML file references any more: the firm, the AML file that let go last, the firm files and the reason code. */
+data class EvidenceRelease(
+    val firmId: UUID,
+    val amlFileId: UUID,
+    val documentIds: List<UUID>,
+    val reason: String,
 )
 
 /**
@@ -45,6 +55,12 @@ interface ComplianceEventRecorder {
     fun notifyRequested(
         actorId: String?,
         command: NotifyCommand,
+    )
+
+    /** `compliance.aml.evidence_released.v1`: document-service deletes the files or ends their hold. */
+    fun evidenceReleased(
+        actorId: String?,
+        release: EvidenceRelease,
     )
 }
 
@@ -80,5 +96,16 @@ class OutboxComplianceEventRecorder(
                 command.recipientAudience,
             )
         outbox.add(id, NotifyContract.REQUESTED, json.writeValueAsString(payload), clock.instant())
+    }
+
+    override fun evidenceReleased(
+        actorId: String?,
+        release: EvidenceRelease,
+    ) {
+        val id = UUID.randomUUID()
+        val now = clock.instant()
+        val payload =
+            AmlEvidenceReleased(id, now, release.firmId, actorId, release.amlFileId, release.documentIds, release.reason)
+        outbox.add(id, ComplianceEvents.AML_EVIDENCE_RELEASED, json.writeValueAsString(payload), now)
     }
 }

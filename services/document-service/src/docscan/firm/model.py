@@ -54,6 +54,12 @@ CONFIDENTIAL_REASONS = ("firm", "aml_evidence")
 MARKED, AML_EVIDENCE = CONFIDENTIAL_REASONS
 
 
+def on_hold(row: dict[str, Any]) -> bool:
+    """L1-12: attached to an anti-money-laundering file that compliance-service has not let go of.
+    Nothing deletes such a file for good; answers and reports only say that it is held."""
+    return row["confidential_reason"] == AML_EVIDENCE and row["aml_released_at"] is None
+
+
 def confidential_problem() -> ProblemError:
     """409 ``file_confidential``: a confidential file is never shared with a portal contact."""
     return ProblemError(409, "file_confidential", "A confidential file cannot be shared")

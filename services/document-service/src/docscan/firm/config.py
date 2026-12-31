@@ -21,6 +21,8 @@ from .access import AccessFollower, FileAccess
 from .bridges import BridgeService
 from .bridges_repository import BridgeRepository
 from .erasure import EntityRetentionService
+from .evidence import EvidenceService
+from .evidence_repository import EvidenceRepository
 from .export import ClientExportService
 from .export_build import ExportBuilder
 from .export_store import ExportStore
@@ -136,6 +138,15 @@ def build_bin_purge(
     firm_db = FirmDatabase(db)
     parts = (FileRepository(firm_db), StoreRepository(firm_db), EntityRetentionRepository(firm_db))
     return BinPurge(settings, parts, (storage, flags, bus), load_rules(settings.scan_country))
+
+
+def build_evidence_service(
+    settings: Settings, db: Database, storage: Storage, bus: Bus | None
+) -> EvidenceService:
+    """L1-12: ends the hold on firm files compliance-service let go of, for the worker."""
+    firm_db = FirmDatabase(db)
+    repos = (EvidenceRepository(firm_db), EntityRetentionRepository(firm_db))
+    return EvidenceService(settings, repos, (storage, bus), load_rules(settings.scan_country))
 
 
 def build_sorting_service(

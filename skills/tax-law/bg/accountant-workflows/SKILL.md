@@ -203,9 +203,10 @@ accountant are job titles, not separate product roles.
 ## Keeping documents: retention periods (AF11)
 
 How long a practice keeps the documents of its clients decides when the document store may destroy a file. The
-machine-readable rules are `services/document-service/src/docscan/firmretention/rules/BG/v1.yaml` (one entry per
+machine-readable rules are `services/document-service/src/docscan/firmretention/rules/BG/v2.yaml` (one entry per
 file kind: `years` after the end of the file's year, the legal basis, `verify`). **Every period below is `[verify]`:** the
-primary texts (lex.bg, minfin.bg) could not be read on 2026-12-18, only secondary summaries.
+primary texts (lex.bg, minfin.bg) could not be read on 2026-12-18, only secondary summaries. In December 2026 the 50 and 11 year rules and the
+5 years for other files were compared with the acts on lex.bg; counsel has not confirmed them.
 
 | What                                                        | Period                                                                                                                                                                                   | Basis                    | Source read                                                                                    |
 | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ | ---------------------------------------------------------------------------------------------- |
@@ -213,15 +214,15 @@ primary texts (lex.bg, minfin.bg) could not be read on 2026-12-18, only secondar
 | Accounting registers and financial statements               | 10 years                                                                                                                                                                                 | ЗСч чл. 12, ал. 1, т. 2  | same                                                                                           |
 | Documents for tax and social insurance control              | 5 years after the limitation period of the obligation ends (ДОПК чл. 171: 5 years from 1 January of the year after the due date), so for a year-Y obligation until 31 December of Y + 11 | ДОПК чл. 38, ал. 1, т. 3 | trudipravo.bg (worked example: 2022 documents, until 31.12.2033)                               |
 | Tax documents (invoices, debit and credit notes, protocols) | original form, 5 years after the limitation period                                                                                                                                       | ЗДДС чл. 121, ал. 1      | trudipravo.bg                                                                                  |
-| Other accounting information carriers                       | 3 years                                                                                                                                                                                  | ЗСч чл. 12, ал. 1        | same                                                                                           |
+| Other accounting information carriers                       | 3 years; for tax and insurance control 5 years (ДОПК), which governs                                                                                                                                                                                  | ЗСч чл. 12, ал. 1, т. 3; ДОПК чл. 38, ал. 1, т. 4 | lex.bg, December 2026 |
 | Destruction                                                 | only when the period has run **and** the documents are not subject to transfer to the National Archive Fund or the NOI                                                                   | ЗСч чл. 13               | same                                                                                           |
 
 The period of ЗСч counts from 1 January of the reporting period after the one the document belongs to, so a document of
 year Y with a 10-year rule is kept until 31 December of Y + 10. Where ЗСч and ДОПК both apply the longer governs (11 years
 for invoices, bank statements, NRA letters, filings and contracts). Not read and therefore not modelled: real-estate VAT
-adjustment records (ЗДДС чл. 79а, 20 years or more), personnel files (Наредба), AML records (ЗМИП), electronic-signature
-or archive rules. The kinds of the store map as: `payroll` 50; `sales_invoices`, `purchase_invoices`, `bank_statements`,
-`contracts`, `nra_letters`, `filings` 11; `other` 3; a file without a kind (to sort) has no rule and is not held.
+adjustment records (ЗДДС чл. 79а, 20 years or more), personnel files (Наредба), electronic-signature
+or archive rules. AML evidence (ЗМИП) follows its AML file, not a kind (document-service SKILL, "Held evidence"). The kinds of the store map as: `payroll` 50; `sales_invoices`, `purchase_invoices`, `bank_statements`,
+`contracts`, `nra_letters`, `filings` 11; `other` 5 (ДОПК чл. 38, ал. 1, т. 4: a file of 2026 until 31.12.2031); a file without a kind (to sort) has no rule and is not held.
 Product rule (a decision, not law): a binned file is purged after 30 days; while its period runs it is archived instead of
 deleted.
 

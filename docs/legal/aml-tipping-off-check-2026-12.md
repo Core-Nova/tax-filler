@@ -79,6 +79,11 @@ file's `note`, in a firm file's `note`, in a task, a triage item, an internal co
    reference is made; no service calls another and no database is shared. `DELETE .../documents/{documentId}` removes
    the reference only. `POST|DELETE /api/firm/v1/files/{id}/confidential` expose the firm's own mark (no UI yet).
 
+5. **Held evidence** (V43, L1-12): the bin purge and an entity's deletion run leave a file marked `aml_evidence` alone until
+   compliance-service releases it (`compliance.aml.evidence_released.v1`, ids and a neutral reason, between services only; the BFF does
+   not relay it). What a member sees says only `hold`; a portal contact already gets 404 for the file, so deleting it changes
+   nothing they can see. When the evidence only left a draft, it stays confidential until a member unmarks it.
+
 ## Tests
 
 - audit-service `NoTippingOffTest`: AML records naming the taxpayer as subject (delegated token) or owner, and records
@@ -98,6 +103,9 @@ file's `note`, in a firm file's `note`, in a task, a triage item, an internal co
   file cannot be shared, `aml_evidence` outranks `firm` and cannot be lifted, a reader or contact cannot mark, a contact
   never sees a confidential file (list, counts, read, content, history, own upload) or the note, a contact's history has
   no comment and no firm field, the client export leaves confidential files out while the firm's export keeps them.
+
+- document-service `tests/service/test_evidence_hold.py` (V43): the purge's event, the history, the run's answers and the logs
+  name neither the AML file nor the reason of the hold.
 
 ## What is left (proposed to-dos)
 

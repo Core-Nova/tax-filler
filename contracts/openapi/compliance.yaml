@@ -14,7 +14,9 @@ info:
     Retention is 5 years after the relationship ends `[verify]` (a config value; its legal basis is to be checked
     against ЗМИП): when practice-service reports a client `former`, every file of the client gets `keepUntil`, and a
     scheduled sweep deletes a file (with its sealed fields, earlier review rounds and history) once that date has
-    passed. A partner may set a later date (never an earlier one) and hold a file, which stops the sweep. Personal
+    passed, and has document-service delete the firm files only it referenced (`aml.evidence_released`, ids only). A file
+    `rejected` while the group is not a client gets `keepUntil` from the rejection date `[verify]`; it is removed when
+    the group becomes a client. A partner may set a later date (never an earlier one) and hold a file, which stops the sweep. Personal
     fields (ID numbers, dates of birth, owner details) are encrypted at rest.
 
     **Files.** One AML file per client group and review round. States: `draft` (being filled in) -> `submitted` (sent
@@ -35,7 +37,7 @@ info:
     `Idempotency-Key`, edit with `If-Match` and merge patch, transitions, history. Edits (and every part) are refused
     with 409 `record_locked` once a file is `submitted` (`lockReason` `aml_submitted`), `approved` (`aml_approved`) or
     `rejected` (`aml_rejected`). Events: `aml.submitted`, `aml.high_risk`,
-    `aml.approved`, `aml.rereview_due` (contracts/events). PEP and sanctions screening is manual: no list is queried, and
+    `aml.approved`, `aml.rereview_due`, `aml.evidence_released` (contracts/events). PEP and sanctions screening is manual: no list is queried, and
     the member who records the `pep` check as done answers for it (`doneBy`).
 
     **Authorization.** Bearer access token (RS256, audience `taxfiller-api`). The firm comes from the token `ws`; every
@@ -269,7 +271,7 @@ paths:
       description: |
         `reason` says which date changes, never what led to it:
         `longer_term` (needs `keepUntil`): a later end, at most two years after the ordinary one (`baseUntil`); only for
-        a file that has an end date (the client is `former`), else 400 `no_end_date`.
+        a file that has an end date (the client is `former`, or the file was rejected for a prospect), else 400 `no_end_date`.
         `calendar_year` (needs `countFrom`, a 1 January no later than next year's): the period is counted from the
         start of that calendar year when that ends later; it may be set while the client is still active.
         Neither ever shortens the time (400 `not_later`); past the limit is 400 `too_late`, another day than 1 January
@@ -551,7 +553,7 @@ paths:
       operationId: removeAmlDocument
       summary: Remove a document reference
       description: |
-        A draft forgets the reference. Once the file was submitted the reference stays, marked `supersededAt` and `supersededBy`.
+        A draft forgets the reference, and the firm file is no longer held for it (it is not deleted). Once the file was submitted the reference stays, marked `supersededAt` and `supersededBy`.
       x-permission: aml.write
       parameters:
         - { $ref: '#/components/parameters/RecordId' }
@@ -1098,7 +1100,7 @@ components:
         approvedAt: { type: string, format: date-time, description: When this round was approved }
         lastReview: { type: string, format: date }
         nextReview: { type: string, format: date }
-        keepUntil: { type: string, format: date, description: 'Set by the system when practice-service reports the client `former`: that day plus the retention period (5 years `[verify]`); removed when the client comes back. The file is deleted after this date unless it is held; a partner may set a later one (`/retention`).' }
+        keepUntil: { type: string, format: date, description: 'Set by the system when practice-service reports the client `former`: that day plus the retention period (5 years `[verify]`); or when the file is rejected while the group is not a client: the rejection day plus that period. Removed when the group becomes a client (again). The file is deleted after this date unless it is held; a partner may set a later one (`/retention`).' }
         retention: { $ref: '#/components/schemas/AmlRetention' }
         hold: { $ref: '#/components/schemas/AmlHold' }
         note: { type: string, maxLength: 500 }

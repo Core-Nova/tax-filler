@@ -33,7 +33,7 @@ from docscan.schemas.records import (
 from docscan.services.uploads import UploadInspector
 
 from .access import READ, UPLOAD, WRITE, FileAccess, is_contact, viewer_of
-from .mapper import EDITABLE, FIRM_ONLY, file_data, lock_of, to_envelope
+from .mapper import EDITABLE, FIRM_ONLY, file_data, hold_view, lock_of, to_envelope
 from .model import (
     ARCHIVED,
     ARRIVALS,
@@ -47,6 +47,7 @@ from .model import (
     Activity,
     FileQuery,
     confidential_problem,
+    on_hold,
 )
 from .repository import FileRepository
 from .sorting import SortingService
@@ -146,6 +147,8 @@ class FileService:
         if self.entity_settings is not None and row.get("entity_id") is not None:
             setting = self.entity_settings.setting(str(row["firm_id"]), row["entity_id"])
         rule = effective(self.retention, row["kind"], row["year"], setting)
+        if on_hold(row):  # L1-12: no end date yet, whatever its kind's period says
+            return hold_view(rule.legal_hold)
         if rule.keep_until is None and not rule.legal_hold:
             return None
         kind_rule = self.retention.rule_for(row["kind"]) if rule.source == KIND else None

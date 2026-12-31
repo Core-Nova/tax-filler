@@ -36,7 +36,7 @@ from .test_firm_files import (
 from .test_journal_import import FILE, FULL, journal, preview, put_mapping
 
 OTHER_ENTITY = str(uuid.UUID(int=22))
-LATER = datetime(2031, 6, 1, 9, 0, tzinfo=UTC)  # "other" files of 2026 are due (kept to 2029)
+LATER = datetime(2032, 6, 1, 9, 0, tzinfo=UTC)  # "other" files of 2026 are due (kept to 2031)
 
 
 @pytest.fixture
@@ -155,12 +155,12 @@ async def test_the_dry_run_lists_what_would_go_and_changes_nothing(
     assert r.headers["Cache-Control"] == "private, no-store"
     plan = r.json()
     assert plan["blockers"] == []
-    assert plan["today"] == "2031-06-01"
+    assert plan["today"] == "2032-06-01"
     assert plan["due"]["files"] == 1
     assert plan["due"]["bytes"] == due["data"]["size"]
-    assert plan["kept"] == {"files": 1, "until": "2076-12-31"}
+    assert plan["kept"] == {"files": 1, "held": 0, "until": "2076-12-31"}
     assert [(i["id"], i["keepUntil"], i["rule"]) for i in plan["items"]] == [
-        (due["id"], "2029-12-31", "kind")
+        (due["id"], "2031-12-31", "kind")
     ]
     assert (await client.get(f"/v1/files/{due['id']}", headers=member())).status_code == 200
     assert (await client.get(f"/v1/files/{kept['id']}", headers=member())).status_code == 200

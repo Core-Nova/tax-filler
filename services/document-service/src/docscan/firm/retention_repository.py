@@ -13,6 +13,7 @@ from psycopg.rows import DictRow
 
 from docscan.firmretention import EntityRetention
 
+from .model import on_hold
 from .repository import FirmDatabase
 
 RunStep = Callable[[Connection[DictRow]], dict[str, int]]
@@ -80,6 +81,7 @@ class EntityRetentionRepository:
         with self.fdb.bound(firm_id) as c:
             return c.execute(
                 """select f.id, f.year, f.kind, f.name, f.status, f.size, f.deleted_at,
+                          f.confidential_reason, f.aml_released_at,
                           coalesce(v.n, 0) as versions, coalesce(v.bytes, 0) as version_bytes,
                           (s.file_id is not null) as statement
                    from firm_file f
@@ -91,6 +93,16 @@ class EntityRetentionRepository:
                    order by f.year, f.kind nulls first, f.id""",
                 (firm_id, firm_id, client_id, entity_id),
             ).fetchall()
+
+    def on_hold(self, firm_id: str, file_id: uuid.UUID) -> bool:
+        """Read again just before a deletion: a file put on hold since the list was read stays."""
+        with self.fdb.bound(firm_id) as c:
+            row = c.execute(
+                "select confidential_reason, aml_released_at from firm_file "
+                "where firm_id = %s and id = %s",
+                (firm_id, file_id),
+            ).fetchone()
+        return row is not None and on_hold(row)
 
     def erase_file(self, firm_id: str, file_id: uuid.UUID, erasure_id: uuid.UUID) -> bool:
         """One transaction: the row becomes a tombstone (out of every list, its name and note

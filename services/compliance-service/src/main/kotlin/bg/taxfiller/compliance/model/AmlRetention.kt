@@ -27,7 +27,7 @@ object HoldReasons {
 
 /**
  * The dates a file's `keepUntil` comes from: [baseUntil], the end of the ordinary period (null while the client is
- * active); [countFrom], a later start a partner set; [longerUntil], a later end a partner set.
+ * active; counted from the rejection when a prospect's file was rejected and no relationship began); [countFrom], a later start a partner set; [longerUntil], a later end a partner set.
  */
 data class RetentionDates(
     val baseUntil: LocalDate? = null,

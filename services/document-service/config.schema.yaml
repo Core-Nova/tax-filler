@@ -114,6 +114,17 @@ keys:
   MEMBERS_SUBJECT_PREFIX:
     { type: string, default: 'identity', binding: env, reader: docscan/config.py }
   PRACTICE_STREAM: { type: string, default: 'PRACTICE', binding: env, reader: docscan/config.py }
+  COMPLIANCE_STREAM:
+    { type: string, default: 'COMPLIANCE', binding: env, reader: docscan/config.py }
+  COMPLIANCE_STREAM_SUBJECTS:
+    { type: string, default: 'compliance.>', binding: env, reader: docscan/config.py }
+  EVIDENCE_RELEASED_SUBJECT:
+    {
+      type: string,
+      default: 'compliance.aml.evidence_released.v1',
+      binding: env,
+      reader: docscan/config.py,
+    }
   PRACTICE_SUBJECT_PREFIX:
     { type: string, default: 'practice', binding: env, reader: docscan/config.py }
   DOCUMENT_DATA_KEKS:

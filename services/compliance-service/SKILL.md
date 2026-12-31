@@ -122,11 +122,23 @@ Plus the parts, each a change of the file at the version read (`If-Match`, a his
   flag-off case in `RemindersAndRetentionTest`.
 - **Retention** (`RetentionService`): `practice.client.status_changed.v1` to `former` sets `keepUntil` = that day
   (Europe/Sofia) + `retention.period` (`P5Y` `[verify]`) on every file of the client, by the system with a history
-  line; back from `former` removes it, while a partner's later start or end and a hold stay for the next time; a redelivery changes nothing. The sweep deletes a file whose `keepUntil` has
+  line; becoming a client (again) removes it, while a partner's later start or end and a hold stay for the next time; a redelivery changes nothing. The sweep deletes a file whose `keepUntil` has
   passed and that nobody holds, with its sealed answers and owners, its earlier rounds, its reminders and identity document
-  alerts and its history lines. The evidence files stay in document-service: nothing tells it yet that a file is gone. The status and its event time are kept
+  alerts and its history lines. Its evidence is released (below). The status and its event time are kept
   in `client_status` (V4, older or repeated events change nothing), so a file created for a client already former gets
   the same `keepUntil` on create, whichever of event and file came first (clients that became former before V4 are unknown).
+- **People who never became clients** (L1-23): a file rejected while the group is a `prospect`, or while practice-service never
+  reported a status of it, gets `keepUntil` from the rejection date (ЗМИП чл. 67 does not name the start for this case
+  `[verify]`). Becoming a client removes it; the end of the relationship then sets the ordinary one. Not covered: an approved
+  or submitted file of a prospect the firm loses. practice-service publishes nothing for that (a lost lead is a history line,
+  and a prospect group has no closing move), so such a file has no end date yet. Test `RejectedProspectTest`.
+- **Evidence** (L1-12, `EvidenceReleases`, `EvidenceReferences`): document-service holds every firm file attached to an AML
+  file until `compliance.aml.evidence_released.v1` (outbox, in the transaction of the change; ids and a reason). The sweep that deletes
+  a file sends `retention_ended` (document-service deletes the evidence); a reference taken off a draft, or a deleted draft,
+  sends `detached` (only the hold ends). Files another AML file of the firm still references, superseded references
+  included, are left out and go with the last one; a lock per firm keeps two deletions at once from both leaving them out. A held or
+  prolonged file is never swept, so its evidence is not released either. No event when there is nothing to name. The BFF does not relay
+  the subject. Test `EvidenceReleaseTest`.
 - **Sweeps across firms.** Like work-service's automation sweep: each names itself for the transaction
   (`app.review_sweep`, `app.retention_sweep`), which opens a read-only `for select` policy (`aml_file_review_sweep`,
   `aml_review_reminder_review_sweep`, `aml_file_retention_sweep`) on just the rows it looks for; every change then

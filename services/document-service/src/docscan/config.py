@@ -195,6 +195,16 @@ class Settings:
     practice_subject_prefix: str = field(
         default_factory=lambda: _env("PRACTICE_SUBJECT_PREFIX", "practice")
     )
+    # L1-12: compliance-service's COMPLIANCE stream; the worker follows the release of held files
+    compliance_stream: str = field(default_factory=lambda: _env("COMPLIANCE_STREAM", "COMPLIANCE"))
+    compliance_stream_subjects: str = field(
+        default_factory=lambda: _env("COMPLIANCE_STREAM_SUBJECTS", "compliance.>")
+    )
+    evidence_released_subject: str = field(
+        default_factory=lambda: _env(
+            "EVIDENCE_RELEASED_SUBJECT", "compliance.aml.evidence_released.v1"
+        )
+    )
 
     # AC09: key-encryption keys of the taxpayers' data keys (`kid:base64key,...`, 32 bytes each) and
     # the one new keys are wrapped with; empty = a public development key, which is refused for new

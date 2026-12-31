@@ -36,9 +36,10 @@ data class AmlFileParts(
     val clients: ClientReferences,
     val scoring: RiskScoring,
     val rounds: AmlRounds,
-    val events: ComplianceEventRecorder,
+    val evidence: EvidenceReleases,
 ) {
     val sealed: SealedFields get() = rounds.sealed
+    val events: ComplianceEventRecorder get() = evidence.events
 }
 
 /**
@@ -50,7 +51,9 @@ data class AmlFileParts(
  * high rating, asks the decision function for `aml.approve` and ticks the `partner` check; a rejection needs a
  * comment; a re-review keeps the round before it ([AmlRounds]) and starts the checks again. A move rates the file again
  * from its answers, so a rating stored under an earlier rule never decides who approves. A file under a hold is not
- * deleted, not even a draft. A file for a client who is already former gets `keepUntil` on create. Events: `aml.submitted` (and `aml.high_risk`), `aml.approved`.
+ * deleted, not even a draft. A file for a client who is already former gets `keepUntil` on create, and one rejected while
+ * no relationship exists gets it from the rejection date `[verify]`. Evidence taken off a draft is released
+ * ([EvidenceReleases]). Events: `aml.submitted` (and `aml.high_risk`), `aml.approved`.
  */
 class AmlFileRules(
     private val parts: AmlFileParts,
@@ -166,7 +169,10 @@ class AmlFileRules(
                 data.remove(listOf(AmlFileKind.APPROVED_BY, AmlFileKind.APPROVED_AT))
             }
             AmlFileKind.APPROVED -> approving(context, data)
-            AmlFileKind.REJECTED -> commentOf(context)
+            AmlFileKind.REJECTED -> {
+                commentOf(context)
+                startRetentionWithoutRelationship(context.record, data)
+            }
             AmlFileKind.REREVIEW -> {
                 data.set<JsonNode>(AmlFileKind.CHECKS, freshChecks())
                 data.remove(listOf(AmlFileKind.APPROVED_BY, AmlFileKind.APPROVED_AT, AmlFileKind.SUBMITTED_AT))
@@ -174,6 +180,20 @@ class AmlFileRules(
             }
         }
         return data
+    }
+
+    /**
+     * A file rejected for a group that is not a client (a prospect, or one practice-service never reported a status of)
+     * is kept for the ordinary period from today: no relationship will end later to start it (ЗМИП чл. 67 does not name
+     * the start for this case `[verify]`). When the group becomes a client the end date goes ([RetentionService]).
+     */
+    private fun startRetentionWithoutRelationship(
+        record: StoredRecord,
+        data: ObjectNode,
+    ) {
+        val status = parts.clients.statusOf(record.firmId, record.clientId!!)?.status
+        if (status != null && status != ClientStatuses.PROSPECT) return
+        data.putRetention(retention.ended(retentionOf(record), retention.keepUntil(clock.instant(), ZONE)))
     }
 
     private fun openedDataOf(record: StoredRecord): ObjectNode =
@@ -222,6 +242,7 @@ class AmlFileRules(
     }
 
     override fun saved(change: RecordChange) {
+        parts.evidence.afterChange(change)
         val after = change.after ?: return
         val before = change.before
         if (before?.status == after.status) return

@@ -366,7 +366,7 @@ that proves a disability; deleted from a person's return when that consent is wi
   rule means changing `state` here.
 - Retention, all `[verify]`: employment papers take 50 years (insurance code) and the kind `payroll`, whose rule keeps 50, not
   `contracts` (11). The registry informs; what holds a file is still the rule of its kind (`firmretention`), and `other` keeps
-  only 3 years, less than the 11 the registry gives most of the types filed there. A sick note's own period is 5 years, the kind
+  5 years, less than the 11 the registry gives most of the types filed there. A sick note's own period is 5 years, the kind
   `payroll` holds it for 50.
 
 **The type of a firm file and papers with special data (TX21)**, `firm/special.py`, `tests/service/test_file_types.py`. A file has
@@ -423,15 +423,16 @@ Built on the firm files above; migration `0009_document_store.py` (expand only).
   (member `sub` x client x entity, entity-less files use the nil UUID); `POST /v1/files/visits` sets it and returns the
   earlier one; with no marker the last 14 days are new; a member's own uploads are never new to them. Re-filing is the
   existing PATCH (client, entity, year, kind, period). Bulk upload is client-side: each file is its own record.
-- **Retention** (`docscan/firmretention`, pure, import-linter keeps it free of layers): `rules/<CC>/v<N>.yaml`, country
+- **Retention** (`docscan/firmretention`, pure, import-linter keeps it free of layers): `rules/<CC>/v<N>.yaml` (the highest
+  version runs; a change is a new version: BG v2 keeps `other` 5 years, v1 kept 3), country
   `SCAN_COUNTRY`; a file of kind K and year Y is kept until 31 December of Y + `years`. An entity's own period and legal
-  hold (AF28, below) come first. `data.retention`
-  (`keepUntil`, `held`, `rule`, `verify`) is shown to members only. Periods and sources: skills/tax-law/bg/accountant-workflows
+  hold (AF28, below) come first, and a file on hold itself (L1-12, "Held evidence") before both. `data.retention`
+  (`keepUntil`, `held`, `rule`, `verify`; a file on hold: no `keepUntil`, `held`, rule `hold`) is shown to members only. Periods and sources: skills/tax-law/bg/accountant-workflows
   ("Keeping documents"); all `[verify]`. A kind with no rule, and a file without a kind, is not held.
 - **Bin purge** (`firm/purge.py`, flag `firm.bin_purge`, targeting key the firm, default off; worker loop
   `Worker._bin_loop`, first run 60 s after start then every `BIN_PURGE_INTERVAL_SECONDS` = 86400): a file in the bin for
   `BIN_RETENTION_DAYS` (30) is deleted (every object under its folder first, then the rows: file, versions, bank
-  statement, history; a restore that came first wins) unless retention holds it; then it is **archived**: `deletedAt`
+  statement, history; a restore that came first wins) unless retention holds it or the file is on hold itself (L1-12); then it is **archived**: `deletedAt`
   cleared, `docStatus` archived, `shared` false, history line `system` `retention_hold`. It is never deleted by the purge
   while held; once the period has run a member may delete it again. The sweep finds the firms through the extra select
   policy `firm_file_bin_sweep` (binned rows only, only when `app.sweep = 'bin'`), then works one firm at a time under the
@@ -464,6 +465,33 @@ confidentiality rule is not a behaviour to switch off.
 - **Exports.** The client export (AF28) leaves confidential files out (`ExportStore.client_files(for_client=True)`); the
   firm's own export (AF27) and the bookkeeping files index keep them.
 - Tests: `tests/service/test_confidential_files.py`, `tests/service/test_migrations.py` (0013).
+
+### Held evidence (L1-12, no flag)
+
+A file marked `aml_evidence` is **on hold** (`model.on_hold`: the mark is there and `aml_released_at` is null) until
+compliance-service lets go of it: everything collected is kept as long as the AML file, then deleted (ЗМИП чл. 67 and чл. 83,
+ал. 4). Migration `0018_aml_evidence_hold.py` (expand only): `firm_file.aml_evidence_at` (the last time it was marked) and
+`aml_released_at`. No flag: a legal safeguard belongs to the feature it guards (`firm.compliance`).
+
+- **While held** the bin purge archives it as it does under any other rule, a deletion run (AF28) counts it in `kept` and
+  `kept.held` and checks again right before each deletion. There is no other way to delete a firm file for good: a member's delete
+  is the bin. The words are neutral everywhere (`hold`, `retention_hold`); a contact gets 404 for the file anyway.
+- **Release.** The worker (`firm/evidence_consumer.py`, durable `document-aml-evidence`, stream `COMPLIANCE`) consumes
+  `compliance.aml.evidence_released.v1` (ids and a reason; compliance-service names only files no AML file of the firm
+  references any more) and calls `firm/evidence.py`. `retention_ended`: the stored objects of every version, then the row,
+  versions, statement and history are deleted under a row lock, and `search.doc.removed.v1` is sent. `detached` (it left a
+  draft): the reason becomes `firm`, so it stays confidential, members decide again, nothing is deleted.
+- **What can still postpone a deletion:** a legal hold on the entity, and the period of a kind that has its own accounting or tax rule
+  (an invoice shown as evidence of funds). `other` and a file without a kind follow the AML period alone. Such a file stays
+  released; the worker's daily loop (`Worker.delete_released`, whatever `firm.bin_purge` says) deletes it once the other
+  rule ends. It finds the firms through the select policy `firm_file_aml_release_sweep` (released rows only).
+- **Order and repeats.** A repeated event finds nothing. A failed object deletion leaves the row, naks with a growing delay and is
+  also retried by the daily loop. A file not marked yet is looked at 6 times, then left alone: an unmarked file is never deleted here. A file
+  marked again later than 10 minutes before the release belongs to another AML file and stays. An unreadable payload or unknown reason is
+  terminated and deletes nothing. Logs: ids and counts, never what the hold was for.
+- **Known limit.** A mark whose reference compliance-service then refused keeps its hold: nothing releases it, since no AML file ever
+  had it. The BFF would have to undo the mark.
+- Tests: `tests/service/test_evidence_hold.py`, `tests/service/test_migrations.py` (0018).
 
 ## Client export (AF28, flag `firm.data_protection`)
 
@@ -531,7 +559,7 @@ once retention has ended. Code: `firmretention/entity.py` (pure: `effective()`),
   stale 409 `record_changed`; an entity another client group holds is 404), `GET ?client=` lists them. `keepYears`
   **replaces** the per-kind rules of AF11 for the entity's files: a file is kept until 31 December of
   max(file year, year of `closedOn`) + `keepYears`; without it the kind rules stay. The numbers are the firm's: no
-  legal period is coded (the kind periods stay data in `firmretention/rules/BG/v1.yaml`, all `[verify]`). `legalHold`
+  legal period is coded (the kind periods stay data in `firmretention/rules/BG/v2.yaml`, all `[verify]`). `legalHold`
   keeps every file of the entity. The file view's `data.retention` shows the result (`rule: entity`, `legalHold`), and
   the bin purge archives a held file instead of deleting it.
 - **Deletion run.** `POST /v1/entity-retention/{entityId}/erasures {clientId, dryRun}`; `dryRun` defaults to true (200,
@@ -829,7 +857,7 @@ serves old versions over HTTP yet.
 ## Events
 
 Publishes `document.uploaded`, `document.extracted`, `document.failed`,
-`document.deleted`; for firm files (AX11, AF12) `document.received`, `document.sorted`, `document.to_sort`. Consumes `user.deleted`, `case.deleted` (V33), `case.health_data_erased`, `case.closed` (retention clock).
+`document.deleted`; for firm files (AX11, AF12) `document.received`, `document.sorted`, `document.to_sort`. Consumes `user.deleted`, `case.deleted` (V33), `case.health_data_erased`, `case.closed` (retention clock), `compliance.aml.evidence_released.v1` (L1-12, "Held evidence").
 On `user.deleted {userId}` the worker deletes the user's originals and page images in S3 (and anything left under
 `taxpayers/<userId>/`), then the rows (extractions cascade), shreds the taxpayer's data key (AC09), then publishes `user.erasure_completed {eventId, occurredAt, userId,
 service: "document-service"}` (`Nats-Msg-Id` `erasure:document-service:<userId>`) and acknowledges.

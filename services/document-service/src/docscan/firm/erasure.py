@@ -12,6 +12,9 @@ and its account mapping are deleted too (AF41, ``journal_repository.erase_entity
 counts go to the log only. A run for the nil UUID leaves the client group's own journal data alone
 (that key is the group's, not an entity's); the group's data has no deletion path here.
 
+A file that is on hold itself (``model.on_hold``, L1-12) is never due: it is counted among the kept
+files, with those without an end date (``kept.held``), and nothing says what the hold is for.
+
 Refused while the entity has a legal hold (409 ``legal_hold``) or files still being taken in
 (``uploading`` or ``to_sort``: 409 ``open_files``); open work in work-service is checked by the BFF
 before it calls (this service does not call work-service). Every route decides ``client.offboard``
@@ -40,6 +43,7 @@ from docscan.schemas.records import if_match_version
 from .access import FileAccess
 from .journal_model import NIL
 from .journal_repository import erase_entity_journal
+from .model import on_hold
 from .retention_repository import EntityRetentionRepository, RunStep, setting_of
 
 log = logging.getLogger("docscan.firm.erasure")
@@ -65,6 +69,7 @@ class Plan:
     kept: list[Effective] = field(default_factory=list)
     open_files: int = 0
     legal_hold: bool = False
+    on_hold: int = 0  # files on hold themselves, kept with no end date yet
 
     @property
     def blockers(self) -> list[str]:
@@ -79,6 +84,7 @@ class Tally:
     statements: int = 0
     bytes: int = 0
     failed: int = 0
+    held: int = 0  # put on hold after the plan was made
 
     def add(self, row: dict[str, Any]) -> None:
         self.files += 1
@@ -167,7 +173,9 @@ class EntityRetentionService:
             if row["deleted_at"] is None and row["status"] in OPEN_STATUSES:
                 plan.open_files += 1
             rule = effective(self.rules, row["kind"], row["year"], setting)
-            if rule.held(today):
+            if on_hold(row):
+                plan.on_hold += 1
+            elif rule.held(today):
                 plan.kept.append(rule)
             else:
                 plan.due.append((row, rule))
@@ -187,7 +195,8 @@ class EntityRetentionService:
             "blockers": plan.blockers, "openFiles": plan.open_files,
             "due": {"files": tally.files, "versions": tally.versions,
                     "statements": tally.statements, "bytes": tally.bytes},
-            "kept": {"files": len(plan.kept), "until": max(until).isoformat() if until else None},
+            "kept": {"files": len(plan.kept) + plan.on_hold, "held": plan.on_hold,
+                     "until": max(until).isoformat() if until else None},
             "items": [_item(row, rule) for row, rule in plan.due[:PLAN_ITEMS]],
             "truncated": len(plan.due) > PLAN_ITEMS,
         }  # fmt: skip
@@ -211,7 +220,8 @@ class EntityRetentionService:
             "id": erasure_id, "client_id": client, "entity_id": entity,
             "actor_id": principal.subject, "act_id": principal.actor, "at": moment,
             "files": tally.files, "versions": tally.versions, "statements": tally.statements,
-            "bytes": tally.bytes, "kept": len(plan.kept), "failed": tally.failed,
+            "bytes": tally.bytes, "kept": len(plan.kept) + plan.on_hold + tally.held,
+            "failed": tally.failed,
         }, also=journal)  # fmt: skip
         counts = ctx(erasureId=str(erasure_id), entityId=entity, files=tally.files,
                      failed=tally.failed, **removed)  # fmt: skip
@@ -226,6 +236,9 @@ class EntityRetentionService:
         tally: Tally,
     ) -> None:
         firm, client, erasure_id = where
+        if self.repo.on_hold(firm, row["id"]):
+            tally.held += 1
+            return
         try:
             self.storage.delete_prefix(self.storage.firm_file_prefix(firm, row["id"]))
         except Exception as exc:  # the row stays as it was: the next run tries again

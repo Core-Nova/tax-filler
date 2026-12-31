@@ -125,7 +125,7 @@ export interface paths {
          * Keep a file longer (partner)
          * @description `reason` says which date changes, never what led to it:
          *     `longer_term` (needs `keepUntil`): a later end, at most two years after the ordinary one (`baseUntil`); only for
-         *     a file that has an end date (the client is `former`), else 400 `no_end_date`.
+         *     a file that has an end date (the client is `former`, or the file was rejected for a prospect), else 400 `no_end_date`.
          *     `calendar_year` (needs `countFrom`, a 1 January no later than next year's): the period is counted from the
          *     start of that calendar year when that ends later; it may be set while the client is still active.
          *     Neither ever shortens the time (400 `not_later`); past the limit is 400 `too_late`, another day than 1 January
@@ -281,7 +281,7 @@ export interface paths {
         post?: never;
         /**
          * Remove a document reference
-         * @description A draft forgets the reference. Once the file was submitted the reference stays, marked `supersededAt` and `supersededBy`.
+         * @description A draft forgets the reference, and the firm file is no longer held for it (it is not deleted). Once the file was submitted the reference stays, marked `supersededAt` and `supersededBy`.
          */
         delete: operations["removeAmlDocument"];
         options?: never;
@@ -721,7 +721,7 @@ export interface components {
             nextReview?: string;
             /**
              * Format: date
-             * @description Set by the system when practice-service reports the client `former`: that day plus the retention period (5 years `[verify]`); removed when the client comes back. The file is deleted after this date unless it is held; a partner may set a later one (`/retention`).
+             * @description Set by the system when practice-service reports the client `former`: that day plus the retention period (5 years `[verify]`); or when the file is rejected while the group is not a client: the rejection day plus that period. Removed when the group becomes a client (again). The file is deleted after this date unless it is held; a partner may set a later one (`/retention`).
              */
             keepUntil?: string;
             retention?: components["schemas"]["AmlRetention"];

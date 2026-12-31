@@ -280,7 +280,8 @@ two different categories, the last one decides (ал. 2): small, then medium mak
   Exception: single-entry sole traders and inactive micro enterprises. A sole trader may keep single entry up to €50 000 net
   sales of the previous year (чл. 3, ал. 4).
 - Inventory at least once a year; not compulsory up to €130 000 net sales (**чл. 28**).
-- Keeping (чл. 12): payroll 50 years, registers and statements 10, other 3, from 1 January of the next period.
+- Keeping (чл. 12): payroll 50 years, registers and statements 10, other 3, from 1 January of the next period. ДОПК чл. 38, ал. 1, т. 4
+  asks 5 years for all other carriers, so other files are kept 5 (the longer period governs).
 
 ### Audit duty (ЗСч чл. 37)
 

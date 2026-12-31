@@ -399,7 +399,7 @@ async def test_visits_are_for_members_of_the_firm_that_may_read_the_client(
 
 async def test_re_filing_changes_folder_and_retention(client, on, member, sample):
     f = await stored(client, member(), sample.pdf, kind="other", period="2026-03")
-    assert f["data"]["retention"]["keepUntil"] == "2029-12-31"
+    assert f["data"]["retention"]["keepUntil"] == "2031-12-31"
     r = await client.patch(
         f"/v1/files/{f['id']}",
         json={"kind": "payroll", "year": 2025, "period": "2025-12"},
@@ -410,7 +410,7 @@ async def test_re_filing_changes_folder_and_retention(client, on, member, sample
     assert data["period"] == "2025-12"
     assert data["retention"]["keepUntil"] == "2075-12-31"
     assert data["retention"]["held"] is True
-    assert data["retention"]["rule"] == "BG-1:payroll"
+    assert data["retention"]["rule"] == "BG-2:payroll"
     assert data["retention"]["verify"] is True
 
 

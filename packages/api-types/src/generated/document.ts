@@ -575,7 +575,7 @@ export interface paths {
          * @description `dryRun` (default true) lists what would go and changes nothing (200 `EntityErasurePlan`). `dryRun: false`
          *     deletes every due file's bytes (all versions) from the object store and marks its row erased (name and note
          *     blanked, versions, bank statement and history dropped; the file is 404 from then on), then stores one run with
-         *     ids and counts (201 `EntityErasure`). Refused with 409 `legal_hold`, `open_files` (a file still uploading or to
+         *     ids and counts (201 `EntityErasure`). A file on hold is never due: it is counted in `kept`. Refused with 409 `legal_hold`, `open_files` (a file still uploading or to
          *     sort; `blockers` lists all) or `nothing_due`. Open work in work-service is checked by the BFF before it calls.
          *     Decided as `client.offboard` (partners) on the client group, recorded with its `clientId`.
          */
@@ -623,7 +623,9 @@ export interface paths {
          *     confidential file is 409 `file_confidential`. `reason`: `firm` (a member's mark, default) or `aml_evidence` (the
          *     file is attached to an anti-money-laundering file; the BFF sets it before it adds the reference, and it is never
          *     lowered back to `firm`). Idempotent: `If-Match` is optional and checked when given. Any status, the bin and a
-         *     booked file included. Members only; a portal contact gets 404.
+         *     booked file included. `aml_evidence` also puts the file on hold (V43): neither the bin purge nor a deletion run
+         *     deletes it until compliance-service releases it (`compliance.aml.evidence_released.v1`), which deletes it or, when
+         *     it was only taken off a draft, turns the mark into `firm`. Members only; a portal contact gets 404.
          */
         post: operations["markFileConfidential"];
         /**
@@ -2142,9 +2144,11 @@ export interface components {
                 files: number;
                 /**
                  * Format: date
-                 * @description The last day the longest-held file is kept
+                 * @description The last day the longest-held file with an end date is kept
                  */
                 until: string | null;
+                /** @description Of these, files on hold with no end date yet (V43); a later run finds them once the hold ends */
+                held?: number;
             };
             /** @description The due files (at most 200; `truncated` when there are more) */
             items: {
@@ -2233,17 +2237,17 @@ export interface components {
         FileRetention: {
             /**
              * Format: date
-             * @description The last day the file is kept; null only under a legal hold with no period
+             * @description The last day the file is kept; null only under a hold with no period
              */
             keepUntil: string | null;
-            /** @description True until the day has passed (always under a legal hold); a held file in the bin is archived by the purge, never deleted */
+            /** @description True until the day has passed (always under a hold); a held file in the bin is archived by the purge, never deleted */
             held: boolean;
             /**
-             * @description `<CC>-<version>:<kind>`, or `entity` for the entity's own period or hold (AF28)
+             * @description `<CC>-<version>:<kind>`, `entity` for the entity's own period or hold (AF28), or `hold` for a file that is on hold itself, whatever its kind's period (V43)
              * @example BG-1:payroll
              */
             rule: string;
-            /** @description The kind's rule is not yet confirmed against the primary source (false for `entity`) */
+            /** @description The kind's rule is not yet confirmed against the primary source (false for `entity` and `hold`) */
             verify: boolean;
             /** @description AF28: the entity is under a legal hold (present only then) */
             legalHold?: boolean;

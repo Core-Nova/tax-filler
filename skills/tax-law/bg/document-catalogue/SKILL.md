@@ -468,8 +468,8 @@ broker CSV (K19), camt.053, camt.052, MT940 and the neutral journal CSV (AF41).
 - A **firm-file `docType`** next to `kind`: the eight kinds (`sales_invoices`, `purchase_invoices`, `bank_statements`, `payroll`,
   `contracts`, `nra_letters`, `filings`, `other`) are folders, too coarse for requests and for due dates. The request item
   has `docType` already, but only the server fills it from the rule pack.
-- Kinds for registrations, personnel files and fixed assets (today `other`, kept 3 years by
-  `firmretention/rules/BG/v1.yaml`, too short for them `[verify]`). Employment contracts, amendments and termination
+- Kinds for registrations, personnel files and fixed assets (today `other`, kept 5 years by
+  `firmretention/rules/BG/v2.yaml`, too short for them `[verify]`). Employment contracts, amendments and termination
   orders are sorted into `payroll` (50 years) since TX07; one filed by hand as `contracts` is kept 11.
 - Field types: percent, quantity, VAT number per country, MRN, VIN, ISIN (each with its own check digit or pattern).
 - Table extraction beyond fixed rows (`table_cell`).

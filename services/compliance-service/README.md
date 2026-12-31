@@ -5,7 +5,7 @@ they give, the checks of the demo (identity of the representative, register extr
 funds, PEP and sanctions screening, risk rating, partner approval for high risk), beneficial owners, references to
 documents in document-service, submit, approve, reject and re-review with review dates, on the record pattern of
 [libs/records](../../libs/records/README.md); the staff AML training log, re-review reminders and the deletion of former
-clients' files after the retention period, both by a scheduled sweep. Answers and owners are sealed at rest. The
+clients' files (and of files rejected for people who never became clients) after the retention period, both by a scheduled sweep; document-service then deletes their evidence. Answers and owners are sealed at rest. The
 scoring, the review rules and the retention period are placeholders `[verify]` until checked against ЗМИП. Contract: [openapi/compliance.yaml](../../contracts/openapi/compliance.yaml);
 rules and what is built: [SKILL.md](SKILL.md).
 

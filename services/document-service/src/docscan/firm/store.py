@@ -86,7 +86,8 @@ class StoreService:
     ) -> dict[str, Any]:
         """V23, no tipping-off (ЗМИП чл. 80 [verify]): the file never reaches a portal contact and
         is left out of the client export; it is unshared too (unmarking does not share it again).
-        ``aml_evidence`` outranks ``firm``: marking again may raise the reason, never lower it.
+        ``aml_evidence`` outranks ``firm``: marking again may raise the reason, never lower it. It
+        also puts the file on hold (``docscan.firm.evidence``), anew each time it is asked for.
         Idempotent, so ``If-Match`` is optional (checked when given). Any state, bin and lock
         included: confidentiality changes no content."""
         row = self._member_row(principal, file_id, WRITE)
@@ -94,13 +95,22 @@ class StoreService:
             require_version(if_match, row["version"])
         wanted = AML_EVIDENCE if AML_EVIDENCE in (row["confidential_reason"], reason) else reason
         if row["confidential"] and row["confidential_reason"] == wanted and not row["shared"]:
-            return self.files.view(principal, row)
+            return self.files.view(principal, self._marked_again(row, reason))
         changes = {"confidential": True, "confidential_reason": wanted, "shared": False}
+        if reason == AML_EVIDENCE:
+            changes |= {"aml_evidence_at": datetime.now(UTC), "aml_released_at": None}
         names = ("confidential", "shared") if row["shared"] else ("confidential",)
         line = Activity(principal.audit_actor, "edited", changes=names)
         saved = self.files.save(row, changes, [line])
         log.info("firm file confidential", extra=ctx(fileId=str(row["id"]), reason=wanted))
         return self.files.view(principal, saved)
+
+    def _marked_again(self, row: dict[str, Any], reason: str) -> dict[str, Any]:
+        if reason != AML_EVIDENCE:
+            return row
+        if not self.repo.evidence_marked_again(str(row["firm_id"]), row["id"]):
+            raise not_found("not_found")  # deleted meanwhile: there is no evidence to attach
+        return {**row, "aml_released_at": None}
 
     def unmark_confidential(
         self, principal: Principal, file_id: str, if_match: str | None

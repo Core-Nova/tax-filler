@@ -97,7 +97,7 @@ def test_employment_papers_take_the_longer_retention_and_a_kind_that_keeps_them(
 
 
 def test_every_period_is_marked_and_names_its_basis(registry):
-    assert {t.retention.years for t in registry.types} == {3, 5, 11, 50, None}
+    assert {t.retention.years for t in registry.types} == {5, 11, 50, None}
     for t in registry.types:
         assert t.retention.verify, t.key
         assert t.retention.basis or t.retention.years is None, t.key

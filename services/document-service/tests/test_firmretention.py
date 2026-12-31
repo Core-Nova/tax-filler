@@ -11,7 +11,7 @@ from docscan.firmretention.rules import RetentionRulesError, parse
 
 def test_every_firm_kind_has_a_bulgarian_rule_marked_for_verification():
     rules = load_rules("BG")
-    assert rules.label == "BG-1"
+    assert rules.label == "BG-2"
     assert set(rules.rules) == set(KINDS)
     assert all(
         r.verify and r.basis for r in rules.rules.values()
@@ -24,16 +24,24 @@ def test_the_day_a_file_may_go_is_the_end_of_year_plus_years():
     assert rules.keep_until("sales_invoices", 2022) == date(
         2033, 12, 31
     )  # DOPK: 5 years after limitation
-    assert rules.keep_until("other", 2026) == date(2029, 12, 31)
+    assert rules.keep_until("other", 2026) == date(2031, 12, 31)  # DOPK chl. 38 al. 1 t. 4
 
 
 def test_held_until_the_last_day_inclusive_and_never_without_a_rule():
     rules = load_rules("BG")
-    assert rules.held("other", 2020, date(2023, 12, 31))
-    assert not rules.held("other", 2020, date(2024, 1, 1))
+    assert rules.held("other", 2020, date(2025, 12, 31))
+    assert not rules.held("other", 2020, date(2026, 1, 1))
     assert rules.keep_until(None, 2026) is None
     assert not rules.held(None, 2026, date(2026, 1, 1))
     assert rules.keep_until("nonsense", 2026) is None
+
+
+def test_version_2_changes_only_the_other_files_from_three_years_to_five():
+    before, after = load_rules("BG", 1), load_rules("BG", 2)
+    changed = {k for k in after.rules if after.rules[k] != before.rules[k]}
+    assert changed == {"other"}
+    assert (before.rules["other"].years, after.rules["other"].years) == (3, 5)
+    assert after.rules["other"].basis[0] == "DOPK-38-1-4"
 
 
 def test_a_country_without_rules_holds_nothing():
@@ -60,9 +68,9 @@ def test_malformed_rules_are_refused(text):
 def test_without_a_setting_or_a_period_the_kind_rule_stays():
     rules = load_rules("BG")
     plain = effective(rules, "other", 2026, None)
-    assert (plain.keep_until, plain.source, plain.legal_hold) == (date(2029, 12, 31), KIND, False)
+    assert (plain.keep_until, plain.source, plain.legal_hold) == (date(2031, 12, 31), KIND, False)
     closed_only = effective(rules, "other", 2026, EntityRetention(closed_on=date(2027, 3, 1)))
-    assert closed_only.keep_until == date(2029, 12, 31)
+    assert closed_only.keep_until == date(2031, 12, 31)
     assert closed_only.source == KIND
 
 

@@ -18,13 +18,14 @@ import com.fasterxml.jackson.databind.JsonNode
 import java.time.LocalDate
 import java.util.UUID
 
-/** What the sweeps read and keep besides the files: what is due, the notices sent, inactive members, history lines, rounds. */
+/** What the sweeps read and keep besides the files: what is due, notices sent, inactive members, history lines, rounds, evidence. */
 data class SweepPorts(
     val found: SweepReader,
     val reminders: ReminderStore,
     val inactive: InactiveMembers,
     val history: HistoryEraser,
     val rounds: AmlRounds,
+    val evidence: EvidenceReleases,
 )
 
 /** The date of [field] of a file's `data`, or null when it has none. */

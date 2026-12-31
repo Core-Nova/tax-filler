@@ -237,6 +237,9 @@ data class ReviewPolicy(
 
 /** The client statuses of practice-service this service reacts to (`practice.client.status_changed.v1`). */
 object ClientStatuses {
+    /** Not a client yet: no relationship began. practice-service announces a status only when it changes. */
+    const val PROSPECT = "prospect"
+
     /** The relationship ended: the client's files are kept for the retention period, then deleted. */
     const val FORMER = "former"
 }

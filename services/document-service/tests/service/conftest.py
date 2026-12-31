@@ -100,6 +100,9 @@ def settings() -> Settings:
         search_subject_prefix=f"t{u}.search",
         grants_stream=f"GR_{u}",
         grants_subject_prefix=f"t{u}.identity.grant",
+        compliance_stream=f"COMP_{u}",
+        compliance_stream_subjects=f"t{u}.compliance.>",
+        evidence_released_subject=f"t{u}.compliance.aml.evidence_released.v1",
         issuer=ISSUER,
         audience=AUDIENCE,
     )
@@ -123,6 +126,7 @@ async def comps(settings, rsa_key) -> Components:
             settings.audit_stream,
             settings.search_stream,
             settings.grants_stream,
+            settings.compliance_stream,
         ):
             with contextlib.suppress(Exception):
                 await c.bus.js.delete_stream(name)

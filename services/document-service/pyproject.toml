@@ -212,6 +212,15 @@ layers = [
 ]
 
 [[tool.importlinter.contracts]]
+name = "held evidence (L1-12): consumer > service > repository"
+type = "layers"
+layers = [
+    "docscan.firm.evidence_consumer",
+    "docscan.firm.evidence",
+    "docscan.firm.evidence_repository",
+]
+
+[[tool.importlinter.contracts]]
 name = "bookkeeping bridges (AF41): controller > service > repository"
 type = "layers"
 layers = [

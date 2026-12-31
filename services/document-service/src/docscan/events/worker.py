@@ -14,6 +14,8 @@ Durable JetStream consumers:
     withdrawn consent (docscan.events.healtherased).
   * firm access (AX11) - ``identity.member.*`` and ``practice.*`` events feed the access projection
     of firm files (docscan.firm.consumer).
+  * ``compliance.aml.evidence_released.v1`` (L1-12) - end the hold on firm files and delete those
+    whose retention ended (docscan.firm.evidence_consumer).
 plus a periodic cleanup of ``awaiting_upload`` rows older than one hour.
 
 Every scan runs in a child process with a time and a memory limit (pipeline.sandbox, K24). A file
@@ -61,11 +63,13 @@ from docscan.events.scan_types import types_to_skip
 from docscan.firm.config import (
     build_access_follower,
     build_bin_purge,
+    build_evidence_service,
     build_export_builder,
     build_firm_export_builder,
     build_journal_sweep,
 )
 from docscan.firm.consumer import AccessConsumer
+from docscan.firm.evidence_consumer import EvidenceReleasedConsumer
 from docscan.firm.model import KINDS
 from docscan.flags import (
     BARCODES,
@@ -238,10 +242,15 @@ class Worker:
         await health.setup()
         health_erased = asyncio.create_task(self._loop(health.poll))
         firm_access = asyncio.create_task(self._loop(access.poll))
+        evidence = build_evidence_service(self.s, self.db, self.storage, self.bus)
+        releases = EvidenceReleasedConsumer(self.s, self.bus, evidence)
+        await releases.setup()
+        released = asyncio.create_task(self._loop(releases.poll))
         try:
             await self._loop(self.poll_scan)
         finally:
             firm_access.cancel()
+            released.cancel()
             case_deleted.cancel()
             health_erased.cancel()
             sweeper.cancel()
@@ -298,6 +307,14 @@ class Worker:
         await purge.publish(events)
         return result.deleted + result.archived
 
+    async def delete_released(self) -> int:
+        """L1-12: released files another rule kept, or whose objects could not be deleted before;
+        no flag. Returns the number deleted."""
+        evidence = build_evidence_service(self.s, self.db, self.storage, self.bus)
+        outcome = await to_thread.run_sync(evidence.sweep)
+        await evidence.publish(outcome.gone)
+        return len(outcome.gone)
+
     async def _bin_loop(self) -> None:
         await asyncio.sleep(60)  # not while the worker is still starting
         while not self._stop.is_set():
@@ -306,6 +323,11 @@ class Worker:
             except Exception as exc:
                 log.error("bin purge failed", extra=ctx(error=type(exc).__name__))
                 report_error(exc, _job("bin_purge"))
+            try:
+                await self.delete_released()
+            except Exception as exc:
+                log.warning("release sweep failed", extra=ctx(error=type(exc).__name__))
+                report_error(exc, _job("file_release"))
             await asyncio.sleep(self.s.bin_purge_interval_seconds)
 
     async def sweep_exports(self) -> int:

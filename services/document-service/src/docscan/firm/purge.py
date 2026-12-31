@@ -3,10 +3,10 @@
 A firm file that has been in the bin for ``BIN_RETENTION_DAYS`` (30) is deleted for good (every
 version's bytes first, then the rows, so an interrupted run is repeated safely), unless a retention
 rule still holds it (``docscan.firmretention``: the kind's rule, or the entity's own period and
-legal hold, AF28): then it is not deleted but archived: out of the
-bin, back among the folders as ``archived`` and internal (never shared), where a member may delete
-it again once the rule lets go. Nothing here reads a file's content. Events and logs carry ids and
-the outcome only.
+legal hold, AF28) or the file itself is on hold (``model.on_hold``, L1-12): then it is not deleted
+but archived: out of the bin, back among the folders as ``archived`` and internal (never shared),
+where a member may delete it again once the rule lets go. Nothing here reads a file's content.
+Events and logs carry ids and the outcome only.
 """
 
 from __future__ import annotations
@@ -107,7 +107,8 @@ class BinPurge:
     def _one(self, row: dict[str, Any], today: date) -> str | None:
         firm = str(row["firm_id"])
         setting = self.entities.setting(firm, row["entity_id"])  # AF28: the entity's own period
-        if effective(self.retention, row["kind"], row["year"], setting).held(today):
+        ruled = effective(self.retention, row["kind"], row["year"], setting).held(today)
+        if ruled or self.entities.on_hold(firm, row["id"]):
             line = Activity(SYSTEM_ACTOR, "system", note="retention_hold")
             saved = self.files.update(
                 firm,

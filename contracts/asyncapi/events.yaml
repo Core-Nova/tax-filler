@@ -673,6 +673,12 @@ channels:
     messages:
       message: { $ref: '#/components/messages/ComplianceAmlRereviewDue' }
   billingFirmInvoiceIssued:
+  complianceAmlEvidenceReleased:
+    address: compliance.aml.evidence_released.v1
+    description: |
+      AML files let go of evidence: the firm files named in `documentIds` are no longer referenced by any AML file of the firm. `reason` `retention_ended`: an AML file reached the end of its retention and was deleted by the sweep (never while a partner holds it or keeps it longer), so document-service deletes exactly those files. `detached`: the reference was taken off a draft, or the draft was deleted, so only the hold ends and nothing is deleted. A file another AML file still references is left out and is named when the last one lets go; no event without a file to name. Published by compliance-service through its outbox, in the transaction of the change. Firm workspace event; payload carries ids and codes only, never names, amounts or message text. Internal to the firm's services: never relayed to a client or shown in the portal. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/ComplianceAmlEvidenceReleased' }
     address: billing.firm_invoice.issued.v1
     description: |
       A firm invoice (the firm to its client) was issued: numbered, dated and locked. `jobIds` are the filed jobs its lines bill; work-service moves each to `invoiced`. Since AX12 it also names the invoice's `dueDate` (a date, for insights-service's aging report); no amounts (insights-service reads totals from billing-service over HTTP). Published by billing-service through its outbox (AX10). Firm workspace event; payload carries ids, codes and dates only, never names, amounts or message text. schemaVersion 1.
@@ -1902,6 +1908,14 @@ operations:
     channel: { $ref: '#/channels/complianceAmlRereviewDue' }
     title: insights-service consumes compliance.aml.rereview_due.v1 (AX12; durable `insights-compliance-aml-rereview-due`)
   billing-service_publishBillingFirmInvoiceIssued:
+  compliance-service_publishComplianceAmlEvidenceReleased:
+    action: send
+    channel: { $ref: '#/channels/complianceAmlEvidenceReleased' }
+    title: compliance-service publishes compliance.aml.evidence_released.v1 (V43, outbox; actorId null for the retention sweep; Nats-Msg-Id = eventId)
+  document-service_receiveComplianceAmlEvidenceReleased:
+    action: receive
+    channel: { $ref: '#/channels/complianceAmlEvidenceReleased' }
+    title: document-service consumes compliance.aml.evidence_released.v1 (V43, ends the hold on AML evidence and deletes it when the retention ended; durable `document-aml-evidence`)
     action: send
     channel: { $ref: '#/channels/billingFirmInvoiceIssued' }
     title: billing-service publishes billing.firm_invoice.issued.v1 (AX10, outbox; Nats-Msg-Id = eventId)
@@ -2682,6 +2696,11 @@ components:
       summary: "An AML file is due for re-review. Design (AX01, not built)."
       payload: { $ref: '#/components/schemas/ComplianceAmlRereviewDue' }
     BillingFirmInvoiceIssued:
+    ComplianceAmlEvidenceReleased:
+      x-schema-version: 1
+      name: compliance.aml.evidence_released.v1
+      summary: "No AML file of the firm references these firm files any more: to be deleted (`retention_ended`) or no longer held (`detached`). Published by compliance-service through its outbox (V43)."
+      payload: { $ref: '#/components/schemas/ComplianceAmlEvidenceReleased' }
       x-schema-version: 1
       name: billing.firm_invoice.issued.v1
       summary: "A firm invoice (the firm to its client) was issued; `jobIds` are the filed jobs it bills. Published by billing-service through its outbox (AX10)."
@@ -3971,6 +3990,19 @@ components:
         clientId: { type: string, format: uuid }
         rating: { type: string, enum: [low, medium, high], description: Risk rating code }
     BillingFirmInvoiceIssued:
+    ComplianceAmlEvidenceReleased:
+      type: object
+      description: "Firm files that no AML file of the firm references any more. Published by compliance-service through its outbox (V43). Ids and a code only."
+      required: [eventId, occurredAt, firmId, amlFileId, documentIds, reason]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time, description: 'A file marked as evidence again after this moment stays held' }
+        firmId: { type: string, format: uuid }
+        actorId: { type: [string, 'null'], format: uuid, description: 'Token `act.sub`, else `sub`; null for the retention sweep' }
+        amlFileId: { type: string, format: uuid, description: The AML file that let go last }
+        documentIds: { type: array, minItems: 1, uniqueItems: true, items: { type: string, format: uuid }, description: Firm files of document-service }
+        reason: { type: string, enum: [retention_ended, detached], description: '`retention_ended`: delete the files; `detached`: only end the hold. A consumer deletes nothing for a code it does not know' }
       type: object
       description: "A firm invoice (the firm to its client) was issued; `jobIds` are the filed jobs it bills. Published by billing-service through its outbox (AX10)."
       required: [eventId, occurredAt, firmId, invoiceId, clientId]

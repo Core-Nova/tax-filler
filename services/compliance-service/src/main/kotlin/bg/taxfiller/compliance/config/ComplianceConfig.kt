@@ -21,6 +21,7 @@ import bg.taxfiller.compliance.model.ScreeningProvider
 import bg.taxfiller.compliance.repository.ClientStatusStore
 import bg.taxfiller.compliance.repository.JdbcAmlRoundRepository
 import bg.taxfiller.compliance.repository.JdbcClientStatusRepository
+import bg.taxfiller.compliance.repository.JdbcEvidenceRepository
 import bg.taxfiller.compliance.repository.JdbcIdExpiryStore
 import bg.taxfiller.compliance.repository.JdbcRecordRepository
 import bg.taxfiller.compliance.repository.JdbcSweepRepository
@@ -32,6 +33,7 @@ import bg.taxfiller.compliance.service.AmlPartsService
 import bg.taxfiller.compliance.service.AmlRetentionService
 import bg.taxfiller.compliance.service.AmlRounds
 import bg.taxfiller.compliance.service.ClientReferences
+import bg.taxfiller.compliance.service.EvidenceReleases
 import bg.taxfiller.compliance.service.FirmTransactions
 import bg.taxfiller.compliance.service.IdExpiryService
 import bg.taxfiller.compliance.service.ManualScreening
@@ -127,9 +129,16 @@ class ComplianceConfig {
         store: RecordStore,
         clients: ClientReferences,
         scoring: RiskScoring,
+        evidence: EvidenceReleases,
         rounds: AmlRounds,
+    ): AmlFileParts = AmlFileParts(store.reader, clients, scoring, rounds, evidence)
+
+    /** Tells document-service when no AML file references a firm file any more. */
+    @Bean
+    fun evidenceReleases(
+        jdbc: JdbcClient,
         events: ComplianceEventRecorder,
-    ): AmlFileParts = AmlFileParts(store.reader, clients, scoring, rounds, events)
+    ): EvidenceReleases = EvidenceReleases(JdbcEvidenceRepository(jdbc), events)
 
     /** The earlier review rounds of AML files, sealed like the files' answers. */
     @Bean
@@ -229,9 +238,10 @@ class ComplianceConfig {
     fun sweepPorts(
         jdbc: JdbcClient,
         rounds: AmlRounds,
+        evidence: EvidenceReleases,
     ): SweepPorts {
         val sweeps = JdbcSweepRepository(jdbc)
-        return SweepPorts(sweeps, sweeps, sweeps, sweeps, rounds)
+        return SweepPorts(sweeps, sweeps, sweeps, sweeps, rounds, evidence)
     }
 
     @Bean
