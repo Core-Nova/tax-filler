@@ -219,11 +219,11 @@ async function answer(page: Page, label: string, mode: Mode): Promise<void> {
   await nextQuestion(page, before);
 }
 
-/** The first question (what she earned from, a multiple choice): ticks "employment" and goes on. */
-async function chooseEmployment(page: Page, mode: Mode): Promise<void> {
-  await expect(page.getByTestId('option-employed')).toBeVisible(LOADED);
-  await tick(page, 'option-employed', mode);
-  await expect(page.getByTestId('option-employed')).toHaveAttribute('aria-checked', 'true');
+/** A multiple choice question: ticks the one answer with this test id and goes on. */
+async function chooseOnly(page: Page, testId: string, mode: Mode): Promise<void> {
+  await expect(page.getByTestId(testId)).toBeVisible(LOADED);
+  await tick(page, testId, mode);
+  await expect(page.getByTestId(testId)).toHaveAttribute('aria-checked', 'true');
   const before = await questionOf(page);
   await press(page, 'continue', mode);
   await nextQuestion(page, before);
@@ -246,8 +246,10 @@ export async function answerQuestionnaire(
   mode: Mode,
   withChild: boolean,
 ): Promise<void> {
-  await chooseEmployment(page, mode);
-  const fixed = ['Да', '1', 'Да', 'Не', 'Не', withChild ? 'Да' : 'Не'];
+  await chooseOnly(page, 'option-employed', mode); // S1
+  await answer(page, 'Да', mode); // S2
+  await chooseOnly(page, 'option-none', mode); // S7: nothing abroad, no large loan
+  const fixed = ['1', 'Да', 'Не', 'Не', withChild ? 'Да' : 'Не'];
   const child = withChild ? ['Не, аз ще го ползвам', 'Не'] : [];
   for (const label of [...fixed, ...child]) await answer(page, label, mode);
   for (let i = 0; i < 40 && !(await page.getByTestId('q-to-review').isVisible()); i += 1) {
