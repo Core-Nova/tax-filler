@@ -6,7 +6,7 @@
 import { ApiError, type Api } from '../api/client';
 
 /** A code that can be one: the same shape the link parser lets through. */
-const CODE = /^[A-Za-z0-9][A-Za-z0-9_.~-]{5,199}$/;
+const CODE = /^[A-Za-z0-9_-][A-Za-z0-9_.~-]{5,199}$/;
 
 export type HandoffResult = { ok: true; caseId: string } | { ok: false; code: string };
 

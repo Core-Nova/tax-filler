@@ -14,7 +14,8 @@ export const APP_SCHEME = 'taxfiller:';
 
 const MAX_LENGTH = 2048;
 const ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
-const CODE = /^[A-Za-z0-9][A-Za-z0-9_.~-]{5,199}$/;
+// One-time codes are random URL-safe base64, so the first character can be "-" or "_" too.
+const CODE = /^[A-Za-z0-9_-][A-Za-z0-9_.~-]{5,199}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 interface Parts {

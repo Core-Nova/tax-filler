@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { handoffCodeFrom } from '../src/documents/handoff';
 import { isAppScheme, resolveLink } from '../src/features/links/model/deepLink';
 
 const ID = '3f2b8c1e-9d4a-4c55-8a10-5b7e2d9c6f01';
@@ -146,5 +147,21 @@ describe('deep links to firm conversations, portal records and the own return', 
   it("sends the person's own return to the home screen", () => {
     expect(resolveLink('taxfiller://return')).toBe('/');
     expect(resolveLink('/return/x')).toBeNull();
+  });
+});
+
+describe('one-time codes in links', () => {
+  // one-time codes are random URL-safe base64, so about one in 32 starts with "-" or "_"
+  it.each(['_', '-'])('keeps a one-time code that starts with "%s"', (first) => {
+    const code = `${first}AbCd1234-efgh_5678`;
+    expect(resolveLink(`/firm/invitations/accept?code=${code}`)).toBe(`/join-firm?code=${code}`);
+    expect(resolveLink(`/portal/invitations/accept?code=${code}`)).toBe(
+      `/join-portal?code=${code}`,
+    );
+    expect(resolveLink(`/accountant/invitations/accept?code=${code}`)).toBe(
+      `/accountant/invitations/accept?code=${code}`,
+    );
+    expect(resolveLink(`/documents/handoff?code=${code}`)).toBe(`/documents?handoff=${code}`);
+    expect(handoffCodeFrom(code)).toBe(code);
   });
 });
