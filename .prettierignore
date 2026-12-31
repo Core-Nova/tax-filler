@@ -26,3 +26,5 @@ services/tax-engine/src/test/resources/rulepacks
 deploy/platform/monitoring/dashboards
 # demo prototypes (owner working copies), not app code
 docs/demo
+# generated from apps/client/src/web/page.ts by apps/client/test/webPage.test.ts
+apps/client/public/index.html

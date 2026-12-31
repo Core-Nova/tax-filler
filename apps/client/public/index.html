@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="bg">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
+    <meta name="color-scheme" content="light dark" />
+    <title>%WEB_TITLE%</title>
+    <style id="expo-reset">
+html, body { height: 100%; }
+body { overflow: hidden; }
+#root { display: flex; height: 100%; flex: 1; }
+    </style>
+    <style id="page">
+html { background-color: #F5F6F8; color-scheme: light dark; }
+@media (prefers-color-scheme: dark) { html { background-color: #0E1218; } }
+[data-print="only"] { display: none !important; }
+@media print {
+  @page { size: A4 portrait; margin: 16mm; }
+  html, body, #root { height: auto !important; min-height: 0 !important; overflow: visible !important;
+    background: #FFFFFF !important; color: #151A24 !important; }
+  body * { color: #151A24 !important; box-shadow: none !important; text-shadow: none !important;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  [data-print="hide"], nav, [role="tablist"], [role="navigation"], [role="banner"], button,
+  [role="button"], [role="link"], [role="checkbox"], [role="switch"], a[href], input, textarea, select,
+  [data-testid^="guide"] { display: none !important; }
+  [data-print="only"] { display: flex !important; flex-direction: column !important; }
+  [data-print="page"], [data-print="page"] * { height: auto !important; max-height: none !important;
+    overflow: visible !important; position: static !important; }
+  [data-print="page"] { display: block !important; width: 100% !important; max-width: none !important;
+    padding: 0 !important; }
+  *:has([data-print="page"]) { height: auto !important; max-height: none !important; overflow: visible !important;
+    position: static !important; display: block !important; background: transparent !important; }
+  [data-print="page"] > * { padding-right: 0 !important; }
+  [data-print="stack"] { flex-direction: column !important; }
+  [data-print="stack"] > * { flex: none !important; width: 100% !important; }
+  [data-print="page"] [data-print="section"], [data-print="page"] [data-testid^="card-"],
+  [data-print="page"] [data-testid^="warning-"], [data-print="page"] [data-testid="review-result"] { break-inside: avoid; page-break-inside: avoid;
+    margin-bottom: 16px; }
+  [data-print="break"] { break-before: page; page-break-before: always; }
+}
+    </style>
+  </head>
+  <body>
+    <noscript>Приложението има нужда от JavaScript. This app needs JavaScript.</noscript>
+    <div id="root"></div>
+  </body>
+</html>

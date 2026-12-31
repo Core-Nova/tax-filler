@@ -1275,7 +1275,7 @@ sits after the export section. Copy in `i18n/accountMessages.ts`. Tests `account
   `/` or Ctrl/Cmd+K search where a screen has one, `?` help, Esc close; `/` and `?` are ignored while typing. The help
   dialog is `components/ShortcutsHost.tsx`, mounted once in `_layout.tsx`; copy `i18n/shortcutMessages.ts`. The block page
   has no Alt+arrows yet. Tests `shortcuts.test.tsx`.
-- **Print.** `src/web/print.ts` writes A4 print CSS into the page head (`+html.tsx`) and gives marker props
+- **Print.** `src/web/print.ts` builds the A4 print CSS (in the page head through `src/web/page.ts`) and gives marker props
   (`printHide`, `printOnly`, `printPage`, `printStack`, `printBreak`). The review has a print-only header (year, "draft,
   not filed" unless filed) and a web-only Print button. Checked structurally (`printStyles.test.tsx`); a browser print
   preview is still an owner check.
@@ -1501,7 +1501,7 @@ What every firm and portal page promises, on the web and on a phone; the rules a
   h1. `FirmFrame` gives each firm and portal page its one h1 (`firm-title`); panels, planner members, dialogs and sheets are
   h2 (`aria-level={2}`). The portal brand bar is a `banner`, not a header.
 - **Language.** `Providers` sets `document.documentElement.lang` to the chosen language (`web/documentLanguage.ts`); the static
-  page (`+html.tsx`) starts as `bg`, the default.
+  page (`public/index.html`, written from `src/web/page.ts`) starts as `bg`, the default.
 - **Enter on a row.** Rows are `Tap`s with role button, which react-native-web draws as a real `<button>`: Enter clicks it.
   **Fixed:** a `Tap` with `role="link"` (the sidebar items, `LinkButton`) is a `div`, and the browser sends no click for Enter
   there, so Enter did nothing; `Tap` now opens it on Enter (`enterOnLink`, not on key repeat). A test fails on a bare

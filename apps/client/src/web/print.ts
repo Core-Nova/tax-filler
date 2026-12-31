@@ -22,7 +22,7 @@ const ink = palette.light.text;
 const paper = palette.light.surface;
 const MARGIN_MM = 16;
 
-/** The whole stylesheet, built from tokens; written once into the page head by `+html.tsx`. */
+/** The whole stylesheet, built from tokens; part of the page `web/page.ts` writes to `public/index.html`. */
 export function printCss(): string {
   return `
 [data-print="only"] { display: none !important; }
@@ -33,15 +33,16 @@ export function printCss(): string {
   body * { color: ${ink} !important; box-shadow: none !important; text-shadow: none !important;
     -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   [data-print="hide"], nav, [role="tablist"], [role="navigation"], [role="banner"], button,
-  [role="button"], [role="checkbox"], [role="switch"], a[href], input, textarea, select,
+  [role="button"], [role="link"], [role="checkbox"], [role="switch"], a[href], input, textarea, select,
   [data-testid^="guide"] { display: none !important; }
-  [data-print="only"] { display: block !important; }
+  [data-print="only"] { display: flex !important; flex-direction: column !important; }
   [data-print="page"], [data-print="page"] * { height: auto !important; max-height: none !important;
     overflow: visible !important; position: static !important; }
   [data-print="page"] { display: block !important; width: 100% !important; max-width: none !important;
     padding: 0 !important; }
   *:has([data-print="page"]) { height: auto !important; max-height: none !important; overflow: visible !important;
-    position: static !important; display: block !important; }
+    position: static !important; display: block !important; background: transparent !important; }
+  [data-print="page"] > * { padding-right: 0 !important; }
   [data-print="stack"] { flex-direction: column !important; }
   [data-print="stack"] > * { flex: none !important; width: 100% !important; }
   [data-print="page"] [data-print="section"], [data-print="page"] [data-testid^="card-"],

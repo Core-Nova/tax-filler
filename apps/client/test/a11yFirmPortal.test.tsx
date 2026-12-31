@@ -42,7 +42,13 @@ function DialogHost({ onClose }: { onClose: () => void }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" data-testid="opener" onClick={() => setOpen(true)}>
+      <button
+        type="button"
+        data-testid="opener"
+        onClick={() => {
+          setOpen(true);
+        }}
+      >
         open
       </button>
       <ShortcutsDialog
@@ -69,8 +75,12 @@ describe('AF47 dialogs and sheets', () => {
     expect(dialog.getAttribute('role')).toBe('dialog');
     expect(dialog.getAttribute('aria-modal')).toBe('true');
     fireEvent.keyUp(document, { key: 'Escape' }); // react-native-web's Modal closes on Escape
-    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(document.activeElement).toBe(opener));
+    await waitFor(() => {
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+    await waitFor(() => {
+      expect(document.activeElement).toBe(opener);
+    });
   });
 
   it('every Modal of the app can be closed by the system (Esc, back) and is modal for a screen reader', () => {
@@ -109,7 +119,9 @@ describe('AF47 dialogs and sheets', () => {
     expect(tab.defaultPrevented).toBe(true);
     expect(dialog.contains(document.activeElement)).toBe(true);
     fireEvent.keyDown(document, { key: 'Escape' });
-    await waitFor(() => expect(dom.queryByTestId('search-overlay')).toBeNull());
+    await waitFor(() => {
+      expect(dom.queryByTestId('search-overlay')).toBeNull();
+    });
     expect(document.activeElement).toBe(opener);
   });
 
@@ -200,7 +212,13 @@ describe('AF47 skip link and main landmark', () => {
 function AnnounceButton({ message }: { message: string }) {
   const announce = useAnnounce();
   return (
-    <button type="button" data-testid="go" onClick={() => announce(message)}>
+    <button
+      type="button"
+      data-testid="go"
+      onClick={() => {
+        announce(message);
+      }}
+    >
       go
     </button>
   );
@@ -210,7 +228,13 @@ function SayHost() {
   const [message, setMessage] = useState<string | null>(null);
   return (
     <>
-      <button type="button" data-testid="say" onClick={() => setMessage('Sent')}>
+      <button
+        type="button"
+        data-testid="say"
+        onClick={() => {
+          setMessage('Sent');
+        }}
+      >
         say
       </button>
       <Announcement message={message} />
@@ -348,15 +372,19 @@ describe('AF47 page language', () => {
   it('<html lang> follows the chosen language', async () => {
     expect(Platform.OS).toBe('web');
     renderDom(<LanguageSwitch />);
-    await waitFor(() => expect(document.documentElement.lang).toBe('bg'));
+    await waitFor(() => {
+      expect(document.documentElement.lang).toBe('bg');
+    });
     await act(async () => {
       fireEvent.click(dom.getByTestId('lang'));
     });
-    await waitFor(() => expect(document.documentElement.lang).toBe('en'));
+    await waitFor(() => {
+      expect(document.documentElement.lang).toBe('en');
+    });
   });
 
   it('the static page starts in Bulgarian, the default language', () => {
-    expect(read(join(SRC, 'app/+html.tsx'))).toMatch(/<html lang="bg">/);
+    expect(read(join(SRC, '../public/index.html'))).toMatch(/<html lang="bg">/);
   });
 });
 

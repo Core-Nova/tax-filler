@@ -30,6 +30,7 @@ describe('print stylesheet (R06)', () => {
       '[role="tablist"]',
       'button',
       '[role="button"]',
+      '[role="link"]',
       '[data-testid^="guide"]',
     ]) {
       expect(hide).toContain(selector);
@@ -38,7 +39,7 @@ describe('print stylesheet (R06)', () => {
 
   it('shows the print-only header, opens scroll areas and keeps sections whole', () => {
     const css = printBlock();
-    expect(css).toMatch(/\[data-print="only"\] \{ display: block/);
+    expect(css).toMatch(/\[data-print="only"\] \{ display: flex/);
     expect(css).toContain('overflow: visible');
     expect(css).toContain('break-inside: avoid');
     expect(css).toContain('break-before: page');

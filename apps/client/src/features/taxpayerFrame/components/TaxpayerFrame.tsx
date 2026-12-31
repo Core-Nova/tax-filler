@@ -14,6 +14,7 @@ import { size, space, stroke } from '../../../theme/tokens';
 import { type OptionalNav, isCurrentNav, navItems, showsTaxpayerFrame } from '../model/taxpayerNav';
 import { useAdvanceTaxOn } from '../../advanceTax';
 import { useObligationsOn } from '../../obligations';
+import { printHide } from '../../../web/print';
 import { TaxpayerSidebar } from './TaxpayerSidebar';
 
 /** True when the bootstrap answer says this person belongs in the firm workspace or the portal instead. */
@@ -32,6 +33,7 @@ function TopBar({ pathname }: Readonly<{ pathname: string }>) {
   return (
     <View
       testID="taxpayer-top-bar"
+      {...printHide}
       accessibilityLabel={t('taxpayer.top.label')}
       style={{
         flexDirection: 'row',
