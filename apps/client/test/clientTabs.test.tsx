@@ -203,7 +203,9 @@ describe('client tab routes', () => {
 
   it('the client address shows the overview on a wide screen', async () => {
     renderFirm(createElement(FirmClient), api(), full);
-    await waitFor(() => dom.getByText('Sample Group'));
+    await waitFor(() => {
+      expect(dom.getAllByText('Sample Group').length).toBeGreaterThan(0);
+    });
     expect(dom.getByTestId('client-tab-overview').getAttribute('aria-current')).toBe('page');
     expect(dom.queryByTestId('row-j1')).toBeNull();
   });

@@ -244,6 +244,14 @@ function PhoneIndex({ page }: Readonly<{ page: PageState }>) {
   );
 }
 
+/** The heading: the client's name once it is known; a phone's tab page is headed by its tab. */
+function usePageTitle(load: Load<FirmScreen>, phoneTab: ClientTab | undefined): string {
+  const copyOf = useCopy();
+  if (phoneTab) return copyOf(`firm.client.tab.${phoneTab}`);
+  const client = load.status === 'ready' ? envelopesOf(load.data, 'group')[0] : undefined;
+  return client ? titleOf(client) : copyOf('firm.client.title');
+}
+
 /** The data of a client page: the client screen, the rail and the company chosen (from `?company=` at first). */
 function usePage(
   id: string,
@@ -300,9 +308,9 @@ export function ClientOverviewScreen({
   tab?: ClientTab;
   company?: string;
 }>) {
-  const copyOf = useCopy();
   const phone = useIsPhone();
   const page = usePage(id, company);
+  const title = usePageTitle(page.load, phone ? tab : undefined);
   const status = page.rail.status === 'ready' ? page.rail.data.status : undefined;
   const shown = tab ?? 'overview';
   const header =
@@ -330,10 +338,7 @@ export function ClientOverviewScreen({
       </View>
     );
   return (
-    <FirmFrame
-      title={copyOf(phone && tab ? `firm.client.tab.${tab}` : 'firm.client.title')}
-      header={header}
-    >
+    <FirmFrame title={title} header={header}>
       <LoadGate load={page.load} onRetry={page.reload}>
         {(screen) => {
           const ready = { ...page, screen };

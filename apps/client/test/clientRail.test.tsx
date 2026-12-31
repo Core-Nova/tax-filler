@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { FirmClientRail } from '@taxfiller/api-types';
-import { fireEvent, screen as dom, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, screen as dom, waitFor } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FirmApi } from '../src/features/firm/api/firmApi';
@@ -68,7 +68,9 @@ beforeEach(() => {
   router.push.mockReset();
   setWidth(1280);
 });
-afterEach(() => setWidth(0));
+afterEach(() => {
+  setWidth(0);
+});
 
 /** Whether the client rail offers Upload to a member holding these permissions. */
 function offersUpload(perms: string[]): boolean {
@@ -152,7 +154,9 @@ describe('company switcher on the rail (AF50)', () => {
     const ivanOff = style('rail-company-e2');
     expect(allOn).not.toBe(ivanOff);
     click('rail-company-e2');
-    await waitFor(() => expect(style('rail-company-e2')).toBe(allOn));
+    await waitFor(() => {
+      expect(style('rail-company-e2')).toBe(allOn);
+    });
     expect(style('rail-company-none')).toBe(ivanOff);
     expect(router.push).not.toHaveBeenCalled();
     // the web gets aria-selected on a tab (react-native-web outputs none from accessibilityState)
@@ -160,7 +164,9 @@ describe('company switcher on the rail (AF50)', () => {
     expect(dom.getByTestId('rail-company-e2').getAttribute('aria-selected')).toBe('true');
     expect(dom.getByTestId('rail-company-none').getAttribute('aria-selected')).toBe('false');
     click('rail-company-none');
-    await waitFor(() => expect(style('rail-company-none')).toBe(allOn));
+    await waitFor(() => {
+      expect(style('rail-company-none')).toBe(allOn);
+    });
   });
 
   it('is hidden when the group has one company or the rail names none', async () => {
@@ -174,6 +180,33 @@ describe('company switcher on the rail (AF50)', () => {
     open();
     await waitFor(() => dom.getByTestId('rail-card'));
     expect(dom.getByTestId('rail-card').contains(dom.getByTestId('rail-companies'))).toBe(true);
+  });
+});
+
+describe('heading of a client page', () => {
+  it('is the name of the client, on a wide screen and on a phone', async () => {
+    open();
+    await waitFor(() => {
+      expect(text('firm-title')).toBe('Group');
+    });
+    cleanup();
+    setWidth(0);
+    open();
+    await waitFor(() => {
+      expect(text('firm-title')).toBe('Group');
+    });
+  });
+
+  it("is the name of the tab on a phone's tab page", async () => {
+    setWidth(0);
+    renderFirm(
+      <ClientOverviewScreen id={CLIENT} tab="work" />,
+      api(ok(withCompanies), { clientOverview: ok(entityScreen) }),
+      full,
+    );
+    await waitFor(() => {
+      expect(text('firm-title')).toMatch(/^(Work|Работа)$/);
+    });
   });
 });
 
@@ -228,7 +261,9 @@ describe('client rail on a wide page (AF50)', () => {
     expect(text('rail-fee')).toContain('—');
     expect(text('rail-owed')).toContain('159.75');
     click('partial-retry-rail');
-    await waitFor(() => expect(text('rail-fee')).toContain('120.50'));
+    await waitFor(() => {
+      expect(text('rail-fee')).toContain('120.50');
+    });
     expect(dom.queryByTestId('partial-rail')).toBeNull();
   });
 
