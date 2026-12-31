@@ -150,12 +150,98 @@ class PlanMailTest {
     ) = listener.onEvent(kind, Event(kind.subject, data, UUID.randomUUID().toString(), deliveries))
 
     @Test
-    fun `the two plan events are consumed, each on its own durable`() {
+    fun `the plan events are consumed, each on its own durable`() {
         PlanMailKind.entries.map { it.subject } shouldContainExactlyInAnyOrder
-            listOf("billing.plan.purchased.v1", "billing.plan.withdrawn.v1")
+            listOf("billing.plan.purchased.v1", "billing.plan.withdrawn.v1", "billing.plan.ended.v1")
         PlanMailKind.entries.map { it.durable } shouldContainExactlyInAnyOrder
-            listOf("notification-billing-plan-purchased-v1", "notification-billing-plan-withdrawn-v1")
+            listOf("notification-billing-plan-purchased-v1", "notification-billing-plan-withdrawn-v1", "notification-billing-plan-ended-v1")
     }
+
+    /** What billing-service says of the plan sold since V42. */
+    private val sold =
+        mapOf(
+            "planType" to "one_return",
+            "taxYear" to 2026,
+            "country" to "BG",
+            "texts" to
+                mapOf(
+                    "bg" to described("Примерен план", "Примерна услуга", "Крайна цена с включени ДДС и всички такси.", "Не се подновява."),
+                    "en" to described("Example plan", "Example service", "Final price, including VAT and all fees.", "Does not renew."),
+                ),
+            "trader" to
+                mapOf(
+                    "name" to "Example Trader Ltd",
+                    "address" to "1 Example Street",
+                    "registrationNumber" to "000000000",
+                    "email" to "plans@example.test",
+                    "phone" to "+359 2 000 0000",
+                ),
+        )
+
+    private fun described(
+        name: String,
+        includes: String,
+        vat: String,
+        term: String,
+    ) = mapOf("name" to name, "includes" to listOf(includes, "$includes 2"), "vatStatement" to vat, "termStatement" to term)
+
+    @Test
+    fun `the confirmation says what was sold and by whom and names the stored confirmation, in the reader's language (V42)`() {
+        val account = account()
+        val purchase = UUID.randomUUID()
+        deliver(PlanMailKind.PURCHASED, purchased(account, purchase, extra = sold))
+        val text = email.to(addressOf(account)).single().text
+        listOf(
+            "план „Примерен план“. Включва: Примерна услуга; Примерна услуга 2. Не се подновява.",
+            "Крайна цена с включени ДДС",
+            "Example Trader Ltd, адрес: 1 Example Street",
+            "+359 2 000 0000",
+            "Стандартен формуляр за отказ",
+            "една декларация: 2026, BG",
+            "http://localhost:8082/account?confirmation=$purchase",
+        ).forEach { text shouldContain it }
+
+        val english = account()
+        preferences.save(PreferenceEntity(english, "en", null, null), Instant.parse("2027-01-10T22:00:00Z"))
+        deliver(PlanMailKind.PURCHASED, purchased(english, extra = sold))
+        email.to(addressOf(english)).single().text shouldContain "the plan “Example plan”. It includes: Example service; Example service 2."
+    }
+
+    @Test
+    fun `an ended contract sends one confirmation, with the refund day only when a refund is due (V42)`() {
+        val account = account()
+        val purchase = UUID.randomUUID()
+        val refunded = ended(account, purchase, refundDue = true)
+        deliver(PlanMailKind.ENDED, refunded)
+        deliver(PlanMailKind.ENDED, refunded, deliveries = 2)
+        val mail = email.to(addressOf(account)).single()
+        mail.subject shouldBe "Договорът ти за платен план е прекратен"
+        mail.text shouldContain "на 15.03.2027 в 14:30 ч. българско време"
+        mail.text shouldContain "сключен на 11.01.2027"
+        mail.text shouldContain "най-късно до 29.03.2027"
+        messageLog.find("plan_contract_ended-$purchase")!!.reason shouldBe "billing.plan.ended.v1"
+        val nothing = account()
+        deliver(PlanMailKind.ENDED, ended(nothing, refundDue = false))
+        email.to(addressOf(nothing)).single().text shouldNotContain "най-късно"
+    }
+
+    private fun ended(
+        account: UUID,
+        purchase: UUID = UUID.randomUUID(),
+        refundDue: Boolean,
+    ): ByteArray =
+        json.writeValueAsBytes(
+            mapOf(
+                "eventId" to UUID.randomUUID().toString(),
+                "occurredAt" to "2027-03-15T12:30:05Z",
+                "accountId" to account.toString(),
+                "purchaseId" to purchase.toString(),
+                "planKey" to "plus",
+                "concludedAt" to "2027-01-10T22:30:00Z",
+                "endedAt" to "2027-03-15T12:30:00Z",
+                "refundDue" to refundDue,
+            ),
+        )
 
     @Test
     fun `a purchase sends one confirmation however often the event comes, with the dates as the person sees them`() {
@@ -314,7 +400,8 @@ class PlanMailTemplatesTest {
         listOf(out.subject, out.html, out.text).forEach { text ->
             listOf("{{", "}}", "€", "лв", "BGN", "EUR").forEach { text shouldNotContain it }
             // the one address allowed is the reader's own, inside the statement the receipt repeats
-            params["email"].let { own -> if (own == null) text else text.replace(own, "") } shouldNotContain "@"
+            // ... and, in a confirmation, the seller's (V42)
+            listOfNotNull(params["email"], params["trader_email"]).fold(text) { left, own -> left.replace(own, "") } shouldNotContain "@"
         }
         out.html shouldContain "href=\"${params.getValue("link")}\""
         if (params.containsKey("request_version")) out.text shouldContain "2027-02" else out.text shouldNotContain "2027-02"
@@ -337,6 +424,26 @@ class PlanMailTemplatesTest {
             "statement_version" to "2027-03",
             "link" to "https://app.taxfiller.localhost/account",
         )
+    private val sold =
+        mapOf(
+            "plan" to "Example plan",
+            "includes" to "Example service; Another one",
+            "vat_statement" to "Final price, including VAT and all fees.",
+            "term_statement" to "Does not renew.",
+            "trader_name" to "Example Trader Ltd",
+            "trader_address" to "1 Example Street",
+            "trader_number" to "000000000",
+            "trader_email" to "plans@example.test",
+            "trader_phone" to "+359 2 000 0000",
+            "confirmation_link" to "https://app.taxfiller.localhost/account?confirmation=00000000-0000-4000-8000-000000000001",
+        )
+    private val ending =
+        mapOf(
+            "date" to "2027-03-15",
+            "time" to "14:30",
+            "contract_date" to "2027-01-11",
+            "link" to "https://app.taxfiller.localhost/account",
+        )
     private val statement =
         mapOf(
             "consumer_name" to "Проба Примерна",
@@ -346,8 +453,8 @@ class PlanMailTemplatesTest {
         )
 
     @Test
-    fun `both are transactional, pass the lint and take exactly the params the law needs, no amount`() {
-        listOf("plan_purchase_confirmed", "plan_withdrawal_received").forEach { name ->
+    fun `all are transactional, pass the lint and take exactly the params the law needs, no amount`() {
+        listOf("plan_purchase_confirmed", "plan_withdrawal_received", "plan_contract_ended").forEach { name ->
             val template = RealTemplates.repository.find(name)!!
             template.category.optional shouldBe false
             linter.lint(template) shouldBe emptyList()
@@ -365,7 +472,10 @@ class PlanMailTemplatesTest {
                 "request_date",
                 "ack_version",
                 "ack_date",
-            )
+            ) + sold.keys + "covered_return"
+        RealTemplates.repository
+            .find("plan_contract_ended")!!
+            .params.keys shouldBe ending.keys + "refund_date"
         RealTemplates.repository
             .find("plan_withdrawal_received")!!
             .params.keys shouldBe
@@ -378,6 +488,10 @@ class PlanMailTemplatesTest {
             listOf(
                 "plan_purchase_confirmed" to purchase,
                 "plan_purchase_confirmed" to purchase + early,
+                "plan_purchase_confirmed" to purchase + early + sold,
+                "plan_purchase_confirmed" to purchase + sold + ("covered_return" to "2026, BG"),
+                "plan_contract_ended" to ending,
+                "plan_contract_ended" to ending + ("refund_date" to "2027-03-29"),
                 "plan_withdrawal_received" to withdrawal,
                 "plan_withdrawal_received" to withdrawal + ("refund_date" to "2027-01-29"),
                 "plan_withdrawal_received" to withdrawal + statement,

@@ -40,6 +40,12 @@ enum class ParamKind {
     /** The key of a paid plan (`plus`): lower-case letters, digits, hyphens and underscores, at most 60. */
     PLAN_KEY,
 
+    /**
+     * What a paid plan is and who sells it, as billing-service's catalogue says it (V42): letters, digits and plain
+     * punctuation, at most 2000; no currency sign, markup or line break, and never anything of the recipient's.
+     */
+    PLAN_TEXT,
+
     /** The recipient's own e-mail address, where a statement asked for its confirmation. */
     EMAIL,
     ;

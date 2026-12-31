@@ -11,4 +11,8 @@ data class PlanOffer(
     val price: Money,
     val termDays: Long,
     val termsVersion: String,
+    val type: String? = null,
+    val renews: Boolean? = null,
+    val priceIncludesVat: Boolean? = null,
+    val texts: Map<String, PlanOfferTexts>? = null,
 )

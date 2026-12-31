@@ -35,3 +35,61 @@ params:
     kind: date
     sample: '2027-01-10'
     optional: true
+  # V42: what was sold and by whom, in the reader's language, and the full confirmation billing-service stored with the
+  # contract (it has the price: no amount in a mail). All or none; none only for a contract from before V42
+  plan:
+    kind: plan_text
+    sample: Примерен план
+    optional: true
+    group: sold
+  includes:
+    kind: plan_text
+    sample: Примерна услуга едно; Примерна услуга две
+    optional: true
+    group: sold
+  vat_statement:
+    kind: plan_text
+    sample: Крайна цена с включени ДДС и всички такси.
+    optional: true
+    group: sold
+  term_statement:
+    kind: plan_text
+    sample: Планът е за 30 дни и не се подновява автоматично.
+    optional: true
+    group: sold
+  trader_name:
+    kind: plan_text
+    sample: Example Trader Ltd
+    optional: true
+    group: sold
+  trader_address:
+    kind: plan_text
+    sample: 1 Example Street, Exampleville
+    optional: true
+    group: sold
+  trader_number:
+    kind: plan_text
+    sample: '000000000'
+    optional: true
+    group: sold
+  trader_email:
+    kind: email
+    sample: plans@example.test
+    optional: true
+    group: sold
+  trader_phone:
+    kind: plan_text
+    sample: '+359 2 000 0000'
+    optional: true
+    group: sold
+  confirmation_link:
+    kind: link
+    sample: https://app.taxfiller.localhost/account?confirmation=00000000-0000-4000-8000-000000000001
+    optional: true
+    group: sold
+  # only for a plan for one return: its tax year and country
+  covered_return:
+    kind: plan_text
+    sample: '2026, BG'
+    optional: true
+    group: covered

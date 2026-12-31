@@ -1,6 +1,8 @@
 package bg.taxfiller.billing
 
 import bg.taxfiller.billing.config.BillingProperties.Plans.Plan
+import bg.taxfiller.billing.config.BillingProperties.Plans.Texts
+import bg.taxfiller.billing.config.BillingProperties.Plans.Trader
 import bg.taxfiller.billing.config.PlanCatalogueLoader
 import bg.taxfiller.billing.service.ConfiguredPlanCatalogue
 import bg.taxfiller.common.CurrencyCalendar
@@ -17,7 +19,10 @@ import java.time.ZoneId
 /** V31: the plan catalogue is checked at start-up, and a plan is on offer only in the years of its currency (Sofia calendar). */
 class PlanCatalogueLoaderTest {
     private val currencies = setOf("BGN", "EUR")
-    private val good = Plan(price = "12.50", currency = "EUR", termDays = 30, termsVersion = "2027-01")
+    private val text = Texts("Example", listOf("Example service"), "Final price with VAT.", "Does not renew.", "Example terms.")
+    private val good =
+        Plan("12.50", "EUR", 30, "2027-01", type = "term", renewal = "ends", texts = mapOf("bg" to text, "en" to text))
+    private val seller = Trader("Example Trader Ltd", "1 Example Street", "000000000", "plans@example.test", "+359 2 000 0000")
 
     @Test
     fun `a valid catalogue becomes the offers, and an empty one offers nothing`() {
@@ -54,6 +59,44 @@ class PlanCatalogueLoaderTest {
         ).forEach { message shouldContain it }
         message shouldNotContain "twelve"
         message shouldNotContain "USD"
+    }
+
+    @Test
+    fun `a plan without what a buyer must be told, in both languages, stops the start (V42)`() {
+        val bad =
+            mapOf(
+                "untyped" to good.copy(type = ""),
+                "renewing" to good.copy(renewal = "renews"),
+                "unsaid" to good.copy(renewal = ""),
+                "one-language" to good.copy(texts = mapOf("bg" to text)),
+                "nameless" to good.copy(texts = good.texts + ("en" to text.copy(name = " "))),
+                "hollow" to good.copy(texts = good.texts + ("bg" to text.copy(includes = emptyList()))),
+                "untaxed" to good.copy(texts = good.texts + ("bg" to text.copy(vatStatement = ""))),
+                "endless" to good.copy(texts = good.texts + ("en" to text.copy(termStatement = ""))),
+                "unwritten" to good.copy(texts = good.texts + ("en" to text.copy(terms = ""))),
+                "priced" to good.copy(texts = good.texts + ("en" to text.copy(name = "Example €5"))),
+            )
+        val message = shouldThrow<IllegalStateException> { PlanCatalogueLoader.offers(bad, currencies) }.message!!
+        listOf(
+            "untyped.type",
+            "renewing.renewal",
+            "unsaid.renewal",
+            "one-language.texts.en.name",
+            "nameless.texts.en.name",
+            "hollow.texts.bg.includes",
+            "untaxed.texts.bg.vat-statement",
+            "endless.texts.en.term-statement",
+            "unwritten.texts.en.terms",
+            "priced.texts.en.name",
+        ).forEach { message shouldContain it }
+    }
+
+    @Test
+    fun `a plan is not sold without the trader's details, and none are needed while nothing is on offer`() {
+        PlanCatalogueLoader.trader(Trader(), needed = false) shouldBe null
+        PlanCatalogueLoader.trader(seller, needed = true)!!.vatNumber shouldBe null
+        val message = shouldThrow<IllegalStateException> { PlanCatalogueLoader.trader(Trader(), needed = true) }.message!!
+        listOf("name", "address", "registration-number", "email", "phone").forEach { message shouldContain it }
     }
 
     @Test

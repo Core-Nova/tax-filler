@@ -594,13 +594,134 @@ export interface paths {
          * The paid plans on offer now (V31)
          * @description The plans of the configured catalogue (`taxfiller.billing.plans.catalogue`, checked at start-up) whose currency is
          *     the currency of this year (Europe/Sofia calendar, `currency-since`), by key: the price (decimal), the term the
-         *     price covers and the version of the plan's terms the checkout shows. Empty while no plan is configured (no plan is
+         *     price covers and the version of the plan's terms the checkout shows; since V42 also what the plan is (`type`), its
+         *     name, content, VAT statement and end in both languages, and who sells it (`trader`): what must stand by the order
+         *     button (ЗЗП чл. 47, ал. 1, чл. 49, ал. 2 `[verify]`). The service does not start with a plan that lacks any of
+         *     them. The price is the final one with VAT. Empty while no plan is configured (no plan is
          *     priced until the owner sets one). What the checkout screen shows before `POST /v1/plan-purchases`, which takes
          *     the price from this catalogue, never from the caller. Flag `billing.withdrawal` (off: 404).
          */
         get: operations["listPlans"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/plans/{key}/terms/{version}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The plan's own terms at the named version (V42)
+         * @description Plain text, in one language, of a plan on offer at the version it is sold under now (`PlanOffer.termsVersion`); any
+         *     other plan or version is 404. A buyer has the terms they accepted in the stored confirmation of the purchase
+         *     (`getPlanConfirmation`), whatever is sold later. Flag `billing.withdrawal` (off: 404).
+         */
+        get: operations["getPlanTerms"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/users/me/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's paid plan purchases, for "export my data" (M14, V49)
+         * @description Every purchase of the account, newest first (not only the newest 100), each as in `GET /v1/plan-purchases` with its
+         *     early start, payment, withdrawal or ending and refund. The caller's token `sub` is the only filter; never who among
+         *     staff settled a refund. Behind no flag, neither `billing.withdrawal` nor `firm.billing`: stored purchases belong in
+         *     the export also while the plan screens are off. `Cache-Control: no-store`. Only the count is logged.
+         */
+        get: operations["exportMyPlanPurchases"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/plan-purchases/closing-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What still runs or is owed, before the account is deleted (V42)
+         * @description For the account screen to show before `DELETE /v1/users/me`: every purchase that may still be withdrawn from or
+         *     ended, with what each would pay back now, and every refund still waiting to be paid. No items when nothing does.
+         *     Deleting the account does not lose an owed refund: billing-service ends running contracts itself and keeps what
+         *     paying the refund needs. Flag `billing.withdrawal` (off: 404).
+         */
+        get: operations["checkPlansBeforeClosing"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/plan-purchases/{id}/confirmation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The confirmation of the contract, as stored when it was made (V42)
+         * @description The complete confirmation (ЗЗП чл. 49, ал. 8 `[verify]`) as plain text: the trader, what the plan includes, the final
+         *     price with VAT, the term, the right of withdrawal with the model form, the exact words of the two consents and the
+         *     plan's terms. Written with the purchase and never changed; the confirmation e-mail names it. To show and to save as
+         *     `fileName`. 404 for another account's purchase and for one made before confirmations were stored. Flag
+         *     `billing.withdrawal` (off: 404).
+         */
+        get: operations["getPlanConfirmation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/plan-purchases/{id}/termination": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End the contract of a paid plan (V42)
+         * @description Ends the contract now, apart from the right of withdrawal and without deleting the account; no body and no reason.
+         *     The refund `[assumption]`, the owner decides the rule: a plan for a term pays back the unused days of its term, half
+         *     up to cents (all of it before the service starts); a one-return plan the whole price while its return is not
+         *     prepared and nothing afterwards; within the withdrawal period never less than a withdrawal would; nothing of a
+         *     price not paid yet. It is paid back as a withdrawal's refund is (`ending.refundStatus`). Ending again answers the
+         *     first ending. Withdrawn from before: 409 `plan_withdrawn`; another account's purchase: 404. Publishes
+         *     `billing.plan.ended.v1`, from which notification-service confirms it by e-mail. Flag `billing.withdrawal` (off: 404).
+         */
+        post: operations["endPlanContract"];
         delete?: never;
         options?: never;
         head?: never;
@@ -687,7 +808,8 @@ export interface paths {
          *     `withdrawn` and `withdrawal` records the version, the time received and the refund: the whole price without an
          *     early start; with one, the price less the part of the plan's term served until the statement arrived (ЗЗП чл. 55,
          *     ал. 5 `[verify]`), rounded half up to cents. After the period: 409 `withdrawal_period_over`. After an early start,
-         *     once the service was performed in full (marked so by a service call, or the plan's term served) the right has
+         *     once the service was performed in full (V42: the end of the term for a plan for a term, the named return prepared
+         *     for a one-return plan, which until then pays back the whole price) the right has
          *     ended (ЗЗП чл. 57, т. 1 `[verify]`): 409 `withdrawal_right_ended`; without an early start full performance does
          *     not end it. Sending it again answers the purchase as withdrawn the first time (nothing is recorded twice).
          *     Another account's purchase: 404. Publishes `billing.plan.withdrawn.v1`, from which notification-service confirms
@@ -720,7 +842,9 @@ export interface paths {
          *     (aud billing-service; filing-service's client) is answered; a person's token and any other scope get 403, a token
          *     for another service 401. With the express request and the acknowledgement on the purchase (an early start) this
          *     ends the right of withdrawal (`withdrawalRightEnded`); without them nothing about the right changes. Marking it
-         *     again answers the first mark (who and when stay as first recorded). A withdrawn purchase is 409 `plan_withdrawn`;
+         *     again answers the first mark (who and when stay as first recorded). A withdrawn purchase is 409 `plan_withdrawn`,
+         *     an ended one 409 `plan_ended`, and a plan for a term 409 `plan_ends_with_term` (V42: only the end of its term
+         *     performs it);
          *     another account's purchase, or an unknown one, is 404. Ids and times only, no price. Not routed by the gateway.
          *     Flag `billing.withdrawal` (off: 404; targeting key the account in the path).
          */
@@ -744,9 +868,9 @@ export interface paths {
          * Mark the paid plans that cover a prepared return performed in full (filing-service only, V40)
          * @description filing-service says that a return of the account was prepared (its tax year, country and when); billing marks
          *     every active purchase of that account that covers it performed in full now, as `markPlanPerformed` does
-         *     (ЗЗП чл. 57, т. 1 `[verify]`, engineering reading, not legal advice). A purchase covers the return when it was
-         *     bought no later than `preparedAt` and its term was not served out by then; the plans do not say yet which years or
-         *     countries they cover, so `taxYear` and `country` are checked but decide nothing `[assumption]`. No purchase is
+         *     (ЗЗП чл. 57, т. 1 `[verify]`, engineering reading, not legal advice). Since V42 only a one-return plan bought for
+         *     this very `taxYear` and `country`, no later than `preparedAt`, covers the return; a plan for a term is performed only
+         *     when its term ends, so no return marks it. No purchase is
          *     the normal case: 200 with no items. A withdrawn purchase is never marked; purchases of another account are never
          *     read or marked. Sending it again answers each first mark. Same token rules as `markPlanPerformed` (scope
          *     `plan-performance:write`, aud billing-service). Ids and times only, no price. Not routed by the gateway.
@@ -1811,6 +1935,16 @@ export interface components {
              * @example 2026-12
              */
             termsVersion?: string;
+            /**
+             * @description V42: with a `one_return` plan the tax year of the return (400 `required` without it); with a plan for a term 400 `not_allowed`
+             * @example 2026
+             */
+            taxYear?: number;
+            /**
+             * @description V42: with `taxYear`, the country of the return (ISO 3166-1 alpha-2)
+             * @example BG
+             */
+            country?: string;
         };
         PlanWithdrawalInput: {
             /**
@@ -1856,7 +1990,7 @@ export interface components {
             planKey: string;
             price: components["schemas"]["Money"];
             /**
-             * @description `active` or `withdrawn` (an open enum)
+             * @description `active`, `withdrawn` or `ended` (V42; an open enum)
              * @example active
              */
             status: string;
@@ -1883,10 +2017,97 @@ export interface components {
             termsVersion?: string;
             /**
              * Format: date-time
-             * @description When the service was performed in full (marked by a service call, or the term served), once that moment has come; with an early start the right of withdrawal ended then `[verify]`
+             * @description When the service was performed in full (the term ended, or the return of a one-return plan was prepared), once that moment has come; with an early start the right of withdrawal ended then `[verify]`
              */
             performedAt?: string;
             payment?: components["schemas"]["PlanPayment"];
+            /**
+             * @description V42: `term` or `one_return` (an open enum); purchases before V42 read as `term`
+             * @example term
+             */
+            type?: string;
+            /**
+             * @description V42: the tax year of the return a one-return plan covers
+             * @example 2026
+             */
+            taxYear?: number;
+            /**
+             * @description V42: the country of that return
+             * @example BG
+             */
+            country?: string;
+            /** @description V42: active and not performed in full: the contract may be ended early (`endPlanContract`) */
+            canEnd?: boolean;
+            ending?: components["schemas"]["PlanEnding"];
+        };
+        /** @description The contract ended early (V42), the refund it gives and where paying it back stands */
+        PlanEnding: {
+            /** Format: date-time */
+            endedAt: string;
+            refund: components["schemas"]["Money"];
+            /**
+             * @description `owed`, `paid` or `failed` (an open enum); absent when nothing comes back
+             * @example owed
+             */
+            refundStatus?: string;
+            /**
+             * Format: date-time
+             * @description When the refund was paid back (with `refundStatus` `paid`)
+             */
+            refundPaidAt?: string;
+        };
+        /** @description A purchase that matters before the account is deleted (V42) */
+        PlanClosingItem: {
+            /** Format: uuid */
+            id: string;
+            planKey: string;
+            /**
+             * @description As on `PlanPurchase`
+             * @example active
+             */
+            status: string;
+            canWithdraw: boolean;
+            canEnd: boolean;
+            /** Format: date-time */
+            withdrawalEndsAt: string;
+            /** @description With `canWithdraw` */
+            refundIfWithdrawn?: components["schemas"]["Money"];
+            /** @description With `canEnd` */
+            refundIfEnded?: components["schemas"]["Money"];
+            /** @description A refund is owed and not paid back yet */
+            refundWaiting: boolean;
+        };
+        PlanClosingCheck: {
+            items: components["schemas"]["PlanClosingItem"][];
+            /** @description Some plan may still be withdrawn from or ended */
+            activePlans: boolean;
+            /** @description Some refund is not paid back yet */
+            refundWaiting: boolean;
+        };
+        PlanConfirmation: {
+            /** Format: uuid */
+            purchaseId: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** @example bg */
+            language: string;
+            /** @description A name to save it under */
+            fileName: string;
+            /** @description Plain text, lines ended with `\n` */
+            text: string;
+        };
+        PlanTermsText: {
+            planKey: string;
+            /** @example 2026-12 */
+            termsVersion: string;
+            /** @example bg */
+            language: string;
+            /** @description Plain text */
+            text: string;
+        };
+        /** @description The billing part of "export my data" (V49, contracts/events/export.md) */
+        PlanExport: {
+            planPurchases: components["schemas"]["PlanPurchase"][];
         };
         /** @description Where paying for the purchase through the payment provider stands (V31); absent when no payment is taken here */
         PlanPayment: {
@@ -1968,6 +2189,11 @@ export interface components {
              * @description When the withdrawal statement arrived (absent while active)
              */
             withdrawnAt?: string;
+            /**
+             * Format: date-time
+             * @description V42: when the contract was ended early (`status` `ended`)
+             */
+            endedAt?: string;
             refund?: components["schemas"]["Money"];
             /**
              * @description `owed`, `paid` or `failed` (an open enum); absent when nothing comes back
@@ -2004,11 +2230,43 @@ export interface components {
              * @example 2026-12
              */
             termsVersion: string;
+            /**
+             * @description V42, always sent: `term` (performed in full when the term ends) or `one_return` (performed in full when the return named in the purchase is prepared; `taxYear` and `country` are then needed to buy); an open enum
+             * @example term
+             */
+            type?: string;
+            /** @description V42, always sent: false, no plan renews */
+            renews?: boolean;
+            /** @description V42, always sent: true, `price` is the final price */
+            priceIncludesVat?: boolean;
+            /** @description V42, always sent: what the buyer must be told, by language (`bg`, `en`) */
+            texts?: {
+                [key: string]: components["schemas"]["PlanOfferTexts"];
+            };
+        };
+        PlanOfferTexts: {
+            name: string;
+            includes: string[];
+            /** @description To show beside the price */
+            vatStatement: string;
+            /** @description When the plan ends and that it does not renew */
+            termStatement: string;
+        };
+        /** @description Who sells the plans (V42), from configuration */
+        PlanTrader: {
+            name: string;
+            address: string;
+            registrationNumber: string;
+            email: string;
+            phone: string;
+            /** @description Only when registered for VAT */
+            vatNumber?: string;
         };
         PlanOfferList: {
             items: components["schemas"]["PlanOffer"][];
             /** @description V31: a purchase is then paid on the payment provider's page (`POST .../plan-purchases/{id}/checkout`); false while purchases are only recorded */
             takesPayment?: boolean;
+            trader?: components["schemas"]["PlanTrader"];
         };
         BillingSettings: {
             /** @description Default days from issue to due */
@@ -3212,6 +3470,141 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getPlanTerms: {
+        parameters: {
+            query?: {
+                /** @description Bulgarian when left out */
+                language?: "bg" | "en";
+            };
+            header?: never;
+            path: {
+                key: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The terms */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanTermsText"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    exportMyPlanPurchases: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The purchases (an empty list when there are none) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanExport"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    checkPlansBeforeClosing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The purchases that matter */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanClosingCheck"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getPlanConfirmation: {
+        parameters: {
+            query?: {
+                /** @description Bulgarian when left out */
+                language?: "bg" | "en";
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The confirmation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanConfirmation"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    endPlanContract: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The purchase, ended */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanPurchase"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Problem"];
             503: components["responses"]["AuditUnavailable"];
         };
     };

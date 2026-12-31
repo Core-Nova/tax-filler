@@ -1,0 +1,20 @@
+category: transactional
+params:
+  # when the contract was ended (day and time in Europe/Sofia) and the day it was made
+  date:
+    kind: date
+    sample: '2027-03-15'
+  time:
+    kind: time
+    sample: '14:30'
+  contract_date:
+    kind: date
+    sample: '2027-01-11'
+  link:
+    kind: link
+    sample: https://app.taxfiller.localhost/account
+  # only when a refund is owed: the last day it is due, by the means of payment used for the purchase
+  refund_date:
+    kind: date
+    sample: '2027-03-29'
+    optional: true

@@ -30,6 +30,7 @@ private const val SANDBOX_PAGES = "taxfiller.billing.payments.sandbox-pages=true
     properties = [
         CONSUMERS_OFF, RELAY_OFF, SWEEP_OFF, WITHDRAWAL_ONLY, WEBHOOK_SECRET_ON, PLAN_PAYMENTS_SANDBOX, SANDBOX_MANUAL, RETURN_URL,
         SANDBOX_PAGES, TEST_PLAN_PRICE, TEST_PLAN_TERM, TEST_PLAN_CURRENCY, TEST_PLAN_TERMS,
+        TEST_PLAN_TEXTS, TEST_TRADER,
     ],
 )
 @AutoConfigureMockMvc
@@ -123,6 +124,32 @@ class PlanPaymentTest : BillingTestBase() {
                 .query(String::class.java)
                 .single()
         } shouldBe "sandbox_refund_${UUID.nameUUIDFromBytes("plan-refund:${bought.id}".toByteArray())} provider:sandbox"
+    }
+
+    @Test
+    fun `ending a paid contract pays the unused part back through the provider, once (V42)`() {
+        val who = person()
+        val bought = buy(who, early = true)
+        payOnSandbox(checkout(who, bought.id))
+        val ended = post("plan-purchases/${bought.id}/termination", who, emptyMap<String, Any>()).body!!
+        ended["ending"]["refund"]["amount"].asText() shouldBe "30.00"
+        ended["ending"]["refundStatus"].asText() shouldBe "paid"
+        post("plan-purchases/${bought.id}/termination", who, emptyMap<String, Any>()).body shouldBe ended
+    }
+
+    @Test
+    fun `a contract ended before it was paid refunds nothing, and a payment that still arrives goes back in full (V42)`() {
+        val who = person()
+        val bought = buy(who)
+        val link = checkout(who, bought.id)
+        val ended = post("plan-purchases/${bought.id}/termination", who, emptyMap<String, Any>()).body!!
+        ended["ending"]["refund"]["amount"].asText() shouldBe "0.00"
+        checkout(who, bought.id).code shouldBe "payment_not_due"
+        payOnSandbox(link)
+        purchase(who, bought.id)["ending"].let {
+            it["refund"]["amount"].asText() shouldBe "30.00"
+            it["refundStatus"].asText() shouldBe "paid"
+        }
     }
 
     @Test

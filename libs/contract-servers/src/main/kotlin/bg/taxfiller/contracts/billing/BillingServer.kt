@@ -30,6 +30,12 @@ interface CheckoutPlanPurchaseEndpoint {
     ): CheckoutLink
 }
 
+/** `GET /v1/plan-purchases/closing-check` of billing-service (`checkPlansBeforeClosing`). */
+interface CheckPlansBeforeClosingEndpoint {
+    @GetMapping("/plan-purchases/closing-check")
+    fun checkPlansBeforeClosing(): PlanClosingCheck
+}
+
 /** `POST /v1/statement-matches/{id}/confirm` of billing-service (`confirmStatementMatch`). */
 interface ConfirmStatementMatchEndpoint {
     @PostMapping("/statement-matches/{id}/confirm")
@@ -99,6 +105,20 @@ interface DeleteInvoiceEndpoint {
     )
 }
 
+/** `POST /v1/plan-purchases/{id}/termination` of billing-service (`endPlanContract`). */
+interface EndPlanContractEndpoint {
+    @PostMapping("/plan-purchases/{id}/termination")
+    fun endPlanContract(
+        @PathVariable("id") id: UUID,
+    ): PlanPurchase
+}
+
+/** `GET /v1/users/me/export` of billing-service (`exportMyPlanPurchases`). */
+interface ExportMyPlanPurchasesEndpoint {
+    @GetMapping("/users/me/export")
+    fun exportMyPlanPurchases(): PlanExport
+}
+
 /** `GET /v1/settings` of billing-service (`getBillingSettings`). */
 interface GetBillingSettingsEndpoint {
     @GetMapping("/settings")
@@ -119,6 +139,25 @@ interface GetInvoiceEndpoint {
     fun getInvoice(
         @PathVariable("id") id: UUID,
     ): ResponseEntity<Invoice>
+}
+
+/** `GET /v1/plan-purchases/{id}/confirmation` of billing-service (`getPlanConfirmation`). */
+interface GetPlanConfirmationEndpoint {
+    @GetMapping("/plan-purchases/{id}/confirmation")
+    fun getPlanConfirmation(
+        @PathVariable("id") id: UUID,
+        @RequestParam("language", required = false) language: String?,
+    ): PlanConfirmation
+}
+
+/** `GET /v1/plans/{key}/terms/{version}` of billing-service (`getPlanTerms`). */
+interface GetPlanTermsEndpoint {
+    @GetMapping("/plans/{key}/terms/{version}")
+    fun getPlanTerms(
+        @PathVariable("key") key: String,
+        @PathVariable("version") version: String,
+        @RequestParam("language", required = false) language: String?,
+    ): PlanTermsText
 }
 
 /** `GET /v1/statement-matching/settings` of billing-service (`getStatementMatchingSettings`). */

@@ -16,7 +16,7 @@ import java.time.Instant
  *   the part that matches the time served until the statement arrived, out of the plan's term (ЗЗП чл. 55, ал. 5),
  *   rounded half up to cents and never below 0;
  * - (V31) with the request and the acknowledgement, the right ends once the service is performed in full (ЗЗП чл. 57,
- *   т. 1): when a service call marks it so, or when the plan's term has been served.
+ *   т. 1). What that is depends on the plan (V42, [PlanType]): the end of the term, or the one return prepared.
  */
 object WithdrawalMath {
     private const val CENTS = 2
@@ -40,19 +40,11 @@ object WithdrawalMath {
         periodEnd: Instant,
     ): Boolean = at.isBefore(periodEnd)
 
-    /**
-     * When the service is performed in full (V31): the earlier of the moment a service call marked it ([markedAt]) and
-     * the end of the term served from [serviceStartsAt] (a plan whose service is its term is performed in full when the
-     * term has been served).
-     */
-    fun performedAt(
+    /** The end of a term of [termDays] served from [serviceStartsAt]. */
+    fun termEnd(
         serviceStartsAt: Instant,
         termDays: Long,
-        markedAt: Instant?,
-    ): Instant {
-        val termServed = serviceStartsAt.plusSeconds(termDays * SECONDS_PER_DAY)
-        return if (markedAt != null && markedAt.isBefore(termServed)) markedAt else termServed
-    }
+    ): Instant = serviceStartsAt.plusSeconds(termDays * SECONDS_PER_DAY)
 
     /**
      * Whether the right of withdrawal has ended at [at] because the service was performed in full (ЗЗП чл. 57, т. 1
@@ -61,9 +53,9 @@ object WithdrawalMath {
      */
     fun rightEnded(
         earlyStart: Boolean,
-        performedAt: Instant,
+        performedAt: Instant?,
         at: Instant,
-    ): Boolean = earlyStart && !at.isBefore(performedAt)
+    ): Boolean = earlyStart && performedAt != null && !at.isBefore(performedAt)
 
     /** The refund of [price] for a statement received at [at] when the service started at [serviceStartsAt] for a term of [termDays]. */
     fun refund(

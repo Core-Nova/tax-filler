@@ -157,7 +157,8 @@ channels:
       holds data of that user erases it and confirms with `user.erasure_completed`. identity-service writes it
       to its outbox in the deleting transaction; the relay publishes with the row id as `Nats-Msg-Id`.
       Consumers: filing-service, submission-service, notification-service (durable `<prefix>-user-deleted`),
-      admin-service (durable `admin-service-user-deleted`)
+      admin-service (durable `admin-service-user-deleted`), billing-service (durable `billing-user-deleted`, V42: it
+      confirms only when no refund of a paid plan is owed any more)
       and document-service (durable `document-user-deleted`; it also accepts `user_id`, `subject` or `sub`).
     messages:
       deleted: { $ref: '#/components/messages/UserDeleted' }
@@ -712,7 +713,7 @@ channels:
   billingPlanPurchased:
     address: billing.plan.purchased.v1
     description: |
-      A person bought a paid plan (V14, flag `billing.withdrawal`): the contract was made at `concludedAt`, the right of withdrawal runs until `withdrawalEndsAt` (exclusive, `[verify]` ЗЗП чл. 50) and the service starts at `serviceStartsAt`. With `earlyStart` the person expressly asked that the service start within the withdrawal period and acknowledged what that means for the right of withdrawal (ЗЗП чл. 55, 57 `[verify]`): both with the version of their text and the time billing-service received them. Meant for notification-service to confirm the contract and the request and acknowledgement on a durable medium (e-mail, `plan_purchase_confirmed`; durable `notification-billing-plan-purchased-v1`). Published by billing-service through its outbox. Account event (no firm): ids, codes, versions and times only, never the price, a name or an address. schemaVersion 1.
+      A person bought a paid plan (V14, flag `billing.withdrawal`): the contract was made at `concludedAt`, the right of withdrawal runs until `withdrawalEndsAt` (exclusive, `[verify]` ЗЗП чл. 50) and the service starts at `serviceStartsAt`. With `earlyStart` the person expressly asked that the service start within the withdrawal period and acknowledged what that means for the right of withdrawal (ЗЗП чл. 55, 57 `[verify]`): both with the version of their text and the time billing-service received them. Meant for notification-service to confirm the contract and the request and acknowledgement on a durable medium (e-mail, `plan_purchase_confirmed`; durable `notification-billing-plan-purchased-v1`). Published by billing-service through its outbox. Account event (no firm): ids, codes, versions, times and, since V42, what was sold and by whom (`planType`, the return of a one-return plan, the plan's `texts` by language and the `trader`'s own public details); never the price, nor a name or an address of the buyer. The price is in the confirmation stored with the purchase (`GET /v1/plan-purchases/{id}/confirmation`), which the e-mail names. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/BillingPlanPurchased' }
   billingPlanWithdrawn:
@@ -721,6 +722,12 @@ channels:
       The account holder withdrew from a paid plan's contract with the online withdrawal statement (V14, ЗЗП чл. 52а `[verify]`, flag `billing.withdrawal`): the version of the statement text and the time it was received; `refundDue` says whether a refund is owed (never its amount; the account reads it with `GET /v1/plan-purchases`). Meant for notification-service to confirm receipt of the withdrawal on a durable medium without delay (e-mail, `plan_withdrawal_received`; durable `notification-billing-plan-withdrawn-v1`). Published by billing-service through its outbox, once per purchase. Account event (no firm): ids, codes, versions and times, and the name the person gave in the statement (`consumerName`), which the receipt must repeat. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/BillingPlanWithdrawn' }
+  billingPlanEnded:
+    address: billing.plan.ended.v1
+    description: |
+      The account holder ended a paid plan's contract early, apart from a withdrawal (V42, flag `billing.withdrawal`): when, and whether a refund is owed (`refundDue`, never its amount; the account reads it with `GET /v1/plan-purchases`). Meant for notification-service to confirm it by e-mail (`plan_contract_ended`; durable `notification-billing-plan-ended-v1`). Published by billing-service through its outbox, once per purchase; not sent when the contract ends because the account was deleted (there is no address any more). Account event (no firm): ids, codes and times only. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/BillingPlanEnded' }
   documentReceived:
     address: document.received
     description: |
@@ -908,6 +915,14 @@ operations:
     action: receive
     channel: { $ref: '#/channels/userDeleted' }
     title: notification-service erases the message log rows of that user (durable `notification-service-user-deleted`)
+  billing-service_receiveUserDeleted:
+    action: receive
+    channel: { $ref: '#/channels/userDeleted' }
+    title: billing-service ends the user's running paid plans, keeps only what an owed refund and the books need and deletes the rest (V42; durable `billing-user-deleted`; confirms with `user.erasure_completed` once no refund is owed)
+  billing-service_publishErasureCompleted:
+    action: send
+    channel: { $ref: '#/channels/userErasureCompleted' }
+    title: billing-service holds no personal data of the user any more (V42, outbox, Nats-Msg-Id = eventId)
   auditService_receiveUserDeleted:
     action: receive
     channel: { $ref: '#/channels/userDeleted' }
@@ -1076,6 +1091,10 @@ operations:
     action: receive
     channel: { $ref: '#/channels/billingPlanPurchased' }
     title: notification-service e-mails the account holder the confirmation of a paid plan contract, with the right of withdrawal and any early-start request and acknowledgement (V14; durable `notification-billing-plan-purchased-v1`; tolerant reader; no flag of its own, the publisher is behind `billing.withdrawal`; one mail per purchase, template `plan_purchase_confirmed`, category `transactional`)
+  notification-service_receivePlanEnded:
+    action: receive
+    channel: { $ref: '#/channels/billingPlanEnded' }
+    title: notification-service e-mails the account holder that the contract of a paid plan has ended (V42; durable `notification-billing-plan-ended-v1`; tolerant reader; no flag of its own, the publisher is behind `billing.withdrawal`; one mail per purchase, template `plan_contract_ended`, category `transactional`)
   notification-service_receivePlanWithdrawn:
     action: receive
     channel: { $ref: '#/channels/billingPlanWithdrawn' }
@@ -2000,6 +2019,10 @@ operations:
     action: send
     channel: { $ref: '#/channels/billingPlanPurchased' }
     title: billing-service publishes billing.plan.purchased.v1 (V14, outbox; Nats-Msg-Id = eventId)
+  billing-service_publishBillingPlanEnded:
+    action: send
+    channel: { $ref: '#/channels/billingPlanEnded' }
+    title: billing-service publishes billing.plan.ended.v1 (V42, outbox; Nats-Msg-Id = eventId)
   billing-service_publishBillingPlanWithdrawn:
     action: send
     channel: { $ref: '#/channels/billingPlanWithdrawn' }
@@ -2731,6 +2754,11 @@ components:
       name: billing.plan.purchased.v1
       summary: "A person bought a paid plan, with or without an early start. Published by billing-service through its outbox (V14)."
       payload: { $ref: '#/components/schemas/BillingPlanPurchased' }
+    BillingPlanEnded:
+      x-schema-version: 1
+      name: billing.plan.ended.v1
+      summary: "A person ended a paid plan's contract early. Published by billing-service through its outbox (V42)."
+      payload: { $ref: '#/components/schemas/BillingPlanEnded' }
     BillingPlanWithdrawn:
       x-schema-version: 1
       name: billing.plan.withdrawn.v1
@@ -2991,7 +3019,7 @@ components:
         userId: { type: string, format: uuid }
         service:
           type: string
-          enum: [filing-service, submission-service, document-service, notification-service, admin-service]
+          enum: [filing-service, submission-service, document-service, notification-service, admin-service, billing-service]
     CaseEvent:
       type: object
       required: [eventId, occurredAt, caseId, taxYear]
@@ -4091,6 +4119,46 @@ components:
         earlyStartRequestedAt: { type: string, format: date-time }
         acknowledgementVersion: { type: string, description: 'Version of the acknowledgement text (only with `earlyStart`)' }
         acknowledgedAt: { type: string, format: date-time }
+        planType: { type: string, description: 'V42: `term` or `one_return`' }
+        taxYear: { type: integer, description: 'V42: the return a one-return plan covers' }
+        country: { type: string, pattern: '^[A-Z]{2}$' }
+        texts:
+          type: object
+          description: 'V42: what the buyer was told of the plan, by language (`bg`, `en`), for the confirmation e-mail; never the price'
+          additionalProperties:
+            type: object
+            required: [name, includes, vatStatement, termStatement]
+            properties:
+              name: { type: string }
+              includes: { type: array, items: { type: string } }
+              vatStatement: { type: string }
+              termStatement: { type: string }
+        trader:
+          type: object
+          description: 'V42: who sold the plan (the operator''s own public details)'
+          required: [name, address, registrationNumber, email, phone]
+          properties:
+            name: { type: string }
+            address: { type: string }
+            registrationNumber: { type: string }
+            email: { type: string }
+            phone: { type: string }
+            vatNumber: { type: string }
+    BillingPlanEnded:
+      type: object
+      description: "A person ended a paid plan's contract early, apart from a withdrawal (V42). Ids, codes and times only; never an amount, a name or an address."
+      required: [eventId, occurredAt, accountId, purchaseId, planKey, concludedAt, endedAt, refundDue]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        accountId: { type: string, format: uuid, description: The account the plan belongs to (token `sub`) }
+        actorId: { type: [string, 'null'], description: 'Token `act.sub`, else `sub`' }
+        purchaseId: { type: string, format: uuid }
+        planKey: { type: string }
+        concludedAt: { type: string, format: date-time, description: When the contract was made }
+        endedAt: { type: string, format: date-time, description: When it was ended }
+        refundDue: { type: boolean, description: Whether a refund is owed (its amount is never in an event) }
     BillingPlanWithdrawn:
       type: object
       description: "A person withdrew from a paid plan's contract with the online withdrawal statement (V14). Never an amount. Carries the name the person gave in the statement, because the receipt must repeat the statement (ЗЗП чл. 52а, ал. 5)."

@@ -859,6 +859,11 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/v1/workspaces/{id}/slots/{season}/facts` | `slots.read` | @DecidedInService |
 | PUT | `/v1/workspaces/{id}/slots/{season}` | `slots.manage` | @Requires |
 | GET | `/v1/plans` | `account.manage` (in person) | @Requires |
+| GET | `/v1/plans/{key}/terms/{version}` | `account.manage` (in person) | @Requires |
+| GET | `/v1/users/me/export` | `account.export` (in person); only the caller's own purchases (owner = token `sub`, in person) | @Requires |
+| GET | `/v1/plan-purchases/closing-check` | `account.manage` (in person) | @Requires |
+| GET | `/v1/plan-purchases/{id}/confirmation` | `account.manage` (in person) | @Requires |
+| POST | `/v1/plan-purchases/{id}/termination` | `account.manage` (in person) | @Requires |
 | GET | `/v1/plan-purchases` | `account.manage` (in person) | @Requires |
 | POST | `/v1/plan-purchases` | `account.manage` (in person) | @Requires |
 | POST | `/v1/plan-purchases/{id}/checkout` | `account.manage` (in person) | @Requires |

@@ -50,8 +50,15 @@ class ParamValidator(
             ParamKind.TIME -> value.takeIf { TIME.matches(it) }
             ParamKind.PERSON_NAME -> value.trim().takeIf { PERSON_NAME.matches(it) }
             ParamKind.PLAN_KEY -> value.takeIf { PLAN_KEY.matches(it) }
-            ParamKind.EMAIL -> value.takeIf { it.length <= MAX_EMAIL && EMAIL.matches(it) }
+            ParamKind.PLAN_TEXT -> value.takeIf { matches(it, PLAN_TEXT, MAX_PLAN_TEXT) }
+            ParamKind.EMAIL -> value.takeIf { matches(it, EMAIL, MAX_EMAIL) }
         } ?: throw RefusedException(RefusalCode.PARAM_INVALID)
+
+    private fun matches(
+        value: String,
+        shape: Regex,
+        longest: Int,
+    ): Boolean = value.length <= longest && shape.matches(value)
 
     private fun isAllowedLink(value: String): Boolean {
         if (value.length > MAX_LINK || !SAFE_LINK.matches(value)) return false
@@ -77,6 +84,7 @@ class ParamValidator(
     private companion object {
         const val MAX_LINK = 2048
         const val MAX_EMAIL = 254
+        const val MAX_PLAN_TEXT = 2000
         const val MAX_COUNTS = 4000
         const val MAX_COUNT_LINES = 60
         val COUNT_LINE = Regex("^[0-9]{1,4}\t[\\p{L}\\p{N}][\\p{L}\\p{N} ,.'()/:-]{0,79}$")
@@ -89,6 +97,9 @@ class ParamValidator(
         // what billing-service takes as the name in a withdrawal statement (PlanPurchaseRules), so no receipt is refused
         val PERSON_NAME = Regex("^\\p{L}[\\p{L}\\p{M} .'’\\-]{0,119}$")
         val PLAN_KEY = Regex("^[a-z0-9][a-z0-9_\\-]{0,59}$")
+
+        // what billing-service's catalogue takes (PlanCatalogueLoader), so no confirmation is refused; + starts a telephone number
+        val PLAN_TEXT = Regex("^\\+?[\\p{L}\\p{N}][\\p{L}\\p{M}\\p{N} ,.;:()„“”\"'’&/+№%–-]*$")
         val EMAIL = Regex("^[^\\s@<>]+@[^\\s@<>]+$")
         val DISPLAY_DATE: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy")
     }

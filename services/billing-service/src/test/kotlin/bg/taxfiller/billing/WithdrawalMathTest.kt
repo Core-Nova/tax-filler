@@ -1,11 +1,13 @@
 package bg.taxfiller.billing
 
+import bg.taxfiller.billing.model.PlanEndMath
 import bg.taxfiller.billing.model.WithdrawalMath
 import bg.taxfiller.billing.model.WithdrawalTerms
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import java.math.BigDecimal
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 
 /** V14: the withdrawal period and the refund, as pure arithmetic (`[verify]` rules, see WithdrawalMath). */
@@ -44,11 +46,18 @@ class WithdrawalMathTest {
     }
 
     @Test
-    fun `full performance is the earlier of the service call's mark and the term served`() {
-        val start = Instant.parse("2026-12-20T10:00:00Z")
-        WithdrawalMath.performedAt(start, 7, null) shouldBe Instant.parse("2026-12-27T10:00:00Z")
-        WithdrawalMath.performedAt(start, 7, Instant.parse("2026-12-21T08:00:00Z")) shouldBe Instant.parse("2026-12-21T08:00:00Z")
-        WithdrawalMath.performedAt(start, 7, Instant.parse("2027-02-01T00:00:00Z")) shouldBe Instant.parse("2026-12-27T10:00:00Z")
+    fun `ending a term early refunds the unused days, half up to the cent, never more than the price or less than nothing`() {
+        val start = LocalDate.of(2026, 12, 20)
+        val price = BigDecimal("30.00")
+        PlanEndMath.termRefund(price, 300, start, start.minusDays(5)) shouldBe price
+        PlanEndMath.termRefund(price, 300, start, start) shouldBe price
+        PlanEndMath.termRefund(price, 300, start, start.plusDays(100)) shouldBe BigDecimal("20.00")
+        PlanEndMath.termRefund(price, 300, start, start.plusDays(300)) shouldBe BigDecimal("0.00")
+        PlanEndMath.termRefund(price, 300, start, start.plusDays(400)) shouldBe BigDecimal("0.00")
+        // 0.05 x 1 of 2 days = 0.025 unused, rounds up in the person's favour
+        PlanEndMath.termRefund(BigDecimal("0.05"), 2, start, start.plusDays(1)) shouldBe BigDecimal("0.03")
+        PlanEndMath.oneReturnRefund(price, prepared = false) shouldBe price
+        PlanEndMath.oneReturnRefund(price, prepared = true) shouldBe BigDecimal("0.00")
     }
 
     @Test
@@ -56,6 +65,7 @@ class WithdrawalMathTest {
         val performed = Instant.parse("2026-12-27T10:00:00Z")
         WithdrawalMath.rightEnded(true, performed, performed.minusSeconds(1)) shouldBe false
         WithdrawalMath.rightEnded(true, performed, performed) shouldBe true
+        WithdrawalMath.rightEnded(true, null, performed) shouldBe false
         WithdrawalMath.rightEnded(false, performed, performed.plusSeconds(86_400)) shouldBe false
     }
 

@@ -57,7 +57,13 @@ data class WithdrawalStatement(
     val consumerName: String?,
 )
 
-/** One purchase of a paid plan by an account ([holderId], the token `sub`); `active` or `withdrawn`. */
+/** The return a one-return plan was bought for (V42): its tax year and country (ISO 3166-1 alpha-2). */
+data class CoveredReturn(
+    val taxYear: Int,
+    val country: String,
+)
+
+/** One purchase of a paid plan by an account ([holderId], the token `sub`); `active`, `withdrawn` or `ended` (V42). */
 data class PlanPurchase(
     val id: UUID,
     val holderId: UUID,
@@ -80,10 +86,29 @@ data class PlanPurchase(
     val performedBy: String? = null,
     /** V31: paying for it through the provider (null: no payment is taken here, as before V31 or with no provider). */
     val payment: PlanPayment? = null,
+    /** V42: what was bought. A row from before has no type and is read as a plan for a term, the rule kinder to the buyer. */
+    val type: PlanType = PlanType.TERM,
+    /** V42: the return a one-return plan covers; null for a plan for a term. */
+    val coveredReturn: CoveredReturn? = null,
+    /** V42: the contract ended before its time, apart from a withdrawal. */
+    val ending: PlanEnding? = null,
 ) {
+    /** What comes back after a withdrawal or an ending; null while active. */
+    val refund: BigDecimal? get() = withdrawal?.refund ?: ending?.refund
+
+    /** Where paying [refund] back stands; null when nothing comes back. */
+    val refundState: PlanRefund? get() = if (withdrawal != null) withdrawal.refundState else ending?.refundState
+
+    /** Whether a refund still has to be paid (owed, or refused by the provider). */
+    val refundWaiting: Boolean get() = refundState?.status in PlanRefund.WAITING
+
+    fun withRefundState(state: PlanRefund): PlanPurchase =
+        copy(withdrawal = withdrawal?.copy(refundState = state), ending = ending?.copy(refundState = state))
+
     companion object {
         const val ACTIVE = "active"
         const val WITHDRAWN = "withdrawn"
+        const val ENDED = "ended"
     }
 }
 
@@ -95,6 +120,8 @@ data class PlanPurchaseView(
     val purchase: PlanPurchase,
     val canWithdraw: Boolean,
     val performedAt: Instant? = null,
+    /** V42: whether the contract may be ended early now: active and not performed in full yet. */
+    val canEnd: Boolean = false,
 )
 
 /**
@@ -106,12 +133,15 @@ data class PlanPurchaseRequest(
     val requestVersion: String?,
     val acknowledgementVersion: String?,
     val termsVersion: String? = null,
+    /** V42: the return a one-return plan is bought for; both or neither. */
+    val taxYear: Int? = null,
+    val country: String? = null,
 )
 
 /**
  * V40: filing-service's word that a return of an account was prepared: the return's tax year and country (ISO 3166-1
- * alpha-2) and when it was prepared. Ids and dates only. The year and country are taken and checked but decide nothing
- * yet: the plans do not say which returns they cover (`PlanPurchaseRules.covers`).
+ * alpha-2) and when it was prepared. Ids and dates only. Since V42 the year and country name the one-return purchase it
+ * performs (`PlanPurchaseRules.covers`).
  */
 data class PreparedReturn(
     val taxYear: Int,
@@ -157,7 +187,7 @@ interface PlanPurchaseStore {
     ): List<PlanPurchase>
 
     /**
-     * Withdrawn purchases of every account whose refund still waits to be paid (owed or failed), the oldest withdrawal
+     * Withdrawn and ended purchases of every account whose refund still waits to be paid (owed or failed), the oldest withdrawal
      * first, from [offset], at most [limit] (V40). Runs with no account bound: it opens the read-only policy
      * `plan_purchase_refund_queue` for its transaction and sees nothing else.
      */
@@ -171,6 +201,12 @@ interface PlanPurchaseStore {
         withdrawal: PlanWithdrawal,
     )
 
+    /** Records that the contract of active purchase [id] ended early (V42). */
+    fun end(
+        id: UUID,
+        ending: PlanEnding,
+    )
+
     /** Records that the service of purchase [id] was performed in full at [at], marked by [by] (V31). */
     fun markPerformed(
         id: UUID,
@@ -178,7 +214,7 @@ interface PlanPurchaseStore {
         by: String,
     )
 
-    /** Records where paying back the refund of withdrawn purchase [id] stands (V31). */
+    /** Records where paying back the refund of withdrawn or ended purchase [id] stands (V31). */
     fun settleRefund(
         id: UUID,
         refund: PlanRefund,
@@ -192,7 +228,7 @@ interface PlanPurchaseStore {
     )
 
     /**
-     * A payment that arrived after the purchase was withdrawn while nothing was paid (V31): the refund becomes [amount]
+     * A payment that arrived after the purchase was withdrawn or ended while nothing was paid (V31): the refund becomes [amount]
      * (all that was paid) and where paying it back stands.
      */
     fun refundLatePayment(

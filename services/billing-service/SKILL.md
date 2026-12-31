@@ -399,6 +399,32 @@ withdrawalAcknowledgement?: {textVersion}}`. The plan, its price, currency and t
   recorded with that version and the time the service received it. **Without them (the default, law-neutral)** the
   service starts only when the withdrawal period ends (`serviceStartsAt` = `withdrawalEndsAt`) and a withdrawal refunds
   the whole price; with them the service starts at once. Answers 201 with the purchase; a retry answers the first one.
+- **What a plan is** (V42). `type` `term`: performed in full only when its term ends. `one_return`: performed when the
+  return of the `taxYear` and `country` named in the purchase is prepared (needed to buy it; 400 `required`, with a term plan
+  `not_allowed`). A row from before V42 has no type and reads as `term`; an old `performed_at` mark on it stays recorded and
+  ends nothing. `GET /v1/plans` serves `type`, `renews` (false), `priceIncludesVat` (true), `texts` by language and the
+  `trader`; `GET /v1/plans/{key}/terms/{version}` the plan's own terms at the version sold now. A plan lacking any of it stops
+  the service at start-up (`PlanCatalogueLoader`).
+- **Stored confirmation** (V42, `PlanConfirmationWriter`, table `plan_confirmation`): written with the purchase in both
+  languages and never changed: trader, content, final price with VAT, term, right of withdrawal with the model form, the exact
+  words of the two consents (`plans/consent-texts.yaml`, the client's `plans.consent.*`) and the plan's terms.
+  `GET /v1/plan-purchases/{id}/confirmation?language=`. Events and mails carry no amount, so the mail says what was sold, by whom
+  and how to withdraw, and links to this document for the price `[verify]` that mail and stored document together are a
+  durable medium (ЗЗП чл. 49, ал. 8).
+- **Ending the contract** (V42, `PlanEndingService`): `POST /v1/plan-purchases/{id}/termination`, no body, no reason, apart from a
+  withdrawal: status `ended`, `ending` {endedAt, refund, refundStatus}, once (row lock), event `billing.plan.ended.v1`. The
+  refund rule is `PlanEndMath`, its only place `[assumption]` until the owner decides: the unused calendar days of the term, half
+  up to cents (the day it ends on is not used); a one-return plan the whole price until its return is prepared, then 0;
+  never less than an open withdrawal; 0 while unpaid (a late payment goes back in full).
+- **Before a deletion** (V42): `GET /v1/plan-purchases/closing-check`: what may be withdrawn from or ended, what each pays back,
+  and refunds still waiting.
+- **Deleted account** (V42, `PlanErasureService`, `user.deleted`, durable `billing-user-deleted`, whatever the flag): running
+  contracts are ended by the system (their refund is then owed), purchases no money moved for are deleted, the others keep plan,
+  amounts, dates, versions and payment references `[verify]` (ЗСч чл. 12; how long is an owner decision, nothing deletes them yet);
+  ids of who acted and the stored confirmation go, the statement's name too unless it alone says whom to pay by hand.
+  `user.erasure_completed` once no refund waits (table `plan_holder_erasure`); identity must list `billing-service` in
+  `ERASURE_EXPECTED_SERVICES`. Firm records that name a member or contact by id are the firm's and stay.
+- **Export** (V49): `GET /v1/users/me/export` (`account.export`, in person, no-store, behind no flag): every purchase.
 - **Period** `[verify]`: ends at the end of the `period-days`th (14) day after the day the contract was made, in the
   calendar of `plans.withdrawal.zone` (Europe/Sofia); `withdrawalEndsAt` is that instant (exclusive). `canWithdraw` in
   every answer: active and within the period now.
@@ -411,9 +437,10 @@ withdrawalAcknowledgement?: {textVersion}}`. The plan, its price, currency and t
   the purchase), half up to cents, never below 0 (ЗЗП чл. 55, ал. 5 read as time served; the owner may choose another
   measure).
 - **Full performance** (V31, ЗЗП чл. 57, т. 1 `[verify]`, engineering reading, not legal advice): with the express
-  request and the acknowledgement, the right of withdrawal ends once the service is performed in full: the earlier of
-  the plan's term served from `serviceStartsAt` and a service call's mark (`PlanPurchaseService.markPerformed`;
-  `performed_at`, `performed_by` = the calling client; a withdrawn purchase is 409 `plan_withdrawn`). After that a
+  request and the acknowledgement, the right of withdrawal ends once the service is performed in full (V42: by the plan's
+  type, above). A service call's mark (`PlanPurchaseService.markPerformed`; `performed_at`, `performed_by` = the calling
+  client) is for one-return plans; on a plan for a term it is 409 `plan_ends_with_term`, on a withdrawn or ended purchase
+  409 `plan_withdrawn` / `plan_ended`. After that a
   withdrawal is 409 `withdrawal_right_ended` (the period check comes first: after the period it stays
   `withdrawal_period_over`), `canWithdraw` is false and `performedAt` is in the answer. Without both consents full
   performance never ends the right. **Route** (V37): `POST /v1/internal/accounts/{accountId}/plan-purchases/{id}/performance`,
@@ -424,9 +451,8 @@ withdrawalAcknowledgement?: {textVersion}}`. The plan, its price, currency and t
   `POST /v1/internal/accounts/{accountId}/plan-purchases/performance` `{taxYear, country (A-Z{2}), preparedAt}`, same
   scope, token rules and gate (call map `filing-prepared-return`): filing-service says the account's return was prepared
   (on the move to `prepared`, its flag `billing.plan_performance`) and `PlanPurchaseService.markCovering` marks every
-  active purchase of the account that covers it (`PlanPurchaseRules.covers`: `concludedAt <= preparedAt` and the term not
-  served out by then; the catalogue says nothing about years or countries yet, so `taxYear` and `country` are validated
-  and decide nothing `[assumption]`), each as `markPerformed` does (first mark stands). Answers `PlanPerformanceList`
+  active one-return purchase of the account for that very `taxYear` and `country` (`PlanPurchaseRules.covers`, V42;
+  `concludedAt <= preparedAt`), each as `markPerformed` does (first mark stands). Answers `PlanPerformanceList`
   `{items}` (no price; empty is the normal case); a withdrawn purchase is never marked (also re-checked under the row
   lock); another account's purchases are never read (RLS on the path's account); a bad body is 400.
 - **Refund paid back** (V31): a refund above 0 goes to the `RefundProvider` port in the withdrawal's transaction;
@@ -471,7 +497,7 @@ withdrawalAcknowledgement?: {textVersion}}`. The plan, its price, currency and t
   for a real provider). The right of withdrawal still ends on full performance after an early start (ЗЗП чл. 57, т. 1
   `[verify]`).
 - Not built: the notification consumer and templates, a real provider (OP14), prices (none are shipped; the only
-  plan is the fictional `testplan` of `dev-stack --e2e`), plans that say which tax years or countries they cover.
+  plan is the fictional `testplan` of `dev-stack --e2e`).
 - Tests: `WithdrawalMathTest` (period end in Sofia time, refunds), `PlanPurchaseTest` (default and early start with
   versions and times, consents together and known, idempotent retry, full and partial refund, taken once, the period's
   last second, unknown statement version, other accounts and RLS, delegates refused), `PlanPurchaseFlagOffTest`,

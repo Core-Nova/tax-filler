@@ -80,6 +80,9 @@ test('--e2e turns on the flags the specs need', () => {
     serviceEnv('billing', false).TAXFILLER_BILLING_PLANS_CATALOGUE_TESTPLAN_PRICE,
     undefined,
   );
+  // V42: a plan without its texts or the trader's details would stop billing-service at start-up
+  assert.equal(serviceEnv('billing', true).TAXFILLER_BILLING_PLANS_CATALOGUE_TESTPLAN_TYPE, 'term');
+  assert.ok(serviceEnv('billing', true).TAXFILLER_BILLING_PLANS_TRADER_ADDRESS);
   // V31: plan payments through the sandbox and its test page, only with --e2e; the shell wins
   assert.equal(serviceEnv('billing', true).BILLING_PLAN_PAYMENT_PROVIDER, 'sandbox');
   assert.equal(serviceEnv('billing', true).BILLING_SANDBOX_PAGES, 'true');

@@ -100,6 +100,11 @@ contacts who hold `pay`. `InvoiceIssuedNotice`; rules in [SKILL.md](SKILL.md). N
 Behind `billing.withdrawal` (`BILLING_FLAGS_ENABLED=billing.withdrawal`); rules in [SKILL.md](SKILL.md). Configuration
 (`application.yml`, `taxfiller.billing.plans`), all `[verify]` until a lawyer has checked them:
 
+- Since V42 every plan also needs `type` (`term` or `one_return`), `renewal: ends` and, in `texts.bg` and `texts.en`,
+  `name`, `includes`, `vat-statement`, `term-statement` and `terms`; and any plan needs `plans.trader` (`name`, `address`,
+  `registration-number`, `email`, `phone`, `vat-number` when registered). The service does not start without them. The
+  packaged wording of the consents (`src/main/resources/plans/consent-texts.yaml`) must have every version the withdrawal
+  settings take. No plan and no price ships; the only one is the fictional `testplan` of `dev-stack --e2e`.
 - `catalogue.<key>`: `price` (a quoted decimal above 0, at most 2 places), `currency` (one of `currency-since`; the plan
   is on offer only in the years of that currency), `term-days` (1 to 3660) and `terms-version` (the version of the
   plan's terms the checkout shows). None is set: the owner prices the plans (`application.yml` has a commented example

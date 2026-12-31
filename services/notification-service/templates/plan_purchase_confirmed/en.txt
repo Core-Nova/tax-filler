@@ -1,11 +1,25 @@
 Hello,
 
-we confirm that on {{date}} you made a contract with Tax Filler for a paid plan. The service starts on {{start_date}}. Keep this message: it is the confirmation of the contract on a durable medium.
+we confirm that on {{date}} you made a contract with Tax Filler for a paid plan. The service starts on {{start_date}}. Keep this message.
 
 You can withdraw from the contract without giving a reason until {{withdrawal_date}} inclusive. Withdraw online with the withdrawal function in your account, or with the model withdrawal form in the terms:
 
 {{link}}
 
-{{#request_version}}You expressly asked for the service to start before the withdrawal period ends (your express request, version {{request_version}}, received on {{request_date}}) and confirmed that you know how this affects your right of withdrawal (your acknowledgement, version {{ack_version}}, received on {{ack_date}}).
+{{#plan}}What you bought: the plan “{{plan}}”. It includes: {{includes}}. {{term_statement}}
+
+{{vat_statement}} The price itself is in the full confirmation of the contract, not in this e-mail.
+
+We keep the full confirmation, with the price, the terms of the plan and the exact words of your consents, unchanged since the contract was made. Download it and keep it:
+
+{{confirmation_link}}
+
+Trader: {{trader_name}}, address: {{trader_address}}, identification number: {{trader_number}}, e-mail: {{trader_email}}, telephone: {{trader_phone}}. You can also send a complaint there.
+
+Model withdrawal form (fill it in and send it only if you want to withdraw): To {{trader_name}}, {{trader_address}}, {{trader_email}}. I hereby give notice that I withdraw from my contract for the provision of the following service: {{plan}}. Ordered on: {{date}}. Name and address of the consumer. Date. Signature (only on paper).
+
+{{/plan}}{{#covered_return}}The plan is for one return: {{covered_return}}.
+
+{{/covered_return}}{{#request_version}}You expressly asked for the service to start before the withdrawal period ends (your express request, version {{request_version}}, received on {{request_date}}) and confirmed that you know how this affects your right of withdrawal (your acknowledgement, version {{ack_version}}, received on {{ack_date}}).
 
 {{/request_version}}The terms, with the model withdrawal form: {{terms_link}}

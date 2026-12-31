@@ -140,7 +140,13 @@ tests), tolerant readers, never an amount, into `PlanMailService`:
 | ---------------------------------------------------------------------- | -------------------------- | -------------------------------- | --------------------------------------- |
 | `billing.plan.purchased.v1` (`notification-billing-plan-purchased-v1`) | `plan_purchase_confirmed`  | `/account`, terms `/legal/terms` | `plan_purchase_confirmed-<purchaseId>`  |
 | `billing.plan.withdrawn.v1` (`notification-billing-plan-withdrawn-v1`) | `plan_withdrawal_received` | `/account`                       | `plan_withdrawal_received-<purchaseId>` |
+| `billing.plan.ended.v1` (`notification-billing-plan-ended-v1`, V42)    | `plan_contract_ended`      | `/account`                       | `plan_contract_ended-<purchaseId>`      |
 
+- **What was sold** (V42, ЗЗП чл. 49, ал. 8 `[verify]`): from the event's `texts` (the reader's language) and `trader`, the
+  purchase mail names the plan, what it includes, the VAT and term statements, the seller, the return of a one-return plan and
+  the model withdrawal form (kind `plan_text`: billing refuses at start-up what it would not take). No amount: the price is in
+  the full confirmation billing-service stored with the contract, unchanged since, and the mail links to it
+  (`/account?confirmation=<purchaseId>`). The params are one group, absent for an event from before V42.
 - **Not marketing, not suppressible:** category `transactional` (not `optional`), so no unsubscribe or preference applies; only a hard bounce
   or a complaint on the suppression list holds them back, as for every non-security mail.
 - **No flag of its own (decision):** billing-service publishes both events only behind `billing.withdrawal` (off), so nothing arrives while it is

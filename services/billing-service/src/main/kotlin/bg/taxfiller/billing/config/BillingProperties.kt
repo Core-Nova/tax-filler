@@ -51,12 +51,39 @@ data class BillingProperties(
         val paymentProvider: String = "",
         /** V31: where the provider's checkout page sends the person back to (the account page of the app). */
         val returnUrl: String = "http://localhost:8082/account",
+        /** V42: who sells the plans, shown at the checkout and written on every confirmation; needed with any plan. */
+        val trader: Trader = Trader(),
     ) {
         data class Plan(
             val price: String = "",
             val currency: String = "",
             val termDays: Long = 365,
             val termsVersion: String = "",
+            /** V42: `term` or `one_return` (`PlanType`): what the plan's full performance is. */
+            val type: String = "",
+            /** V42: must say `ends`: the service has no renewal, so a plan that renews cannot be sold. */
+            val renewal: String = "",
+            /** V42: what a buyer is told, by language; `bg` and `en` are both needed. */
+            val texts: Map<String, Texts> = emptyMap(),
+        )
+
+        /** One language of a plan: its name, what is included, the VAT statement, the end and the plan's own terms. */
+        data class Texts(
+            val name: String = "",
+            val includes: List<String> = emptyList(),
+            val vatStatement: String = "",
+            val termStatement: String = "",
+            val terms: String = "",
+        )
+
+        data class Trader(
+            val name: String = "",
+            val address: String = "",
+            val registrationNumber: String = "",
+            val email: String = "",
+            val phone: String = "",
+            /** Only when the trader is registered for VAT. */
+            val vatNumber: String = "",
         )
 
         /** `[verify]`: the period in days, the calendar's zone and the versions of the texts a person can be shown. */

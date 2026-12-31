@@ -9,4 +9,5 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties
 data class PlanOfferList(
     val items: List<PlanOffer>,
     val takesPayment: Boolean? = null,
+    val trader: PlanTrader? = null,
 )

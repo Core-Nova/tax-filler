@@ -22,4 +22,9 @@ data class PlanPurchase(
     val termsVersion: String? = null,
     val performedAt: Instant? = null,
     val payment: PlanPayment? = null,
+    val type: String? = null,
+    val taxYear: Int? = null,
+    val country: String? = null,
+    val canEnd: Boolean? = null,
+    val ending: PlanEnding? = null,
 )

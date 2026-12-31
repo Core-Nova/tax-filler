@@ -1,0 +1,12 @@
+# V42: the wording of the two statements a person ticks at the checkout, by version, for the confirmation of the contract.
+# The app shows the same words (apps/client/src/i18n/planMessages.ts, plans.consent.request and .acknowledgement, versions
+# in features/plans/model/texts.ts). Never change a version that was in use: add the new one beside it. The service does
+# not start with a plan on offer when a version of taxfiller.billing.plans.withdrawal has no text here.
+request:
+  '2026-12':
+    bg: 'Изрично искам услугата да започне веднага, преди да е изтекъл срокът за отказ.'
+    en: 'I expressly ask that the service starts at once, before the withdrawal period has ended.'
+acknowledgement:
+  '2026-12':
+    bg: 'Знам, че губя правото си на отказ, когато услугата бъде изпълнена изцяло, и че ако се откажа преди това, ще платя частта от цената за вече изпълненото.'
+    en: 'I know that I lose my right of withdrawal once the service has been performed in full, and that if I withdraw before then I pay the part of the price for what was already performed.'

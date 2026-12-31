@@ -2,15 +2,22 @@ package bg.taxfiller.billing.mapper
 
 import bg.taxfiller.billing.dto.CheckoutLink
 import bg.taxfiller.billing.dto.MoneyData
+import bg.taxfiller.billing.dto.PlanClosingCheck
+import bg.taxfiller.billing.dto.PlanClosingItem
+import bg.taxfiller.billing.dto.PlanConfirmationData
 import bg.taxfiller.billing.dto.PlanEarlyStartData
+import bg.taxfiller.billing.dto.PlanEndingData
 import bg.taxfiller.billing.dto.PlanOfferData
 import bg.taxfiller.billing.dto.PlanOfferList
+import bg.taxfiller.billing.dto.PlanOfferTextsData
 import bg.taxfiller.billing.dto.PlanPaymentData
 import bg.taxfiller.billing.dto.PlanPerformanceData
 import bg.taxfiller.billing.dto.PlanPerformanceList
 import bg.taxfiller.billing.dto.PlanPurchaseData
 import bg.taxfiller.billing.dto.PlanPurchaseInput
 import bg.taxfiller.billing.dto.PlanPurchaseList
+import bg.taxfiller.billing.dto.PlanTermsTextData
+import bg.taxfiller.billing.dto.PlanTraderData
 import bg.taxfiller.billing.dto.PlanWithdrawalData
 import bg.taxfiller.billing.dto.PlanWithdrawalInput
 import bg.taxfiller.billing.dto.PreparedReturnInput
@@ -18,12 +25,17 @@ import bg.taxfiller.billing.dto.StaffPlanPurchaseData
 import bg.taxfiller.billing.dto.StaffPlanPurchasePage
 import bg.taxfiller.billing.model.CheckoutLinkView
 import bg.taxfiller.billing.model.PlanCaller
+import bg.taxfiller.billing.model.PlanClosing
+import bg.taxfiller.billing.model.PlanConfirmation
+import bg.taxfiller.billing.model.PlanLanguages
 import bg.taxfiller.billing.model.PlanOffer
 import bg.taxfiller.billing.model.PlanPurchase
 import bg.taxfiller.billing.model.PlanPurchaseRequest
 import bg.taxfiller.billing.model.PlanPurchaseView
 import bg.taxfiller.billing.model.PreparedReturn
 import bg.taxfiller.billing.model.StaffPurchasePage
+import bg.taxfiller.billing.model.TraderDetails
+import bg.taxfiller.billing.model.ValidationFailedException
 import bg.taxfiller.billing.model.WithdrawalStatement
 import bg.taxfiller.security.Principal
 import bg.taxfiller.web.NotFoundException
@@ -43,6 +55,8 @@ class PlanPurchaseDtoMapper {
             body.expressRequest?.textVersion,
             body.withdrawalAcknowledgement?.textVersion,
             body.termsVersion,
+            body.taxYear,
+            body.country,
         )
 
     fun statement(body: PlanWithdrawalInput): WithdrawalStatement = WithdrawalStatement(body.statementVersion!!, body.consumerName)
@@ -75,6 +89,15 @@ class PlanPurchaseDtoMapper {
             termsVersion = p.termsVersion,
             performedAt = view.performedAt,
             payment = p.payment?.let { PlanPaymentData(it.status, it.paidAt) },
+            type = p.type.code,
+            taxYear = p.coveredReturn?.taxYear,
+            country = p.coveredReturn?.country,
+            canEnd = view.canEnd,
+            ending =
+                p.ending?.let {
+                    val refund = MoneyData(it.refund.toPlainString(), p.currency)
+                    PlanEndingData(it.at, refund, it.refundState?.status, it.refundState?.paidAt)
+                },
         )
     }
 
@@ -99,9 +122,8 @@ class PlanPurchaseDtoMapper {
 
     /** V40: a purchase as staff see it: ids, amounts with the currency, dates and statuses. */
     fun staff(p: PlanPurchase): StaffPlanPurchaseData {
-        val withdrawal = p.withdrawal
-        val refund = withdrawal?.refund?.takeIf { it.signum() > 0 }
-        val state = withdrawal?.refundState
+        val refund = p.refund?.takeIf { it.signum() > 0 }
+        val state = p.refundState
         return StaffPlanPurchaseData(
             id = p.id,
             accountId = p.holderId,
@@ -109,7 +131,8 @@ class PlanPurchaseDtoMapper {
             price = MoneyData(p.price.toPlainString(), p.currency),
             status = p.status,
             concludedAt = p.concludedAt,
-            withdrawnAt = withdrawal?.receivedAt,
+            withdrawnAt = p.withdrawal?.receivedAt,
+            endedAt = p.ending?.at,
             refund = refund?.let { MoneyData(it.toPlainString(), p.currency) },
             refundStatus = state?.status,
             refundPaidAt = state?.paidAt,
@@ -124,11 +147,67 @@ class PlanPurchaseDtoMapper {
     fun offers(
         offers: List<PlanOffer>,
         takesPayment: Boolean,
+        trader: TraderDetails?,
     ): PlanOfferList =
         PlanOfferList(
-            offers.map {
-                PlanOfferData(it.key, MoneyData(it.price.setScale(2).toPlainString(), it.currency), it.termDays, it.termsVersion)
-            },
+            offers.map(::offer),
             takesPayment,
+            trader?.takeIf { offers.isNotEmpty() }?.let {
+                PlanTraderData(it.name, it.address, it.registrationNumber, it.email, it.phone, it.vatNumber)
+            },
+        )
+
+    /** The configured price is the final one with VAT, and no plan renews (the catalogue is refused otherwise). */
+    private fun offer(offer: PlanOffer): PlanOfferData =
+        PlanOfferData(
+            offer.key,
+            MoneyData(offer.price.setScale(2).toPlainString(), offer.currency),
+            offer.termDays,
+            offer.termsVersion,
+            offer.type.code,
+            renews = false,
+            priceIncludesVat = true,
+            texts = offer.texts.mapValues { (_, t) -> PlanOfferTextsData(t.name, t.includes, t.vatStatement, t.termStatement) },
+        )
+
+    /** V42: one of the two languages, Bulgarian unless asked for another; anything else is 400. */
+    fun language(asked: String?): String =
+        (asked ?: PlanLanguages.BG).also { if (it !in PlanLanguages.ALL) throw ValidationFailedException("language", "invalid") }
+
+    fun terms(
+        offer: PlanOffer,
+        language: String,
+    ): PlanTermsTextData = PlanTermsTextData(offer.key, offer.termsVersion, language, offer.texts.getValue(language).terms)
+
+    fun confirmation(
+        stored: PlanConfirmation,
+        language: String,
+    ): PlanConfirmationData =
+        PlanConfirmationData(
+            stored.purchaseId,
+            stored.createdAt,
+            language,
+            "contract-${stored.purchaseId}-$language.txt",
+            stored.texts.getValue(language),
+        )
+
+    fun closing(closings: List<PlanClosing>): PlanClosingCheck =
+        PlanClosingCheck(
+            closings.map {
+                val currency = it.purchase.currency
+                PlanClosingItem(
+                    it.purchase.id,
+                    it.purchase.planKey,
+                    it.purchase.status,
+                    it.canWithdraw,
+                    it.canEnd,
+                    it.purchase.withdrawalEndsAt,
+                    it.refundIfWithdrawn?.let { refund -> MoneyData(refund.toPlainString(), currency) },
+                    it.refundIfEnded?.let { refund -> MoneyData(refund.toPlainString(), currency) },
+                    it.refundWaiting,
+                )
+            },
+            activePlans = closings.any { it.canEnd || it.canWithdraw },
+            refundWaiting = closings.any { it.refundWaiting },
         )
 }

@@ -1,11 +1,15 @@
 package bg.taxfiller.billing.controller
 
 import bg.taxfiller.billing.dto.CheckoutLink
+import bg.taxfiller.billing.dto.PlanClosingCheck
+import bg.taxfiller.billing.dto.PlanConfirmationData
 import bg.taxfiller.billing.dto.PlanPurchaseData
 import bg.taxfiller.billing.dto.PlanPurchaseInput
 import bg.taxfiller.billing.dto.PlanPurchaseList
 import bg.taxfiller.billing.dto.PlanWithdrawalInput
 import bg.taxfiller.billing.mapper.PlanPurchaseDtoMapper
+import bg.taxfiller.billing.service.PlanConfirmations
+import bg.taxfiller.billing.service.PlanEndingService
 import bg.taxfiller.billing.service.PlanPaymentService
 import bg.taxfiller.billing.service.PlanPurchaseService
 import bg.taxfiller.security.Principal
@@ -20,6 +24,7 @@ import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestHeader
 import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 import java.util.UUID
 
@@ -33,6 +38,8 @@ import java.util.UUID
 class PlanPurchaseController(
     private val purchases: PlanPurchaseService,
     private val payments: PlanPaymentService,
+    private val endings: PlanEndingService,
+    private val confirmations: PlanConfirmations,
     private val records: RecordEndpoints,
     private val mapper: PlanPurchaseDtoMapper,
 ) {
@@ -58,6 +65,31 @@ class PlanPurchaseController(
         principal: Principal,
         @PathVariable id: UUID,
     ): CheckoutLink = mapper.checkout(payments.checkout(mapper.caller(principal), id))
+
+    /** V42: what still runs or is owed, for the account screen before the account is deleted. */
+    @GetMapping("/closing-check")
+    @Requires("account.manage", resource = ResourceTypes.SELF)
+    fun closingCheck(principal: Principal): PlanClosingCheck = mapper.closing(endings.closings(mapper.caller(principal)))
+
+    /** V42: the full confirmation of the contract, as stored when it was made. */
+    @GetMapping("/{id}/confirmation")
+    @Requires("account.manage", resource = ResourceTypes.SELF)
+    fun confirmation(
+        principal: Principal,
+        @PathVariable id: UUID,
+        @RequestParam(required = false) language: String?,
+    ): PlanConfirmationData {
+        val wanted = mapper.language(language)
+        return mapper.confirmation(confirmations.of(mapper.caller(principal), id), wanted)
+    }
+
+    /** V42: ends the contract now, apart from the right of withdrawal; ending it again answers the first ending. */
+    @PostMapping("/{id}/termination")
+    @Requires("account.manage", resource = ResourceTypes.SELF)
+    fun end(
+        principal: Principal,
+        @PathVariable id: UUID,
+    ): PlanPurchaseData = mapper.purchase(endings.end(mapper.caller(principal), id))
 
     /** The withdrawal statement, sent online ("Withdraw from the contract here"); sending it again answers the first one. */
     @PostMapping("/{id}/withdrawal")

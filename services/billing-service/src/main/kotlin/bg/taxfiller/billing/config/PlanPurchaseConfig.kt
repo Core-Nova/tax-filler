@@ -1,6 +1,7 @@
 package bg.taxfiller.billing.config
 
 import bg.taxfiller.billing.client.ProviderRefundProvider
+import bg.taxfiller.billing.event.AccountEventsListener
 import bg.taxfiller.billing.event.OutboxPlanEventRecorder
 import bg.taxfiller.billing.event.PlanEventRecorder
 import bg.taxfiller.billing.mapper.PlanPurchaseDtoMapper
@@ -15,13 +16,19 @@ import bg.taxfiller.billing.model.RefundProvider
 import bg.taxfiller.billing.model.WithdrawalTerms
 import bg.taxfiller.billing.repository.JdbcPaymentRepository
 import bg.taxfiller.billing.repository.JdbcPlanCheckoutRepository
+import bg.taxfiller.billing.repository.JdbcPlanClosingRepository
 import bg.taxfiller.billing.repository.JdbcPlanPurchaseRepository
 import bg.taxfiller.billing.service.ConfiguredPlanCatalogue
 import bg.taxfiller.billing.service.FirmTransactions
+import bg.taxfiller.billing.service.PlanConfirmationWriter
+import bg.taxfiller.billing.service.PlanConfirmations
+import bg.taxfiller.billing.service.PlanEndingService
+import bg.taxfiller.billing.service.PlanErasureService
 import bg.taxfiller.billing.service.PlanPaymentParts
 import bg.taxfiller.billing.service.PlanPaymentService
 import bg.taxfiller.billing.service.PlanPurchaseRules
 import bg.taxfiller.billing.service.PlanPurchaseService
+import bg.taxfiller.billing.service.PlanRefundOrders
 import bg.taxfiller.billing.service.PlanRefundQueryService
 import bg.taxfiller.billing.service.PlanRefundService
 import bg.taxfiller.common.CurrencyCalendar
@@ -99,8 +106,59 @@ class PlanPurchaseConfig {
         terms: PlanTerms,
     ): PlanCatalogue {
         val offers = PlanCatalogueLoader.offers(props.plans.catalogue, props.currencySince.values.toSet())
-        return ConfiguredPlanCatalogue(offers, currencies, terms.withdrawal.zone)
+        val trader = PlanCatalogueLoader.trader(props.plans.trader, needed = offers.isNotEmpty())
+        return ConfiguredPlanCatalogue(offers, currencies, terms.withdrawal.zone, trader)
     }
+
+    /** V42: the confirmation of a contract, from the packaged texts; stored with the purchase. */
+    @Bean
+    fun planConfirmationWriter(
+        props: BillingProperties,
+        terms: PlanTerms,
+        catalogue: PlanCatalogue,
+    ): PlanConfirmationWriter {
+        val texts = PlanConfirmationTexts.load(terms.withdrawal, needed = props.plans.catalogue.isNotEmpty())
+        return PlanConfirmationWriter(texts, catalogue.trader, terms.withdrawal.zone)
+    }
+
+    @Bean
+    fun planClosingRepository(jdbc: JdbcClient): JdbcPlanClosingRepository = JdbcPlanClosingRepository(jdbc)
+
+    @Bean
+    fun planConfirmations(
+        repository: JdbcPlanClosingRepository,
+        writer: PlanConfirmationWriter,
+        transactions: FirmTransactions,
+    ): PlanConfirmations = PlanConfirmations(repository, repository, writer, transactions)
+
+    @Bean
+    fun planRefundOrders(refunds: RefundProvider): PlanRefundOrders = PlanRefundOrders(refunds)
+
+    /** V42: ending a contract apart from a withdrawal, and what a person sees before deleting the account. */
+    @Bean
+    fun planEndingService(
+        store: PlanPurchaseStore,
+        events: PlanEventRecorder,
+        transactions: FirmTransactions,
+        rules: PlanPurchaseRules,
+        orders: PlanRefundOrders,
+    ): PlanEndingService = PlanEndingService(store, events, transactions, rules, orders)
+
+    /** V42: the plans of a deleted account; not behind `billing.withdrawal`. */
+    @Bean
+    fun planErasureService(
+        store: PlanPurchaseStore,
+        repository: JdbcPlanClosingRepository,
+        events: PlanEventRecorder,
+        transactions: FirmTransactions,
+        ending: PlanEndingService,
+    ): PlanErasureService = PlanErasureService(store, repository, events, transactions, ending)
+
+    @Bean
+    fun accountEventsListener(
+        erasure: PlanErasureService,
+        json: ObjectMapper,
+    ): AccountEventsListener = AccountEventsListener(erasure, json)
 
     /**
      * V31: a purchase paid through a provider is refunded through it; anything else is recorded as owed and paid back
@@ -155,20 +213,23 @@ class PlanPurchaseConfig {
     ): PlanEventRecorder = OutboxPlanEventRecorder(outbox, json, clock)
 
     @Bean
+    @Suppress("LongParameterList") // wiring: every collaborator is a bean
     fun planPurchaseService(
         store: PlanPurchaseStore,
         events: PlanEventRecorder,
         transactions: FirmTransactions,
         rules: PlanPurchaseRules,
-        refunds: RefundProvider,
-    ): PlanPurchaseService = PlanPurchaseService(store, events, transactions, rules, refunds)
+        orders: PlanRefundOrders,
+        confirmations: PlanConfirmations,
+    ): PlanPurchaseService = PlanPurchaseService(store, events, transactions, rules, orders, confirmations)
 
     @Bean
     fun planRefundService(
         store: PlanPurchaseStore,
         transactions: FirmTransactions,
         rules: PlanPurchaseRules,
-    ): PlanRefundService = PlanRefundService(store, transactions, rules)
+        erasure: PlanErasureService,
+    ): PlanRefundService = PlanRefundService(store, transactions, rules, erasure)
 
     /** What staff read before recording a refund paid (V40): one account's purchases, every account's waiting refunds. */
     @Bean

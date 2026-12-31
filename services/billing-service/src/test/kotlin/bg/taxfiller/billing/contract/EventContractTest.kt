@@ -7,9 +7,15 @@ import bg.taxfiller.billing.event.NotifyCommand
 import bg.taxfiller.billing.event.OutboxBillingEventRecorder
 import bg.taxfiller.billing.event.OutboxPlanEventRecorder
 import bg.taxfiller.billing.event.PlanEventSubjects
+import bg.taxfiller.billing.model.CoveredReturn
 import bg.taxfiller.billing.model.EarlyStart
+import bg.taxfiller.billing.model.PlanEnding
+import bg.taxfiller.billing.model.PlanOffer
 import bg.taxfiller.billing.model.PlanPurchase
+import bg.taxfiller.billing.model.PlanTexts
+import bg.taxfiller.billing.model.PlanType
 import bg.taxfiller.billing.model.PlanWithdrawal
+import bg.taxfiller.billing.model.TraderDetails
 import bg.taxfiller.messaging.BillingEvents
 import bg.taxfiller.messaging.OutboxWriter
 import bg.taxfiller.messaging.SearchEvents
@@ -17,6 +23,7 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.databind.SerializationFeature
 import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldNotContain
 import org.junit.jupiter.api.Test
 import org.springframework.http.converter.json.Jackson2ObjectMapperBuilder
 import java.math.BigDecimal
@@ -109,7 +116,17 @@ class EventContractTest {
                 withdrawal = PlanWithdrawal("2027-01", now, actor, BigDecimal("30.00"), consumerName = "Проба Примерна"),
             ),
         )
-        assertAllValid(PlanEventSubjects.PURCHASED, PlanEventSubjects.WITHDRAWN)
+        val texts = PlanTexts("Example plan", listOf("Example service"), "Final price with VAT.", "Does not renew.", "Example terms.")
+        val offer =
+            PlanOffer("test-plan", bought.price, "EUR", 300, "2026-12", PlanType.ONE_RETURN, mapOf("bg" to texts, "en" to texts))
+        val trader = TraderDetails("Example Trader Ltd", "1 Example Street", "000000000", "plans@example.test", "+359 2 000 0000")
+        plans.purchased(bought.copy(type = PlanType.ONE_RETURN, coveredReturn = CoveredReturn(2026, "BG")), offer, trader)
+        plans.ended(bought.copy(status = PlanPurchase.ENDED, ending = PlanEnding(now, actor, BigDecimal("30.00"))))
+        plans.erasureCompleted(id(), now)
+        val told = sent.last { it.first == PlanEventSubjects.PURCHASED }.second
+        told shouldNotContain "30.00"
+        json.readTree(told)["texts"]["bg"].has("terms") shouldBe false
+        assertAllValid(PlanEventSubjects.PURCHASED, PlanEventSubjects.WITHDRAWN, PlanEventSubjects.ENDED, "user.erasure_completed")
     }
 
     @Test

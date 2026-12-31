@@ -1,7 +1,14 @@
 <p style="margin:0 0 16px 0;">Hello,</p>
-<p style="margin:0 0 16px 0;">we confirm that on {{date}} you made a contract with Tax Filler for a paid plan. The service starts on {{start_date}}. Keep this message: it is the confirmation of the contract on a durable medium.</p>
+<p style="margin:0 0 16px 0;">we confirm that on {{date}} you made a contract with Tax Filler for a paid plan. The service starts on {{start_date}}. Keep this message.</p>
 <p style="margin:0 0 16px 0;">You can withdraw from the contract without giving a reason until {{withdrawal_date}} inclusive. Withdraw online with the withdrawal function in your account, or with the model withdrawal form in the terms.</p>
 <p style="margin:24px 0;"><a class="btn" href="{{link}}">Go to your account</a></p>
 <p style="margin:0 0 16px 0;font-size:13px;line-height:20px;color:#52525b;">If the button does not work, copy this address into your browser: {{link}}</p>
-{{#request_version}}<p style="margin:0 0 16px 0;">You expressly asked for the service to start before the withdrawal period ends (your express request, version {{request_version}}, received on {{request_date}}) and confirmed that you know how this affects your right of withdrawal (your acknowledgement, version {{ack_version}}, received on {{ack_date}}).</p>
+{{#plan}}<p style="margin:0 0 16px 0;">What you bought: the plan “{{plan}}”. It includes: {{includes}}. {{term_statement}}</p>
+<p style="margin:0 0 16px 0;">{{vat_statement}} The price itself is in the full confirmation of the contract, not in this e-mail.</p>
+<p style="margin:0 0 16px 0;">We keep the full confirmation, with the price, the terms of the plan and the exact words of your consents, unchanged since the contract was made. Download it and keep it:</p>
+<p style="margin:0 0 16px 0;"><a href="{{confirmation_link}}">Go to the full confirmation</a>: {{confirmation_link}}</p>
+<p style="margin:0 0 16px 0;">Trader: {{trader_name}}, address: {{trader_address}}, identification number: {{trader_number}}, e-mail: {{trader_email}}, telephone: {{trader_phone}}. You can also send a complaint there.</p>
+<p style="margin:0 0 16px 0;">Model withdrawal form (fill it in and send it only if you want to withdraw): To {{trader_name}}, {{trader_address}}, {{trader_email}}. I hereby give notice that I withdraw from my contract for the provision of the following service: {{plan}}. Ordered on: {{date}}. Name and address of the consumer. Date. Signature (only on paper).</p>
+{{/plan}}{{#covered_return}}<p style="margin:0 0 16px 0;">The plan is for one return: {{covered_return}}.</p>
+{{/covered_return}}{{#request_version}}<p style="margin:0 0 16px 0;">You expressly asked for the service to start before the withdrawal period ends (your express request, version {{request_version}}, received on {{request_date}}) and confirmed that you know how this affects your right of withdrawal (your acknowledgement, version {{ack_version}}, received on {{ack_date}}).</p>
 {{/request_version}}<p style="margin:0 0 16px 0;">The terms, with the model withdrawal form: <a href="{{terms_link}}">read them here</a>.</p>

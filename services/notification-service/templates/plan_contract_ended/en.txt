@@ -1,0 +1,11 @@
+Hello,
+
+we confirm that on {{date}} at {{time}} Bulgarian time you ended your paid plan contract made on {{contract_date}}. Keep this message.
+
+{{#refund_date}}We will refund the unused part of what you paid by {{refund_date}} at the latest, by the same means of payment you used. You can see how much in your account.
+
+{{/refund_date}}Your account stays, and you can use it without a paid plan.
+
+Your account:
+
+{{link}}

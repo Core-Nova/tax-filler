@@ -1,10 +1,13 @@
 package bg.taxfiller.billing.repository
 
+import bg.taxfiller.billing.model.CoveredReturn
 import bg.taxfiller.billing.model.EarlyStart
+import bg.taxfiller.billing.model.PlanEnding
 import bg.taxfiller.billing.model.PlanPayment
 import bg.taxfiller.billing.model.PlanPurchase
 import bg.taxfiller.billing.model.PlanPurchaseStore
 import bg.taxfiller.billing.model.PlanRefund
+import bg.taxfiller.billing.model.PlanType
 import bg.taxfiller.billing.model.PlanWithdrawal
 import org.springframework.jdbc.core.simple.JdbcClient
 import java.math.BigDecimal
@@ -27,8 +30,9 @@ class JdbcPlanPurchaseRepository(
                 """
                 insert into plan_purchase (id, holder_id, idempotency_key, plan_key, price, term_days, currency, status, concluded_at,
                     withdrawal_ends_at, service_starts_at, early_start_request_version, early_start_requested_at,
-                    acknowledgement_version, acknowledged_at, purchased_by, terms_version, payment_status, payment_provider)
-                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    acknowledgement_version, acknowledged_at, purchased_by, terms_version, payment_status, payment_provider,
+                    plan_type, return_year, return_country)
+                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """.trimIndent(),
             ).params(
                 purchase.id,
@@ -50,6 +54,9 @@ class JdbcPlanPurchaseRepository(
                 purchase.termsVersion,
                 purchase.payment?.status,
                 purchase.payment?.provider,
+                purchase.type.code,
+                purchase.coveredReturn?.taxYear,
+                purchase.coveredReturn?.country,
             ).update()
     }
 
@@ -108,8 +115,9 @@ class JdbcPlanPurchaseRepository(
             .sql(
                 """
                 select * from plan_purchase
-                where status = 'withdrawn' and refund_amount > 0 and (refund_status is null or refund_status in ('owed','failed'))
-                order by withdrawn_at, id limit ? offset ?
+                where status in ('withdrawn','ended') and refund_amount > 0
+                    and (refund_status is null or refund_status in ('owed','failed'))
+                order by coalesce(withdrawn_at, ended_at), id limit ? offset ?
                 """.trimIndent(),
             ).params(limit, offset)
             .query { rs, _ -> row(rs) }
@@ -139,6 +147,31 @@ class JdbcPlanPurchaseRepository(
                 withdrawal.refundState?.reference,
                 withdrawal.refundState?.settledBy,
                 withdrawal.consumerName,
+                id,
+                PlanPurchase.ACTIVE,
+            ).update()
+    }
+
+    override fun end(
+        id: UUID,
+        ending: PlanEnding,
+    ) {
+        jdbc
+            .sql(
+                """
+                update plan_purchase set status = ?, ended_at = ?, ended_by = ?, refund_amount = ?, refund_status = ?,
+                    refund_paid_at = ?, refund_reference = ?, refund_settled_by = ?
+                where id = ? and status = ?
+                """.trimIndent(),
+            ).params(
+                PlanPurchase.ENDED,
+                Timestamp.from(ending.at),
+                ending.by,
+                ending.refund,
+                ending.refundState?.status,
+                ending.refundState?.paidAt?.let(Timestamp::from),
+                ending.refundState?.reference,
+                ending.refundState?.settledBy,
                 id,
                 PlanPurchase.ACTIVE,
             ).update()
@@ -190,7 +223,7 @@ class JdbcPlanPurchaseRepository(
                 """
                 update plan_purchase set refund_amount = ?, refund_status = ?, refund_paid_at = ?, refund_reference = ?,
                     refund_settled_by = ?
-                where id = ? and status = 'withdrawn'
+                where id = ? and status in ('withdrawn','ended')
                 """.trimIndent(),
             ).params(amount, refund.status, refund.paidAt?.let(Timestamp::from), refund.reference, refund.settledBy, id)
             .update()
@@ -215,7 +248,15 @@ class JdbcPlanPurchaseRepository(
             performedAt = instant(rs, "performed_at"),
             performedBy = rs.getString("performed_by"),
             payment = payment(rs),
+            type = rs.getString("plan_type")?.let(PlanType::fromCode) ?: PlanType.TERM,
+            coveredReturn = rs.getString("return_country")?.let { CoveredReturn(rs.getInt("return_year"), it) },
+            ending = ending(rs),
         )
+
+    private fun ending(rs: ResultSet): PlanEnding? {
+        val at = instant(rs, "ended_at") ?: return null
+        return PlanEnding(at, rs.getString("ended_by"), rs.getBigDecimal("refund_amount"), refund(rs))
+    }
 
     private fun payment(rs: ResultSet): PlanPayment? {
         val status = rs.getString("payment_status") ?: return null

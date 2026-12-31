@@ -1,9 +1,11 @@
 package bg.taxfiller.notification.mapper
 
+import bg.taxfiller.notification.model.PlanEndedEvent
 import bg.taxfiller.notification.model.PlanMailEvent
 import bg.taxfiller.notification.model.PlanPurchasedEvent
 import bg.taxfiller.notification.model.PlanWithdrawnEvent
 import bg.taxfiller.notification.model.StatementContent
+import bg.taxfiller.notification.model.TemplateLocale
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -13,7 +15,9 @@ import java.time.format.DateTimeFormatter
 /**
  * Turns a plan event into template parameters: dates (in [zone], the day the person saw) and versions, plus links to the
  * account page and the terms. The receipt of a withdrawal also has the time of day and the statement itself: the name
- * given in it, the plan, the day of the contract and the address the receipt goes to (ЗЗП чл. 52а, ал. 5); never an amount. [refundDays] is the period for the refund after a withdrawal (`[verify]`, ЗЗП чл. 55).
+ * given in it, the plan, the day of the contract and the address the receipt goes to (ЗЗП чл. 52а, ал. 5). The confirmation of a
+ * contract says what was sold and by whom in the reader's language (V42); the price stays out, as in every mail, and a link
+ * leads to the full confirmation billing-service stored with it. Never an amount. [refundDays] is the period for the refund after a withdrawal (`[verify]`, ЗЗП чл. 55).
  */
 class PlanMailMapper(
     /** The address of a path in the web app (`LinkBuilder.web`). */
@@ -25,9 +29,11 @@ class PlanMailMapper(
     fun params(
         event: PlanMailEvent,
         email: String,
+        locale: TemplateLocale,
     ): Map<String, String> =
         when (event) {
-            is PlanPurchasedEvent -> purchased(event)
+            is PlanPurchasedEvent -> purchased(event) + sold(event, locale)
+            is PlanEndedEvent -> ended(event)
             is PlanWithdrawnEvent -> withdrawn(event) + statement(event.statement, email)
         }
 
@@ -51,6 +57,42 @@ class PlanMailMapper(
             )
     }
 
+    private fun sold(
+        event: PlanPurchasedEvent,
+        locale: TemplateLocale,
+    ): Map<String, String> {
+        val sold = event.sold ?: return emptyMap()
+        val plan = sold.descriptions.getValue(locale)
+        val told =
+            mapOf(
+                "plan" to plan.name,
+                "includes" to plan.includes.joinToString("; ") { it.removeSuffix(".") },
+                "vat_statement" to plan.vatStatement,
+                "term_statement" to plan.termStatement,
+                "trader_name" to sold.seller.name,
+                "trader_address" to sold.seller.address,
+                "trader_number" to sold.seller.registrationNumber,
+                "trader_email" to sold.seller.email,
+                "trader_phone" to sold.seller.phone,
+                "confirmation_link" to webLink("$ACCOUNT_PATH?confirmation=${event.purchaseId}"),
+            )
+        return sold.coveredReturn?.let { told + ("covered_return" to it) } ?: told
+    }
+
+    private fun ended(event: PlanEndedEvent): Map<String, String> {
+        val base =
+            mapOf(
+                "date" to day(event.endedAt),
+                "time" to LocalTime.ofInstant(event.endedAt, zone).format(HOUR_AND_MINUTE),
+                "contract_date" to day(event.concludedAt),
+                "link" to webLink(ACCOUNT_PATH),
+            )
+        return if (event.refundDue) base + ("refund_date" to refundBy(event.endedAt)) else base
+    }
+
+    /** The last day a refund asked for at [at] is due. */
+    private fun refundBy(at: Instant): String = LocalDate.ofInstant(at, zone).plusDays(refundDays).toString()
+
     private fun withdrawn(event: PlanWithdrawnEvent): Map<String, String> {
         val base =
             mapOf(
@@ -59,9 +101,7 @@ class PlanMailMapper(
                 "statement_version" to event.statementVersion,
                 "link" to webLink(ACCOUNT_PATH),
             )
-        if (!event.refundDue) return base
-        val refundBy = LocalDate.ofInstant(event.receivedAt, zone).plusDays(refundDays)
-        return base + ("refund_date" to refundBy.toString())
+        return if (event.refundDue) base + ("refund_date" to refundBy(event.receivedAt)) else base
     }
 
     private fun statement(

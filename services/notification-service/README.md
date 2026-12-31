@@ -75,7 +75,8 @@ Paid plan confirmations (V14; [SKILL.md](SKILL.md), "Paid plan confirmations"): 
 period are `taxfiller.notification.plan-mail.zone` and `.refund-days`). Legally required service messages: category `transactional`,
 no flag of their own (billing-service publishes behind `billing.withdrawal`). The withdrawal receipt repeats the statement
 (name, plan, day of the contract, address) with the day and time received; no amount. Code: `service/PlanMailService`,
-`mapper/PlanMailMapper`, `event/PlanMailListener`, `config/PlanMailConfig`, templates `plan_purchase_confirmed` and `plan_withdrawal_received`.
+`mapper/PlanMailMapper`, `event/PlanMailListener`, `config/PlanMailConfig`, templates `plan_purchase_confirmed`, `plan_withdrawal_received`
+and, since V42, `plan_contract_ended` (event `billing.plan.ended.v1`).
 
 Notices to a person's own account (O05; [SKILL.md](SKILL.md), "Notices to a person's own account"): consumers of
 `user.verified`, `document.extracted` and `identity.grant.created.v1` / `revoked.v1` (`NOTIFICATION_ACCOUNT_EVENTS_ENABLED`,

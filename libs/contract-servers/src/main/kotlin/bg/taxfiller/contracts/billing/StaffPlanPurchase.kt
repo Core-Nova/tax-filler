@@ -16,6 +16,7 @@ data class StaffPlanPurchase(
     val status: String,
     val concludedAt: Instant,
     val withdrawnAt: Instant? = null,
+    val endedAt: Instant? = null,
     val refund: Money? = null,
     val refundStatus: String? = null,
     val refundPaidAt: Instant? = null,

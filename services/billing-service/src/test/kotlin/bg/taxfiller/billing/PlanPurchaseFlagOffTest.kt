@@ -10,7 +10,10 @@ import org.springframework.context.annotation.Import
 
 /** Every other billing flag on, `billing.withdrawal` at its registry default (off): the plan routes (purchases, the catalogue, the V37 service-call and staff routes and the V40 staff lists) answer 404 and nothing is stored. */
 @SpringBootTest(
-    properties = [CONSUMERS_OFF, RELAY_OFF, SWEEP_OFF, BILLING_ON, TEST_PLAN_PRICE, TEST_PLAN_TERM, TEST_PLAN_CURRENCY, TEST_PLAN_TERMS],
+    properties = [
+        CONSUMERS_OFF, RELAY_OFF, SWEEP_OFF, BILLING_ON, TEST_PLAN_PRICE, TEST_PLAN_TERM, TEST_PLAN_CURRENCY, TEST_PLAN_TERMS,
+        TEST_PLAN_TEXTS, TEST_TRADER,
+    ],
 )
 @AutoConfigureMockMvc
 @Import(TestBeans::class)
@@ -35,6 +38,11 @@ class PlanPurchaseFlagOffTest : BillingTestBase() {
         // V40: the staff lists too
         get("admin/accounts/$sub/plan-purchases", admin).status shouldBe 404
         get("admin/plan-refunds", admin).status shouldBe 404
+        // V42: the plan's terms, the confirmation, ending the contract and the check before a deletion
+        get("plans/test-plan/terms/2026-12", who).status shouldBe 404
+        get("plan-purchases/closing-check", who).status shouldBe 404
+        get("plan-purchases/${someone()}/confirmation", who).status shouldBe 404
+        post("plan-purchases/${someone()}/termination", who, emptyMap<String, Any>()).status shouldBe 404
         inFirm(sub) { jdbc.sql("select count(*) from plan_purchase").query(Int::class.java).single() } shouldBe 0
     }
 }

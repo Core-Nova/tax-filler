@@ -61,6 +61,7 @@ internal val PURCHASE_DAY: Instant = Instant.parse("2026-12-20T10:00:00Z")
 @SpringBootTest(
     properties = [
         CONSUMERS_OFF, RELAY_OFF, SWEEP_OFF, WITHDRAWAL_ONLY, TEST_PLAN_PRICE, TEST_PLAN_TERM, TEST_PLAN_CURRENCY, TEST_PLAN_TERMS,
+        TEST_PLAN_TEXTS, TEST_TRADER,
     ],
 )
 @AutoConfigureMockMvc

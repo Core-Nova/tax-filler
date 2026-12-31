@@ -9,7 +9,7 @@ import bg.taxfiller.web.NotFoundException
 import java.util.UUID
 
 /**
- * Paying back a withdrawal's refund by hand (V31): while the refund provider is the manual one, a refund stays `owed`
+ * Paying back the refund of a withdrawal or an ending (V42) by hand (V31): while the refund provider is the manual one, a refund stays `owed`
  * until someone records that it was paid, with the payment's reference. Staff record it through `PlanRefundController`
  * (V37, permission `plans.refunds`). [by] is who recorded it (`act.sub`, else `sub`), kept for the audit trail.
  */
@@ -17,10 +17,11 @@ class PlanRefundService(
     private val store: PlanPurchaseStore,
     private val transactions: FirmTransactions,
     private val parts: PlanPurchaseRules,
+    private val erasure: PaidRefunds,
 ) {
     /**
      * Records that the refund of purchase [id] of account [holderId] was paid now, under [reference]. A refund already
-     * paid answers as it is; a purchase without a refund waiting (not withdrawn, or nothing to pay back) is 409
+     * paid answers as it is; a purchase without a refund waiting (still active, or nothing to pay back) is 409
      * `no_refund_owed`; another account's purchase is 404.
      */
     fun markPaid(
@@ -32,12 +33,12 @@ class PlanRefundService(
         if (!REFERENCE.matches(reference)) throw ValidationFailedException("reference", "invalid")
         return transactions.inFirm(holderId) {
             val purchase = store.forUpdate(holderId, id) ?: throw NotFoundException()
-            val withdrawal = purchase.withdrawal ?: throw NoRefundOwedException()
-            val state = withdrawal.refundState ?: throw NoRefundOwedException()
+            val state = purchase.refundState ?: throw NoRefundOwedException()
             if (state.status == PlanRefund.PAID) return@inFirm parts.view(purchase)
             val paid = PlanRefund(PlanRefund.PAID, parts.now(), reference, by)
             store.settleRefund(purchase.id, paid)
-            parts.view(purchase.copy(withdrawal = withdrawal.copy(refundState = paid)))
+            erasure.refundPaid(holderId, purchase.id)
+            parts.view(purchase.withRefundState(paid))
         }
     }
 

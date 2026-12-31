@@ -3,11 +3,16 @@ package bg.taxfiller.notification.event
 import bg.taxfiller.messaging.ConsumerRunner
 import bg.taxfiller.messaging.Event
 import bg.taxfiller.notification.model.EarlyStartRecord
+import bg.taxfiller.notification.model.PlanDescription
+import bg.taxfiller.notification.model.PlanEndedEvent
 import bg.taxfiller.notification.model.PlanMailEvent
 import bg.taxfiller.notification.model.PlanMailKind
 import bg.taxfiller.notification.model.PlanPurchasedEvent
+import bg.taxfiller.notification.model.PlanSeller
+import bg.taxfiller.notification.model.PlanSold
 import bg.taxfiller.notification.model.PlanWithdrawnEvent
 import bg.taxfiller.notification.model.StatementContent
+import bg.taxfiller.notification.model.TemplateLocale
 import bg.taxfiller.notification.service.PlanMailService
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
@@ -18,7 +23,7 @@ import java.time.OffsetDateTime
 import java.util.UUID
 
 /**
- * Reads `billing.plan.purchased.v1` and `billing.plan.withdrawn.v1` of billing-service (tolerant: unknown fields and a
+ * Reads `billing.plan.purchased.v1`, `billing.plan.withdrawn.v1` and `billing.plan.ended.v1` of billing-service (tolerant: unknown fields and a
  * newer `schemaVersion` are ignored) and hands them to [PlanMailService]. A malformed event is dropped (acknowledged);
  * a failure to ask identity-service or to send throws, so the queue redelivers.
  */
@@ -47,6 +52,7 @@ class PlanMailListener(
         when (kind) {
             PlanMailKind.PURCHASED -> purchased(node)
             PlanMailKind.WITHDRAWN -> withdrawn(node)
+            PlanMailKind.ENDED -> ended(node)
         }
 
     private fun purchased(node: JsonNode): PlanPurchasedEvent =
@@ -67,6 +73,49 @@ class PlanMailListener(
                 } else {
                     null
                 },
+            sold = sold(node),
+        )
+
+    /** What was sold and by whom; null on an event without both languages and the seller (from before V42). */
+    private fun sold(node: JsonNode): PlanSold? {
+        if (!node.hasNonNull("texts") || !node.hasNonNull("trader")) return null
+        val seller = node.required("trader")
+        val covered =
+            if (node.hasNonNull("taxYear") &&
+                node.hasNonNull("country")
+            ) {
+                "${text(node, "taxYear")}, ${text(node, "country")}"
+            } else {
+                null
+            }
+        return PlanSold(
+            TemplateLocale.entries.associateWith { description(node.required("texts").required(it.code)) },
+            PlanSeller(
+                text(seller, "name"),
+                text(seller, "address"),
+                text(seller, "registrationNumber"),
+                text(seller, "email"),
+                text(seller, "phone"),
+            ),
+            covered,
+        )
+    }
+
+    private fun description(node: JsonNode): PlanDescription =
+        PlanDescription(
+            text(node, "name"),
+            node.required("includes").map { it.asText() }.also { require(it.isNotEmpty()) },
+            text(node, "vatStatement"),
+            text(node, "termStatement"),
+        )
+
+    private fun ended(node: JsonNode): PlanEndedEvent =
+        PlanEndedEvent(
+            accountId = uuid(node, "accountId"),
+            purchaseId = uuid(node, "purchaseId"),
+            concludedAt = time(node, "concludedAt"),
+            endedAt = time(node, "endedAt"),
+            refundDue = node.required("refundDue").asBoolean(),
         )
 
     private fun withdrawn(node: JsonNode): PlanWithdrawnEvent =

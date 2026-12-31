@@ -7,6 +7,7 @@ import bg.taxfiller.billing.model.ProviderUnavailableException
 import bg.taxfiller.billing.model.RefundOrder
 import bg.taxfiller.billing.model.RefundProvider
 import java.time.Clock
+import java.time.temporal.ChronoUnit
 import java.util.UUID
 
 /**
@@ -33,7 +34,9 @@ class ProviderRefundProvider(
                 return PlanRefund(PlanRefund.OWED)
             }
         if (!result.succeeded) return PlanRefund(PlanRefund.FAILED)
-        return PlanRefund(PlanRefund.PAID, clock.instant(), result.providerRef.takeIf(REFERENCE::matches), "$SETTLED_BY${provider.name}")
+        // to the microsecond the database keeps, so a repeated request answers the same time
+        val paidAt = clock.instant().truncatedTo(ChronoUnit.MICROS)
+        return PlanRefund(PlanRefund.PAID, paidAt, result.providerRef.takeIf(REFERENCE::matches), "$SETTLED_BY${provider.name}")
     }
 
     private companion object {

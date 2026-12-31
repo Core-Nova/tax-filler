@@ -44,7 +44,7 @@ data class PlanPaymentParts(
  * unreachable 503) and the provider's signed `payment.succeeded` notice marks it `paid` with the provider's reference,
  * once per provider event, in the account's transaction. The amount and currency must be the checkout's (400).
  *
- * A payment that arrives after the person withdrew while nothing was paid is paid back in full at once through the
+ * A payment that arrives after the person withdrew or ended the contract while nothing was paid is paid back in full at once through the
  * refund port (the person owes nothing for a contract they left); a second payment of a purchase already paid (two
  * checkouts paid) is refunded through the provider straight away. Nothing about the payer is stored or logged.
  */
@@ -126,7 +126,7 @@ class PlanPaymentService(
             return
         }
         store.markPaid(purchase.id, checkout.providerRef, notice.paidAt)
-        if (purchase.status == PlanPurchase.WITHDRAWN) {
+        if (purchase.status != PlanPurchase.ACTIVE) {
             val order = RefundOrder(purchase.id, holder, checkout.amount, checkout.currency, provider.name, checkout.providerRef)
             store.refundLatePayment(purchase.id, checkout.amount, parts.refunds.refund(order))
         }

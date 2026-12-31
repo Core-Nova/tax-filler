@@ -34,11 +34,39 @@ private const val SHORT_PRICE = "taxfiller.billing.plans.catalogue.short-plan.pr
 private const val SHORT_CURRENCY = "taxfiller.billing.plans.catalogue.short-plan.currency=EUR"
 private const val SHORT_TERM = "taxfiller.billing.plans.catalogue.short-plan.term-days=7"
 private const val SHORT_TERMS = "taxfiller.billing.plans.catalogue.short-plan.terms-version=2026-12"
+private const val SHORT_TEXTS = """
+taxfiller.billing.plans.catalogue.short-plan.type=term
+taxfiller.billing.plans.catalogue.short-plan.renewal=ends
+taxfiller.billing.plans.catalogue.short-plan.texts.bg.name=Примерен
+taxfiller.billing.plans.catalogue.short-plan.texts.bg.includes=Примерна услуга
+taxfiller.billing.plans.catalogue.short-plan.texts.bg.vat-statement=Крайна цена с ДДС.
+taxfiller.billing.plans.catalogue.short-plan.texts.bg.term-statement=Не се подновява.
+taxfiller.billing.plans.catalogue.short-plan.texts.bg.terms=Примерни условия.
+taxfiller.billing.plans.catalogue.short-plan.texts.en.name=Example
+taxfiller.billing.plans.catalogue.short-plan.texts.en.includes=Example service
+taxfiller.billing.plans.catalogue.short-plan.texts.en.vat-statement=Final price with VAT.
+taxfiller.billing.plans.catalogue.short-plan.texts.en.term-statement=Does not renew.
+taxfiller.billing.plans.catalogue.short-plan.texts.en.terms=Example terms.
+"""
 
 /** A plan priced in leva: not on offer in 2026 (the euro's first year), so never charged in another currency. */
 private const val LEVA_PRICE = "taxfiller.billing.plans.catalogue.leva-plan.price=10.00"
 private const val LEVA_CURRENCY = "taxfiller.billing.plans.catalogue.leva-plan.currency=BGN"
 private const val LEVA_TERMS = "taxfiller.billing.plans.catalogue.leva-plan.terms-version=2025-01"
+private const val LEVA_TEXTS = """
+taxfiller.billing.plans.catalogue.leva-plan.type=term
+taxfiller.billing.plans.catalogue.leva-plan.renewal=ends
+taxfiller.billing.plans.catalogue.leva-plan.texts.bg.name=Примерен
+taxfiller.billing.plans.catalogue.leva-plan.texts.bg.includes=Примерна услуга
+taxfiller.billing.plans.catalogue.leva-plan.texts.bg.vat-statement=Крайна цена с ДДС.
+taxfiller.billing.plans.catalogue.leva-plan.texts.bg.term-statement=Не се подновява.
+taxfiller.billing.plans.catalogue.leva-plan.texts.bg.terms=Примерни условия.
+taxfiller.billing.plans.catalogue.leva-plan.texts.en.name=Example
+taxfiller.billing.plans.catalogue.leva-plan.texts.en.includes=Example service
+taxfiller.billing.plans.catalogue.leva-plan.texts.en.vat-statement=Final price with VAT.
+taxfiller.billing.plans.catalogue.leva-plan.texts.en.term-statement=Does not renew.
+taxfiller.billing.plans.catalogue.leva-plan.texts.en.terms=Example terms.
+"""
 
 /** The manual provider, with every order it was given kept for the tests. */
 class RecordingRefundProvider : RefundProvider {
@@ -66,7 +94,9 @@ class RecordingRefundBeans {
 @SpringBootTest(
     properties = [
         CONSUMERS_OFF, RELAY_OFF, SWEEP_OFF, WITHDRAWAL_ONLY, TEST_PLAN_PRICE, TEST_PLAN_TERM, TEST_PLAN_CURRENCY, TEST_PLAN_TERMS,
+        TEST_PLAN_TEXTS, TEST_TRADER,
         SHORT_PRICE, SHORT_CURRENCY, SHORT_TERM, SHORT_TERMS, LEVA_PRICE, LEVA_CURRENCY, LEVA_TERMS,
+        SHORT_TEXTS, LEVA_TEXTS, RETURN_PLAN,
     ],
 )
 @AutoConfigureMockMvc
@@ -97,6 +127,9 @@ class PlanCheckoutTest : BillingTestBase() {
             "expressRequest" to mapOf("textVersion" to "2026-12"),
             "withdrawalAcknowledgement" to mapOf("textVersion" to "2026-12"),
         )
+
+    /** The one-return plan for 2026 in Bulgaria. */
+    private val oneReturn = mapOf("planKey" to "return-plan", "taxYear" to 2026, "country" to "BG")
 
     private fun buy(
         who: Member,
@@ -132,7 +165,7 @@ class PlanCheckoutTest : BillingTestBase() {
     @Test
     fun `the catalogue lists the plans on offer this year with price, term and terms version`() {
         val items = get("plans", person()).body!!["items"].toList()
-        items.map { it["key"].asText() } shouldContainExactly listOf("short-plan", "test-plan")
+        items.map { it["key"].asText() } shouldContainExactly listOf("return-plan", "short-plan", "test-plan")
         val plan = items.single { it["key"].asText() == "test-plan" }
         plan["price"]["amount"].asText() shouldBe "30.00"
         plan["price"]["currency"].asText() shouldBe "EUR"
@@ -202,18 +235,18 @@ class PlanCheckoutTest : BillingTestBase() {
     @Test
     fun `without an early start full performance does not end the right, and the whole price comes back`() {
         val who = person()
-        val bought = buy(who, mapOf("planKey" to "short-plan"))
+        val bought = buy(who, oneReturn)
         later(2)
         plans.markPerformed(UUID.fromString(who.sub), UUID.fromString(bought.id), "taxfiller-test-service")
         get("plan-purchases", who).body!!["items"][0]["canWithdraw"].asBoolean() shouldBe true
-        withdraw(who, bought.id).body!!["withdrawal"]["refund"]["amount"].asText() shouldBe "7.00"
+        withdraw(who, bought.id).body!!["withdrawal"]["refund"]["amount"].asText() shouldBe "12.00"
     }
 
     @Test
     fun `a service call marking the plan performed ends the right after an early start, once`() {
         val who = person()
         val holder = UUID.fromString(who.sub)
-        val bought = buy(who, early("test-plan"))
+        val bought = buy(who, early("return-plan") + oneReturn)
         val id = UUID.fromString(bought.id)
         later(1)
         plans.markPerformed(holder, id, "taxfiller-test-service").canWithdraw shouldBe false

@@ -23,6 +23,9 @@ data class PlanRefund(
         const val PAID = "paid"
         const val FAILED = "failed"
 
+        /** The states of a refund that still has to be paid back. */
+        val WAITING = setOf(OWED, FAILED)
+
         /** A V14 row has no status: its refund was recorded and nothing paid it. */
         val LEGACY_OWED = PlanRefund(OWED)
     }

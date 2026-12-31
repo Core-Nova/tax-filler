@@ -1,0 +1,47 @@
+CONFIRMATION OF A DISTANCE CONTRACT
+
+Contract no. {{purchase}}
+Made on {{concluded}} Bulgarian time
+
+1. Trader
+{{trader_name}}
+Address: {{trader_address}}
+Identification number: {{trader_number}}
+{{#trader_vat}}VAT number: {{trader_vat}}
+{{/trader_vat}}E-mail: {{trader_email}}
+Telephone: {{trader_phone}}
+You can also send a complaint to this address, e-mail or telephone.
+
+2. Service
+Plan: {{plan}}
+{{#return}}Return: for {{return_year}}, country {{return}}
+{{/return}}The plan includes:
+{{includes}}
+
+3. Price and term
+Final price: {{price}}
+{{vat_statement}}
+{{term_statement}}
+The service starts on {{starts}}.
+{{#term_plan}}The service has been performed in full when the period of the plan ends.
+{{/term_plan}}{{#return}}The service has been performed in full when the return for the chosen year is prepared and available to download.
+{{/return}}
+4. Right of withdrawal
+You can withdraw from the contract without giving a reason until {{withdrawal_day}} inclusive. Use the function "Withdraw from the contract here" in your account or send the trader a clear statement; you may use the form below. We refund what you paid within 14 days of receiving your withdrawal, by the means you paid with.
+{{#request}}
+With the order you stated and confirmed (received on {{consent_at}}):
+"{{request}}" (version {{request_version}})
+"{{acknowledgement}}" (version {{ack_version}})
+{{/request}}
+Model withdrawal form
+(Fill in and send this form only if you want to withdraw from the contract.)
+- To: {{trader_name}}, {{trader_address}}, {{trader_email}}
+- I hereby give notice that I withdraw from my contract for the provision of the following service: {{plan}}
+- Ordered on: {{concluded_day}}
+- Name of the consumer:
+- Address of the consumer:
+- Signature of the consumer (only if this form is on paper):
+- Date:
+
+5. Terms of the plan, version {{terms_version}}
+{{terms}}

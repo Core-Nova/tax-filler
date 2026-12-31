@@ -11,4 +11,6 @@ data class PlanPurchaseInput(
     val expressRequest: TextConsent? = null,
     val withdrawalAcknowledgement: TextConsent? = null,
     val termsVersion: String? = null,
+    val taxYear: Int? = null,
+    val country: String? = null,
 )

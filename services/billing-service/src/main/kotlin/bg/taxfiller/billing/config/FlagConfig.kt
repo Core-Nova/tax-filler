@@ -123,7 +123,7 @@ class FlagConfig {
                 registry
                     .addInterceptor(BillingFlagGate(flags))
                     .addPathPatterns("/v1/**")
-                    .excludePathPatterns(listOf(WEBHOOKS, SLOT_ROUTES, SANDBOX_PAGES) + PlanPurchaseConfig.ROUTES)
+                    .excludePathPatterns(listOf(WEBHOOKS, SLOT_ROUTES, SANDBOX_PAGES, EXPORT) + PlanPurchaseConfig.ROUTES)
                     .order(Ordered.HIGHEST_PRECEDENCE)
                 registry
                     .addInterceptor(SlotsFlagGate(flags))
@@ -141,6 +141,9 @@ class FlagConfig {
          * pays firm and plan checkouts alike, whose own checks run when its notice reaches the webhook.
          */
         const val SANDBOX_PAGES = "/v1/sandbox/**"
+
+        /** "Export my data" (V49) answers whatever any flag says: what is stored is the person's. */
+        const val EXPORT = "/v1/users/me/export"
 
         /** The client slots routes sit behind their own flag, not `firm.billing`. */
         const val SLOT_ROUTES = "/v1/workspaces/**"

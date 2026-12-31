@@ -30,6 +30,9 @@ data class PlanPurchaseInput(
     @field:Valid val withdrawalAcknowledgement: TextConsentInput? = null,
     /** V31: the version of the plan's terms the person was shown (`PlanOffer.termsVersion`); a stale one is 409. */
     @field:Pattern(regexp = TEXT_VERSION) val termsVersion: String? = null,
+    /** V42: with a one-return plan, the return it is bought for; a plan for a term takes neither. */
+    @field:Min(MIN_YEAR) @field:Max(MAX_YEAR) val taxYear: Int? = null,
+    @field:Pattern(regexp = "^[A-Z]{2}$") val country: String? = null,
 )
 
 /**
@@ -76,6 +79,11 @@ data class PlanPurchaseData(
     val termsVersion: String? = null,
     val performedAt: Instant? = null,
     val payment: PlanPaymentData? = null,
+    val type: String? = null,
+    val taxYear: Int? = null,
+    val country: String? = null,
+    val canEnd: Boolean? = null,
+    val ending: PlanEndingData? = null,
 )
 
 /** `PlanPayment` (V31): where paying for the purchase through the provider stands; absent when no payment is taken here. */
@@ -96,6 +104,10 @@ data class PlanOfferData(
     val price: MoneyData,
     val termDays: Long,
     val termsVersion: String,
+    val type: String,
+    val renews: Boolean,
+    val priceIncludesVat: Boolean,
+    val texts: Map<String, PlanOfferTextsData>,
 )
 
 /**
@@ -105,6 +117,8 @@ data class PlanOfferData(
 data class PlanOfferList(
     val items: List<PlanOfferData>,
     val takesPayment: Boolean = false,
+    /** V42: who sells them; absent only while nothing is on offer. */
+    @get:JsonInclude(JsonInclude.Include.NON_NULL) val trader: PlanTraderData? = null,
 )
 
 /** `PlanRefundPaymentInput` (V37): the reference of the payment back; its shape is checked by `PlanRefundService`. */
@@ -148,6 +162,7 @@ data class StaffPlanPurchaseData(
     val status: String,
     val concludedAt: Instant,
     val withdrawnAt: Instant? = null,
+    val endedAt: Instant? = null,
     val refund: MoneyData? = null,
     val refundStatus: String? = null,
     val refundPaidAt: Instant? = null,

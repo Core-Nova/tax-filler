@@ -1,5 +1,6 @@
 package bg.taxfiller.billing.config
 
+import bg.taxfiller.billing.event.AccountEventsListener
 import bg.taxfiller.billing.event.BillingEventConsumers
 import bg.taxfiller.billing.event.CaseEventsListener
 import bg.taxfiller.billing.event.MemberEventsListener
@@ -14,8 +15,10 @@ import bg.taxfiller.messaging.CaseEvents
 import bg.taxfiller.messaging.ConsumerRunner
 import bg.taxfiller.messaging.ConsumerSettings
 import bg.taxfiller.messaging.DocumentEvents
+import bg.taxfiller.messaging.ErasureEvents
 import bg.taxfiller.messaging.Event
 import bg.taxfiller.messaging.FirmEvents
+import bg.taxfiller.messaging.IdentityEvents
 import bg.taxfiller.messaging.PracticeEvents
 import bg.taxfiller.messaging.StreamSpec
 import bg.taxfiller.records.AccessProjection
@@ -57,12 +60,14 @@ class SlotListenerConfig {
 @ConditionalOnProperty(prefix = "taxfiller.billing", name = ["consumers-enabled"], havingValue = "true", matchIfMissing = true)
 class EventConsumerConfig {
     @Bean
+    @Suppress("LongParameterList") // wiring: every collaborator is a bean
     fun billingEventConsumers(
         props: BillingProperties,
         members: MemberEventsListener,
         practice: PracticeEventsListener,
         cases: CaseEventsListener,
         statements: StatementEventsListener,
+        accounts: AccountEventsListener,
     ): BillingEventConsumers {
         val identity = FirmEvents.streamSpec
         val practiceStream = PracticeEvents.streamSpec
@@ -84,6 +89,7 @@ class EventConsumerConfig {
                     PracticeEvents.PORTAL_ACCESS_CHANGED,
                     practice::onPortalAccessChanged,
                 ),
+                runner(props, IdentityEvents.streamSpec, "billing-user-deleted", ErasureEvents.USER_DELETED, accounts::onDeleted),
                 runner(props, CaseEvents.streamSpec, "billing-filing-case-created", CaseEvents.CREATED, cases::onCreated),
                 runner(props, CaseEvents.streamSpec, "billing-filing-case-prepared", CaseEvents.PREPARED, cases::onPrepared),
                 runner(props, CaseEvents.streamSpec, "billing-filing-case-deleted", CaseEvents.DELETED, cases::onDeleted),

@@ -66,7 +66,16 @@ taxfiller:
       #       currency: EUR
       #       term-days: 365
       #       terms-version: '2027-01'
+      #       type: term             # or one_return: one return, whose year and country the purchase names (V42)
+      #       renewal: ends          # the only value: nothing renews
+      #       texts:                 # both languages, all fields; no currency sign, at most 6 things included
+      #         bg: { name: ..., includes: [...], vat-statement: ..., term-statement: ..., terms: ... }
+      #         en: { name: ..., includes: [...], vat-statement: ..., term-statement: ..., terms: ... }
+      # The price is the final one, with VAT and every fee.
       catalogue: {}
+      # V42: who sells the plans (ЗЗП чл. 47, ал. 1, т. 2 to 4): name, address, registration-number, email, phone and,
+      # when registered for VAT, vat-number. Needed as soon as one plan is configured, else the service does not start.
+      #   trader: { name: ..., address: ..., registration-number: ..., email: ..., phone: ... }
       # V31: the payment provider plan purchases are paid through (its hosted checkout; card data never reaches the
       # service): `sandbox` (a provider's test mode in the service), `fake`, or a real provider once the owner chooses
       # one. Empty (the default): no payment is taken here, purchases carry no payment and refunds are paid by hand.

@@ -20,6 +20,8 @@ import java.time.Instant
 @SpringBootTest(
     properties = [
         CONSUMERS_OFF, RELAY_OFF, SWEEP_OFF, WITHDRAWAL_ONLY, TEST_PLAN_PRICE, TEST_PLAN_TERM, TEST_PLAN_CURRENCY, TEST_PLAN_TERMS,
+        TEST_PLAN_TEXTS, TEST_TRADER,
+        RETURN_PLAN,
     ],
 )
 @AutoConfigureMockMvc
@@ -37,12 +39,13 @@ class PlanServiceRoutesTest : BillingTestBase() {
         return Member(sub, "", tokens.user(sub))
     }
 
-    private fun early() =
-        mapOf(
-            "planKey" to "test-plan",
-            "expressRequest" to mapOf("textVersion" to "2026-12"),
-            "withdrawalAcknowledgement" to mapOf("textVersion" to "2026-12"),
-        )
+    /** The one-return plan for 2026 in Bulgaria, with an early start: what a prepared return performs. */
+    private fun early(plan: Map<String, Any> = RETURN_2026) =
+        plan +
+            mapOf(
+                "expressRequest" to mapOf("textVersion" to "2026-12"),
+                "withdrawalAcknowledgement" to mapOf("textVersion" to "2026-12"),
+            )
 
     private fun filing(
         scope: String = Scopes.PLAN_PERFORMANCE_WRITE,
@@ -103,7 +106,7 @@ class PlanServiceRoutesTest : BillingTestBase() {
     @Test
     fun `without an early start the mark leaves the right of withdrawal as it was`() {
         val who = person()
-        val bought = create("plan-purchases", who, mapOf("planKey" to "test-plan"))
+        val bought = create("plan-purchases", who, RETURN_2026)
         perform(filing(), who.sub, bought.id).body!!["withdrawalRightEnded"].asBoolean() shouldBe false
         get("plan-purchases", who).body!!["items"][0]["canWithdraw"].asBoolean() shouldBe true
     }
@@ -218,18 +221,17 @@ class PlanServiceRoutesTest : BillingTestBase() {
     }
 
     @Test
-    fun `no covering purchase is an empty answer, and a withdrawn, later or served-out purchase is not marked`() {
+    fun `no covering purchase is an empty answer, and a withdrawn or later purchase is not marked`() {
         prepared(filing(), someone(), PURCHASE_DAY).let {
             it.status shouldBe 200
             it.body!!["items"].size() shouldBe 0
         }
         val who = person()
-        val withdrawn = create("plan-purchases", who, mapOf("planKey" to "test-plan"))
+        val withdrawn = create("plan-purchases", who, RETURN_2026)
         withdraw(who, withdrawn.id).status shouldBe 200
         prepared(filing(), who.sub, PURCHASE_DAY).body!!["items"].size() shouldBe 0
         val later = create("plan-purchases", who, early())
         prepared(filing(), who.sub, PURCHASE_DAY.minusSeconds(60)).body!!["items"].size() shouldBe 0
-        prepared(filing(), who.sub, PURCHASE_DAY.plus(Duration.ofDays(TERM_DAYS))).body!!["items"].size() shouldBe 0
         performedBy(who, withdrawn.id) shouldBe null
         performedBy(who, later.id) shouldBe null
     }
@@ -246,8 +248,24 @@ class PlanServiceRoutesTest : BillingTestBase() {
         performedBy(who, bought.id) shouldBe null
     }
 
+    @Test
+    fun `a return performs only the one-return plan for its own year and country, never a plan for a term (V42)`() {
+        val who = person()
+        val term = create("plan-purchases", who, early(mapOf("planKey" to "test-plan")))
+        val otherYear = create("plan-purchases", who, early(RETURN_2026 + ("taxYear" to 2025)))
+        val otherCountry = create("plan-purchases", who, early(RETURN_2026 + ("country" to "XT")))
+        prepared(filing(), who.sub, PURCHASE_DAY).body!!["items"].size() shouldBe 0
+        perform(filing(), who.sub, term.id).let {
+            it.status shouldBe 409
+            it.code shouldBe "plan_ends_with_term"
+        }
+        val rows = get("plan-purchases", who).body!!["items"].associateBy { it["id"].asText() }
+        listOf(term, otherYear, otherCountry).forEach { rows.getValue(it.id)["canWithdraw"].asBoolean() shouldBe true }
+        withdraw(who, otherYear.id).body!!["withdrawal"]["refund"]["amount"].asText() shouldBe "12.00"
+    }
+
     private companion object {
         const val FILING = "taxfiller-filing-service"
-        const val TERM_DAYS = 300L
+        val RETURN_2026: Map<String, Any> = mapOf("planKey" to "return-plan", "taxYear" to 2026, "country" to "BG")
     }
 }

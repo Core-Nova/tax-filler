@@ -2,6 +2,7 @@ package bg.taxfiller.billing.service
 
 import bg.taxfiller.billing.model.PlanCatalogue
 import bg.taxfiller.billing.model.PlanOffer
+import bg.taxfiller.billing.model.TraderDetails
 import bg.taxfiller.common.CurrencyCalendar
 import java.time.Instant
 import java.time.ZoneId
@@ -15,6 +16,7 @@ class ConfiguredPlanCatalogue(
     offers: List<PlanOffer>,
     private val currencies: CurrencyCalendar,
     private val zone: ZoneId,
+    override val trader: TraderDetails? = null,
 ) : PlanCatalogue {
     private val byKey = offers.sortedBy { it.key }.associateBy { it.key }
 
