@@ -174,7 +174,6 @@ request is behind identity's `firm.data_erasure`.
   library counts again every day and confirms again when there are fewer.
 - `sealed_content` is guarded against new rows only, so its keys go on being rotated.
 
-
 ## Tests
 
 `TrainingLogTest` (log, retry, key reuse, filters and paging, bad input, reception, other firm, partner-only delete,

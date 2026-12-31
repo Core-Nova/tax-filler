@@ -228,7 +228,6 @@ request is behind identity's `firm.data_erasure`.
   until the years of [Rules](#rules) are over for each of its entities, payroll included (`service/profile/Retention`, shared with
   the erasure of one entity). Against a whole firm nothing: those duties are the client's and the firm's `[verify]`.
 
-
 ## Next
 
 Lists of a pack's columns, document types and grounds are not served here: the BFF reads

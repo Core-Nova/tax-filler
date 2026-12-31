@@ -580,7 +580,6 @@ request is behind identity's `firm.data_erasure`.
 - Nothing here stands against a deletion. Notices of the firm go, for a client group those that name it and the mutes of it; people keep
   their own settings. `text_cost` stays without the firm.
 
-
 ## Data export (M14)
 
 `GET /v1/users/me/export` returns the caller's message log rows (template, language, status, reason, times);

@@ -92,7 +92,6 @@ request is behind identity's `firm.data_erasure`.
   consumer drops the event, a request gets 404. Never set `app.erasure` anywhere else to get around it.
 - Everything here is a copy, and all of it goes. A rebuild from the streams cannot bring it back (the mark refuses it).
 
-
 ## Built (slice B)
 
 `GET /v1/reports/{name}` (`report.read`; period `from`..`to`, default start of this month to today, at most 366

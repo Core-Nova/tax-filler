@@ -389,7 +389,6 @@ request is behind identity's `firm.data_erasure`.
   it is deleted with its record.
 - The address of the public page is never given out again: `retired_page_address` keeps a hash, another firm gets `slug_taken`.
 
-
 ## Record kinds (AF52)
 
 `GET /v1/record-kinds` (`RecordKindController`, `RecordKindCatalogue`, `firm.read`, any member of the active firm; behind

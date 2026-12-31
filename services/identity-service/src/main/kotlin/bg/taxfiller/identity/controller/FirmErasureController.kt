@@ -65,8 +65,9 @@ class FirmErasureController(
         @RequestParam(defaultValue = "started") status: String,
     ): FirmErasureListDto = mapper.toDto(progress.list(mapper.state(status)))
 
+    /** The request is a firm's, not one person's: decided on the platform, as the firm may be gone. Ids, codes, counts and times only. */
     @GetMapping("/admin/firm-erasures/{id}")
-    @Requires("admin.users.read")
+    @Requires("admin.users.read", resource = ResourceTypes.PLATFORM)
     fun one(
         @PathVariable id: String,
     ): FirmErasureDto = mapper.toDto(progress.get(mapper.id(id)))

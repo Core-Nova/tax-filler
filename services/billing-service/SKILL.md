@@ -535,7 +535,6 @@ request is behind identity's `firm.data_erasure`.
 - Statement matches that name several client groups stay without the deleted one. A person's plans are not the firm's and stay with
   their account (V42). The client slots of the firm's workspace go; `refuse_erased_workspace` guards them.
 
-
 ## Platform billing (design, a later module)
 
 The platform's own checkout for taxpayers and accountant plans; not built, not in billing.yaml (except the plan

@@ -576,7 +576,6 @@ request is behind identity's `firm.data_erasure`.
   consumer drops the event, a request gets 404. Never set `app.erasure` anywhere else to get around it.
 - Nothing here stands against a deletion. Time worked for a client group goes with it; the weeks keep their totals.
 
-
 ## Not yet
 
 Reminders for approvals, clients accepting meetings through the portal, the

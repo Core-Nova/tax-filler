@@ -409,7 +409,6 @@ request is behind identity's `firm.data_erasure`.
 - The firm's mail address name is never given out again: `retired_mail_address` keeps a hash of it, and a firm that wants it is told it
   is taken.
 
-
 ## Not built
 
 AF14 leftovers: a reply to a fresh mail (no thread) starting a thread, DKIM
