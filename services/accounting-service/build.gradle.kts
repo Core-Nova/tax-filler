@@ -8,6 +8,8 @@ dependencies {
     // TP05: producer tests validate the events the service builds against contracts/asyncapi/events.yaml
     testImplementation(libs.json.schema.validator)
     implementation(project(":libs:records"))
+    // V48: every table has a rule for the deletion of a firm or a client group
+    testImplementation(testFixtures(project(":libs:records")))
     implementation(project(":libs:messaging"))
     implementation(project(":libs:flags"))
     // F02: practice-service (entities) and tax-engine (VAT rules) through the generated clients

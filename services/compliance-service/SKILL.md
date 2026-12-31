@@ -133,9 +133,8 @@ Plus the parts, each a change of the file at the version read (`If-Match`, a his
   practice-service then starts no new work for the group.
 - **People who never became clients** (L1-23): a file rejected while the group is a `prospect`, or while practice-service never
   reported a status of it, gets `keepUntil` from the rejection date (ЗМИП чл. 67 does not name the start for this case
-  `[verify]`). Becoming a client removes it; the end of the relationship then sets the ordinary one. Not covered: an approved
-  or submitted file of a prospect the firm loses. practice-service publishes nothing for that (a lost lead is a history line,
-  and a prospect group has no closing move), so such a file has no end date yet. Test `RejectedProspectTest`.
+  `[verify]`). Becoming a client removes it; the end of the relationship then sets the ordinary one. An approved
+  or submitted file of a prospect the firm loses gets its end date from the status `lost` (above). Test `RejectedProspectTest`.
 - **Evidence** (L1-12, `EvidenceReleases`, `EvidenceReferences`): document-service holds every firm file attached to an AML
   file until `compliance.aml.evidence_released.v1` (outbox, in the transaction of the change; ids and a reason). The sweep that deletes
   a file sends `retention_ended` (document-service deletes the evidence); a reference taken off a draft, or a deleted draft,
@@ -154,6 +153,27 @@ Plus the parts, each a change of the file at the version read (`If-Match`, a his
   off in tests). The sweeps run whatever the `firm.compliance` flag says: they only touch files that exist.
 - **Screening.** `ScreeningProvider` with one implementation, `ManualScreening`: no PEP or sanctions list is queried;
   the member who records the `pep` check as done answers for it (`doneBy`). A list provider would replace the bean.
+
+## Deletion of a firm or a client group (V48, [ADR 0007](../../docs/adr/0007-deletion-of-a-firm-and-of-a-client-group.md))
+
+identity-service asks (`identity.firm.erasure_requested.v1`), then announces (`identity.firm.deleted.v1`,
+`identity.firm.client_deleted.v1`); this service answers, deletes and confirms through libs/records `erasure`
+(`config/FirmErasureConfig`, durables `compliance-identity-firm-erasure-requested`, `-deleted`, `-client-deleted`). No flag here: the
+request is behind identity's `firm.data_erasure`.
+
+- **Every table has a rule** in `repository/ComplianceErasure.kt`: deleted, goes with its parent, or stays and why. A new table needs
+  one, and a firm's table needs `select guard_erased_scope('<table>'[, 'client_id']);` in its migration (from `V8`); without
+  them `FirmErasureTest` fails.
+- **After the mark** (`scope_erasure`) the database refuses rows of that firm or client group (SQLSTATE `TFERA`): the
+  consumer drops the event, a request gets 404. Never set `app.erasure` anywhere else to get around it.
+- **A client group** goes only when no AML file of it is left (`aml_retention_running`); the retention sweep deletes them when their time
+  comes. A file on hold (`legal_hold`) stops the client group and the firm.
+- **A whole firm** goes, but its AML files stay sealed until the period of each is over (`[verify]`, the ADR weighs the options): files
+  without an end get one at the deletion (`RetentionService.firmLeaves`). Nobody can open them, the re-review and identity document
+  sweeps leave them alone, the retention sweep deletes them. The confirmation says how many stay (`aml_retention`) and until when; the
+  library counts again every day and confirms again when there are fewer.
+- `sealed_content` is guarded against new rows only, so its keys go on being rotated.
+
 
 ## Tests
 

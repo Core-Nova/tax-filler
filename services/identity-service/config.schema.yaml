@@ -140,7 +140,13 @@ keys:
     {
       property: taxfiller.identity.erasure.expected-services,
       type: list,
-      default: 'filing-service,submission-service,document-service,notification-service,admin-service',
+      default: 'filing-service,submission-service,document-service,notification-service,admin-service,billing-service',
+    }
+  FIRM_ERASURE_EXPECTED_SERVICES:
+    {
+      property: taxfiller.identity.firm-erasure.expected-services,
+      type: list,
+      default: 'practice-service,work-service,conversation-service,insights-service,accounting-service,billing-service,compliance-service,document-service,notification-service,filing-service,audit-service',
     }
   DEV_ADMINS_FILE:
     { property: taxfiller.identity.dev-seed.file, type: string, default: 'dev-admins.env' }

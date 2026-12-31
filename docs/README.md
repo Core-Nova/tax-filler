@@ -53,6 +53,7 @@ https://claude.ai/artifact/7AhpjdKWNSHVr8yQk2dksA
 - [ADR 0004: Server stubs generated from the contracts](adr/0004-generated-server-stubs.md): accepted; in-repo generator, one endpoint interface per operation, pilot in tax-engine (C17)
 - [ADR 0005: Error tracking with a self-hosted GlitchTip, scrubbed at the source](adr/0005-error-tracking.md): accepted; BFF first behind `ops.error_reporting`, minimal sender with the log patterns (OP01)
 - [ADR 0006: No certificate pinning in the phone app](adr/0006-no-certificate-pinning-on-the-phone.md): accepted; TLS, short tokens and keystore rotation instead, with the conditions for revisiting
+- [ADR 0007: Deletion of a whole firm and of a client group](adr/0007-deletion-of-a-firm-and-of-a-client-group.md): accepted for the build; two confirmations, a waiting time, every service asked first and confirming afterwards, flag `firm.data_erasure` off (V48)
 - [Individual client journey: contract additions (AF55)](superpowers/specs/2026-12-21-individual-journey-design.md): design for AF56 to AF63; routes, events, notice keys, rule-pack fields and flags that each build slice adds to its contract
 
 ## Main folders

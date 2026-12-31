@@ -17,6 +17,9 @@ Durable JetStream consumers:
   * ``compliance.aml.evidence_released.v1`` (L1-12) - end the hold on firm files and delete those
     whose retention ended (docscan.firm.evidence_consumer).
   * ``compliance.aml.evidence_checked.v1`` (V43) - confirm or end the hold of a provisional mark.
+  * ``identity.firm.erasure_requested.v1``, ``identity.firm.deleted.v1``,
+    ``identity.firm.client_deleted.v1`` (V48) - answer, record and carry out the deletion of a firm
+    or a client group (docscan.firm.scope_erasure).
 plus a periodic cleanup of ``awaiting_upload`` rows older than one hour.
 
 Every scan runs in a child process with a time and a memory limit (pipeline.sandbox, K24). A file
@@ -68,10 +71,12 @@ from docscan.firm.config import (
     build_export_builder,
     build_firm_export_builder,
     build_journal_sweep,
+    build_scope_erasure,
 )
 from docscan.firm.consumer import AccessConsumer
 from docscan.firm.evidence_consumer import EvidenceCheckedConsumer, EvidenceReleasedConsumer
 from docscan.firm.model import KINDS
+from docscan.firm.scope_erasure_consumer import ScopeErasureConsumer
 from docscan.flags import (
     BARCODES,
     ERROR_REPORTING,
@@ -250,12 +255,20 @@ class Worker:
         checks = EvidenceCheckedConsumer(self.s, self.bus, evidence)
         await checks.setup()
         checked = asyncio.create_task(self._loop(checks.poll))
+        deletions = ScopeErasureConsumer(  # V48
+            self.s, self.bus, build_scope_erasure(self.s, self.db, self.storage, self.bus)
+        )
+        await deletions.setup()
+        firm_deletions = asyncio.create_task(self._loop(deletions.poll))
+        deleting = asyncio.create_task(self._deletion_loop(deletions))
         try:
             await self._loop(self.poll_scan)
         finally:
             firm_access.cancel()
             released.cancel()
             checked.cancel()
+            firm_deletions.cancel()
+            deleting.cancel()
             case_deleted.cancel()
             health_erased.cancel()
             sweeper.cancel()
@@ -326,6 +339,16 @@ class Worker:
         questions = await to_thread.run_sync(evidence.questions)
         await evidence.ask(questions)
         return len(questions)
+
+    async def _deletion_loop(self, deletions: ScopeErasureConsumer) -> None:
+        """V48: deletes what identity-service announced."""
+        while not self._stop.is_set():
+            try:
+                await deletions.run_due()
+            except Exception as exc:
+                log.warning("firm deletion failed", extra=ctx(error=type(exc).__name__))
+                report_error(exc, _job("firm_erasure"))
+            await asyncio.sleep(30)
 
     async def _bin_loop(self) -> None:
         await asyncio.sleep(60)  # not while the worker is still starting

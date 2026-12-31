@@ -44,6 +44,8 @@ class CatalogueYamlMapper {
             }
         val link = requireText(body["link"], "$key.link")
         require(link.startsWith("/")) { "catalogue $key: link must be an app path" }
+        val always = body["always"] == true
+        require(!always || body["locked"] == true) { "catalogue $key: always goes only with locked" }
         return CatalogueEntry(
             key,
             audience,
@@ -55,6 +57,7 @@ class CatalogueYamlMapper {
             urgent = body["urgent"] == true,
             mention = body["mention"] == true,
             restricted = body["restricted"] == true,
+            always = always,
             updateAudience = updateAudience(key, body["updates"]),
         )
     }

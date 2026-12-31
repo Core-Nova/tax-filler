@@ -1,5 +1,6 @@
 package bg.taxfiller.web
 
+import bg.taxfiller.common.ErasedScope
 import bg.taxfiller.security.InvalidTokenException
 import bg.taxfiller.web.errors.ErrorReporter
 import bg.taxfiller.web.errors.ExpectedErrors
@@ -160,6 +161,8 @@ class ProblemHandler(
             val (code, title) = REFUSED[refused] ?: OTHER_REFUSAL
             return respond(refused, code, title, null, request)
         }
+        // V48: the record's firm or client group was deleted while the request was under way
+        if (ErasedScope.causes(e)) return handleUnknownPath(request)
         // the cause is logged with the request id; the caller learns nothing about internals
         log.error("unexpected error on {} {}", request.method, request.requestURI, e)
         report(e, request)

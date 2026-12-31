@@ -26,7 +26,7 @@ What was read only through a secondary source, so it stays open for confirmation
 
 - **Terms of service:** the two ways to refuse a change and the full month for it (L1-06); no more keeping of unused prepaid money after a breach (L1-08); clients who use a firm's portal are covered (L1-19); the statutory withdrawal form (L1-21); what full performance of a plan means (L1-05); what the service does when it cannot handle a case (L3-10); currency of a 2025 return (L3-16); descriptions of features that are built (L1-18).
 - **Privacy notice:** the statement that every ЕГН is encrypted per field was untrue and is corrected (L2-05); recognised text, phone, sign-up through a firm, support, paid plans and server error reports are described (L2-02, L2-17); what the export lacks (L2-06), when deletion is refused and what stays (L2-07); invoices are kept 10 years (L2-13); ЗЕС чл. 261 on marketing (L2-15).
-- **Data processing addendum and accountant terms:** employees, payroll, books and bank data (L2-10); retention of anti-money-laundering files (L1-11). Drafting notes name what is not built (L1-15, L2-01).
+- **Data processing addendum and accountant terms:** employees, payroll, books and bank data (L2-10); retention of anti-money-laundering files (L1-11). Drafting notes name what is not built (L1-15). The deletion of a firm or a client (7.2, 10.1 to 10.3) is described as built (L2-01).
 - **[Impact assessment](dpia-draft.md)** and [data-subject requests](../operations/data-subject-requests.md): bookkeeping and payroll added, state of the health-data consent corrected (L2-11, L2-18).
 
 ## 3. Corrected in the code
@@ -51,6 +51,7 @@ Built after the review (items V42 to V52). "Screens to follow" means that the se
 - **L1-16:** with `firm.aml_required` on, no proposal is sent and no engagement or job starts without a clearance.
 - **L1-17, L2-16:** a public page opens only with the firm's legal details and privacy information and shows fees with VAT.
 - **L1-23:** a file rejected for a prospect, or of a prospect closed as lost, has an end of retention.
+- **L2-01:** a partner can have the whole firm or one client group deleted: a second partner confirms, a waiting time runs, every service answers first and confirms afterwards, with a record per service (`firm.data_erasure`, off; [ADR 0007](../adr/0007-deletion-of-a-firm-and-of-a-client-group.md)). Screens to follow. Open before it is switched on: the waiting times and the period of backups (owner), keeping sealed anti-money-laundering files after a firm left (counsel, addendum 10.2a), and a tool that repeats deletions after a restore.
 - **L2-08:** a person can delete one own draft (`privacy.draft_delete`, off).
 - **L2-14:** accounts that never confirmed their address are deleted by a job (`privacy.unconfirmed_purge`, off).
 - **L2-06:** the export adds the Google link, the accountant profile, access given, acceptances, case history, document requests, support messages and paid plans.
@@ -63,7 +64,6 @@ All of it stays behind its feature's flag where there is one, and no flag was sw
 
 | Id         | What                                                                                                                                      | Before               |
 | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
-| L2-01      | Deletion of a whole firm or client group in every service: being built, not committed                                                     | the first firm       |
 | L1-15      | A screen that creates a firm, with both documents to accept; today a firm is made only through the service                                | the first firm       |
 | L1-17      | The platform operator's legal details on the public page of a firm: the page links to the terms, whose section 1.1 is still a placeholder | `portal.public_page` |
 | V42 to V50 | A run of the new screens in a deployed environment; they were tested without one                                                          | each feature         |

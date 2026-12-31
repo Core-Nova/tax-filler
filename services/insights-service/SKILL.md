@@ -78,6 +78,21 @@ defaults (`taxfiller.insights.today.*`), not tax rules.
   snapshot.
 - **No personal data**: ids, codes, dates, counts and hours, never an amount; the only names are search labels (above).
 
+## Deletion of a firm or a client group (V48, [ADR 0007](../../docs/adr/0007-deletion-of-a-firm-and-of-a-client-group.md))
+
+identity-service asks (`identity.firm.erasure_requested.v1`), then announces (`identity.firm.deleted.v1`,
+`identity.firm.client_deleted.v1`); this service answers, deletes and confirms through libs/records `erasure`
+(`config/FirmErasureConfig`, durables `insights-identity-firm-erasure-requested`, `-deleted`, `-client-deleted`). No flag here: the
+request is behind identity's `firm.data_erasure`.
+
+- **Every table has a rule** in `repository/InsightsErasure.kt`: deleted, goes with its parent, or stays and why. A new table needs
+  one, and a firm's table needs `select guard_erased_scope('<table>'[, 'client_id']);` in its migration (from `V14`); without
+  them `FirmErasureTest` fails.
+- **After the mark** (`scope_erasure`) the database refuses rows of that firm or client group (SQLSTATE `TFERA`): the
+  consumer drops the event, a request gets 404. Never set `app.erasure` anywhere else to get around it.
+- Everything here is a copy, and all of it goes. A rebuild from the streams cannot bring it back (the mark refuses it).
+
+
 ## Built (slice B)
 
 `GET /v1/reports/{name}` (`report.read`; period `from`..`to`, default start of this month to today, at most 366

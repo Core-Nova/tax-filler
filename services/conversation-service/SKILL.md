@@ -393,6 +393,23 @@ the live views of the app; nothing changes while the flag is off (routes 404, no
   text, no names (notification-service, `catalogue/notifications.yaml`). The contact's own push stays AX13's
   `portal.message` path.
 
+## Deletion of a firm or a client group (V48, [ADR 0007](../../docs/adr/0007-deletion-of-a-firm-and-of-a-client-group.md))
+
+identity-service asks (`identity.firm.erasure_requested.v1`), then announces (`identity.firm.deleted.v1`,
+`identity.firm.client_deleted.v1`); this service answers, deletes and confirms through libs/records `erasure`
+(`config/FirmErasureConfig`, durables `conversation-identity-firm-erasure-requested`, `-deleted`, `-client-deleted`). No flag here: the
+request is behind identity's `firm.data_erasure`.
+
+- **Every table has a rule** in `repository/ConversationErasure.kt`: deleted, goes with its parent, or stays and why. A new table needs
+  one, and a firm's table needs `select guard_erased_scope('<table>'[, 'client_id']);` in its migration (from `V16`); without
+  them `FirmErasureTest` fails.
+- **After the mark** (`scope_erasure`) the database refuses rows of that firm or client group (SQLSTATE `TFERA`): the
+  consumer drops the event, a request gets 404. Never set `app.erasure` anywhere else to get around it.
+- Nothing here stands against a deletion. A message counts by its thread's client group; attachments are document-service's.
+- The firm's mail address name is never given out again: `retired_mail_address` keeps a hash of it, and a firm that wants it is told it
+  is taken.
+
+
 ## Not built
 
 AF14 leftovers: a reply to a fresh mail (no thread) starting a thread, DKIM

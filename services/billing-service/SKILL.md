@@ -518,6 +518,24 @@ withdrawalAcknowledgement?: {textVersion}}`. The plan, its price, currency and t
   and no active purchase, one account's list holds no other account's purchase, paging and limits, only ADMIN with
   decision records, and the policy shows waiting refunds only with no account bound and never writes).
 
+## Deletion of a firm or a client group (V48, [ADR 0007](../../docs/adr/0007-deletion-of-a-firm-and-of-a-client-group.md))
+
+identity-service asks (`identity.firm.erasure_requested.v1`), then announces (`identity.firm.deleted.v1`,
+`identity.firm.client_deleted.v1`); this service answers, deletes and confirms through libs/records `erasure`
+(`config/FirmErasureConfig`, durables `billing-identity-firm-erasure-requested`, `-deleted`, `-client-deleted`). No flag here: the
+request is behind identity's `firm.data_erasure`.
+
+- **Every table has a rule** in `repository/BillingErasure.kt`: deleted, goes with its parent, or stays and why. A new table needs
+  one, and a firm's table needs `select guard_erased_scope('<table>'[, 'client_id']);` in its migration (from `V16`); without
+  them `FirmErasureTest` fails.
+- **After the mark** (`scope_erasure`) the database refuses rows of that firm or client group (SQLSTATE `TFERA`): the
+  consumer drops the event, a request gets 404. Never set `app.erasure` anywhere else to get around it.
+- **Against it** (`BillingErasurePolicy`): `refund_owed` and `payment_in_progress` while money moves; against a client group also
+  `retention_running` until 10 years after the year of its newest issued invoice (`taxfiller.billing.erasure.invoice-years`, `[verify]`).
+- Statement matches that name several client groups stay without the deleted one. A person's plans are not the firm's and stay with
+  their account (V42). The client slots of the firm's workspace go; `refuse_erased_workspace` guards them.
+
+
 ## Platform billing (design, a later module)
 
 The platform's own checkout for taxpayers and accountant plans; not built, not in billing.yaml (except the plan

@@ -38,6 +38,8 @@ from .model import KINDS
 from .purge import BinPurge
 from .repository import AccessRepository, FileRepository, FirmDatabase
 from .retention_repository import EntityRetentionRepository
+from .scope_erasure import ScopeErasureService
+from .scope_erasure_repository import ScopeErasureRepository
 from .service import FileService
 from .sort_repository import SortRepository
 from .sorting import SortingService
@@ -147,6 +149,16 @@ def build_evidence_service(
     firm_db = FirmDatabase(db)
     repos = (EvidenceRepository(firm_db), EntityRetentionRepository(firm_db))
     return EvidenceService(settings, repos, (storage, bus), load_rules(settings.scan_country))
+
+
+def build_scope_erasure(
+    settings: Settings, db: Database, storage: Storage, bus: Bus | None
+) -> ScopeErasureService:
+    """V48: the deletion of a whole firm and of a client group, for the worker."""
+    firm_db = FirmDatabase(db)
+    shared = (storage, bus, ExportStore(storage, firm_db))
+    rules = load_rules(settings.scan_country)
+    return ScopeErasureService(settings, ScopeErasureRepository(firm_db), shared, rules)
 
 
 def build_sorting_service(

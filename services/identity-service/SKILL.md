@@ -838,7 +838,9 @@ admin-service's durable consumers keep working; only the delivery changed: the r
 - Confirmations: durable `identity-erasure-completed` reads `user.erasure_completed {userId, service}`
   into `user_erasure(user_id, service, confirmed_at)`, once per service, only for deleted accounts and
   for services in `taxfiller.identity.erasure.expected-services` (`ERASURE_EXPECTED_SERVICES`; default filing-, submission-,
-  document-, notification- and admin-service, the last since OP08 for support requests and replies).
+  document-, notification-, admin- and billing-service). admin-service confirms since OP08 for support requests and replies;
+  billing-service since V42, and only when no refund is owed to the person any more: until then the erasure stays incomplete
+  on purpose.
 - `GET /v1/users/{id}/erasure` (SUPPORT, ADMIN; audited) lists each expected service with its
   confirmation time and `complete`.
 - Tests switch the relay and the consumer off (`src/test/resources/application.properties`).
@@ -1240,6 +1242,37 @@ signs and verifies with the same keys.
   the active KEK (compare-and-set; a key retired meanwhile is left), so no signing key changes and nobody is signed out. Remove the
   old KEK when `pnpm keys:status --retire <id>` passes. A KEK lost while it still wraps a key: `delete from signing_key` (all tokens
   invalid, everybody signs in again; refresh tokens survive because they are opaque) and restart.
+
+## Deletion of a firm or a client group (V48, [ADR 0007](../../docs/adr/0007-deletion-of-a-firm-and-of-a-client-group.md))
+
+Flag `firm.data_erasure` (default **off**: the routes are 404 and no request moves on; a deletion that already started is finished). This
+service holds the request for both; practice-service says whether a client group exists.
+
+- **Request** (`FirmErasureRequestService`): `POST /v1/firms/current/erasure-requests {clientId?, handover}`, an active partner in person
+  (membership from the database, no `act`) with a recent sign-in (G17). One open request per scope; 409 `erasure_pending`.
+- **Second confirmation** (`.../{id}/confirmation`), again with a recent sign-in: another partner. The person who asked confirms only in a
+  firm that had no other partner from `firm-waiting` before the request until now (`FirmPartnerRepository`, `membership.partner_until`,
+  V32, set by a trigger when somebody stops being an active partner; else 409 `second_partner_required`), and a day later at the
+  earliest (409 `confirmation_too_early`). Unconfirmed for 7 days: `expired`. **Cancelling** (`.../cancellation`) is any partner's
+  until it started.
+- **Progress** (`FirmErasureProgressService`, job every 5 minutes): while `waiting` it asks the services every day (a new `round`). It starts
+  when `notBefore` has come (**30 days** for a firm, **7** for a client group, proposals for the owner) **and** every expected service
+  answered the present round without a reason. Silence is never consent.
+- **Start** (`FirmErasureStart`, one transaction): memberships end and the clients' grants to the firm are revoked with their usual events,
+  identity marks its own part, the deletion is announced; then every day again until all confirmed, after 3 days with an error in the log.
+- **Expected services**: `taxfiller.identity.firm-erasure.expected-services` (`FIRM_ERASURE_EXPECTED_SERVICES`); identity itself is added. A
+  service without code for it stays on the list and shows as `missing`, so nothing can start before it has some.
+- **Notices**: `notify.requested` with `firm.deletion_requested`, `_confirmed`, `_cancelled` to the other partners and to whoever was one
+  within `firm-waiting` before the request, never to who acted; no refs, nobody named.
+- **The workspace's managed clients**: the start locks the taxpayers nobody claimed, cancels their open claims, keeps their ids with the
+  request (`taxpayer_ids`) and names them in every `identity.firm.deleted.v1`; filing-service deletes exactly their returns.
+- **State**: `GET /v1/firms/current/erasure-requests` (partners), `GET /v1/admin/firm-erasures?status=`, `/{id}` (staff,
+  `admin.users.read`, also after the firm is gone). Tables `firm_erasure_request`, `firm_erasure_service` (V31): ids, codes, counts, times.
+- **Own part** (`repository/IdentityErasure.kt`, one rule per table; `FirmErasureCoverageTest` fails for a table without one): members,
+  absences, invitations, portal contacts, sign-up origins and the workspace's managed clients go. The `firm` row stays as an empty shell
+  because `legal_acceptance` and people's own grants name it. `portal_contact.client_id` (V31) says which rows a client group has; rows
+  from before it are null and go only with the firm.
+- **Not built**: screens; a way for staff to stop a request.
 
 ## Data export (M14)
 

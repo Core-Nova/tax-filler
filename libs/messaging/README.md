@@ -83,6 +83,9 @@ handler returned, never before. A changed setting reaches a consumer an older re
 Because a failed event comes back after later ones, a handler that writes a state must ask libs/records `ProjectionClock` (or
 compare the time in its own row) before it does.
 
+**An event about a deleted firm or client group** (V48): the database refuses to write its row (libs/common `ErasedScope`), so
+`DurableConsumer` acknowledges and drops it instead of retrying for ever. `FirmErasure.kt` holds the messages of the deletion itself.
+
 Metrics (OP19, `MessagingMetrics.kt`): the port `MessagingMetrics`, its Micrometer adapter `MicrometerMessagingMetrics` and the
 process-wide `MessagingMeters` (Micrometer's global registry, which Spring Boot binds to the service's registry; a test
 `install`s its own, a throwing recorder is ignored). `OutboxRelay` counts `taxfiller.outbox.published` and

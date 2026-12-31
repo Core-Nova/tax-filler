@@ -1,6 +1,7 @@
 package bg.taxfiller.billing.config
 
 import org.springframework.boot.context.properties.ConfigurationProperties
+import java.time.ZoneId
 
 /**
  * `taxfiller.billing`: NATS, the consumers, practice-service's address, the outbox relay, the invoice rules (`[verify]`
@@ -31,7 +32,17 @@ data class BillingProperties(
     /** Units of each former currency for one unit of the currency after it in [currencySince] (V50), e.g. BGN per EUR. */
     val fixedRates: Map<String, String> = emptyMap(),
     val plans: Plans = Plans(),
+    val erasure: Erasure = Erasure(),
 ) {
+    /**
+     * V48 `[verify]`: how many years after the year of its newest invoice a client group's invoices are kept while the firm
+     * is a customer (чл. 12 ЗСч, чл. 38 ДОПК), in whose calendar.
+     */
+    data class Erasure(
+        val invoiceYears: Long = 10,
+        val zone: ZoneId = ZoneId.of("Europe/Sofia"),
+    )
+
     /**
      * A person's paid plans and the right of withdrawal (V14, V31, flag `billing.withdrawal`). The plans are data until
      * the platform's product catalogue exists; the withdrawal values are `[verify]` against ЗЗП чл. 50, 52а, 55, 57.

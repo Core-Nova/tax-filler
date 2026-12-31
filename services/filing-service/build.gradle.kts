@@ -6,6 +6,9 @@ dependencies {
     // TP05: producer tests validate the events the service builds against contracts/asyncapi/events.yaml
     testImplementation(libs.json.schema.validator)
     implementation(project(":libs:messaging"))
+    // V48: the deletion of a firm or a client group (bg.taxfiller.records.erasure)
+    implementation(project(":libs:records"))
+    testImplementation(testFixtures(project(":libs:records")))
     // AC01: flag `accountant.taxpayer_access` through the shared flag client
     implementation(project(":libs:flags"))
     testImplementation(testFixtures(project(":libs:messaging")))

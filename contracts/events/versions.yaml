@@ -57,6 +57,11 @@ events:
   identity.member.absence_removed.v1: 1
   identity.firm.contact_joined.v1: 1
   identity.firm.self_signup_verified.v1: 1
+  identity.firm.erasure_requested.v1: 1
+  identity.firm.deleted.v1: 1
+  identity.firm.client_deleted.v1: 1
+  identity.firm.erasure_answered.v1: 1
+  identity.firm.erasure_completed.v1: 1
   practice.client.status_changed.v1: 1
   practice.client.access_changed.v1: 1
   practice.engagement.created.v1: 1

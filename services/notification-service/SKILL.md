@@ -215,6 +215,9 @@ The firm services (work, conversation; later practice, billing, compliance) publ
 - **The notices of the firm's work** (`work.job.*`, `work.request.sent|completed`, `work.approval.*`, `work.timesheet.approved`,
   `work.proposal.signed`) come as `notify.requested` from work-service (`WorkNotices`, AX11), which knows the people; this service does
   not read the `work.*` events. A key nobody sends must not be in the catalogue: people would set a switch that does nothing.
+- **`always`** (V48, only with `locked`; the build test refuses it alone): the key is sent also while `firm.notifications` is off for the
+  firm. Only the three `firm.deletion_*` keys of identity-service have it: a partner must hear of the deletion of the firm's data in
+  time to stop it. With the flag off the in-app list is not served; the e-mail goes.
 - **Unknown key: refused and counted** (`notification.refused{reason=unknown_key}`), nothing stored or sent. Also
   refused: refs that are not ids, the flag `firm.notifications` off for the firm (`flag_off`); bad recipient ids are
   counted one each.
@@ -561,6 +564,22 @@ deletes every row of that user in every table that holds a user id (`JdbcErasure
 it idempotent and `user.erasure_completed {userId, service: "notification-service"}` is written to the
 outbox (`libs/messaging` `JdbcOutboxStore`, relayed every 2 s) the first time only. Switched off with
 `taxfiller.notification.erasure.enabled=false` (tests).
+
+## Deletion of a firm or a client group (V48, [ADR 0007](../../docs/adr/0007-deletion-of-a-firm-and-of-a-client-group.md))
+
+identity-service asks (`identity.firm.erasure_requested.v1`), then announces (`identity.firm.deleted.v1`,
+`identity.firm.client_deleted.v1`); this service answers, deletes and confirms through libs/records `erasure`
+(`config/FirmErasureConfig`, durables `notification-identity-firm-erasure-requested`, `-deleted`, `-client-deleted`). No flag here: the
+request is behind identity's `firm.data_erasure`.
+
+- **Every table has a rule** in `repository/NotificationErasure.kt`: deleted, goes with its parent, or stays and why. A new table needs
+  one, and a firm's table needs `select guard_erased_scope('<table>'[, 'client_id']);` in its migration (from `V11`); without
+  them `FirmErasureTest` fails.
+- **After the mark** (`scope_erasure`) the database refuses rows of that firm or client group (SQLSTATE `TFERA`): the
+  consumer drops the event, a request gets 404. Never set `app.erasure` anywhere else to get around it.
+- Nothing here stands against a deletion. Notices of the firm go, for a client group those that name it and the mutes of it; people keep
+  their own settings. `text_cost` stays without the firm.
+
 
 ## Data export (M14)
 

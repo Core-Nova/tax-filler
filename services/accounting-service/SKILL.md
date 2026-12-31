@@ -212,6 +212,23 @@ permissions of the VAT month, by the same machine (`month`). A year needs an act
 - **Free text** (`ref` of a row) may name a contract or an asset. It is never logged and is in no history line, event or metric.
 - **Erasure** goes with the books (10 years `[verify]`; `corporateYears` in the answer), export reads the list with `client`.
 
+## Deletion of a firm or a client group (V48, [ADR 0007](../../docs/adr/0007-deletion-of-a-firm-and-of-a-client-group.md))
+
+identity-service asks (`identity.firm.erasure_requested.v1`), then announces (`identity.firm.deleted.v1`,
+`identity.firm.client_deleted.v1`); this service answers, deletes and confirms through libs/records `erasure`
+(`config/FirmErasureConfig`, durables `accounting-identity-firm-erasure-requested`, `-deleted`, `-client-deleted`). No flag here: the
+request is behind identity's `firm.data_erasure`.
+
+- **Every table has a rule** in `repository/AccountingErasure.kt`: deleted, goes with its parent, or stays and why. A new table needs
+  one, and a firm's table needs `select guard_erased_scope('<table>'[, 'client_id']);` in its migration (from `V6`); without
+  them `FirmErasureTest` fails.
+- **After the mark** (`scope_erasure`) the database refuses rows of that firm or client group (SQLSTATE `TFERA`): the
+  consumer drops the event, a request gets 404. Never set `app.erasure` anywhere else to get around it.
+- **Against a client group** (`AccountingErasurePolicy`): `client_active` while it has books and is not `former`, `retention_running`
+  until the years of [Rules](#rules) are over for each of its entities, payroll included (`service/profile/Retention`, shared with
+  the erasure of one entity). Against a whole firm nothing: those duties are the client's and the firm's `[verify]`.
+
+
 ## Next
 
 Lists of a pack's columns, document types and grounds are not served here: the BFF reads

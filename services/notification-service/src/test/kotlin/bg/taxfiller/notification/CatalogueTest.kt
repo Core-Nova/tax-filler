@@ -146,11 +146,22 @@ class CatalogueTest {
                 // V44: the confirmation of a consumer's contract and the receipt of a withdrawal are locked, so nobody loses them
                 "practice.proposal.contract_confirmed",
                 "practice.proposal.withdrawal_received",
+                // V48: every partner hears of a deletion in time to stop it
+                "firm.deletion_requested",
+                "firm.deletion_confirmed",
+                "firm.deletion_cancelled",
             )
         catalogue.entries.values
             .filter { it.locked }
             .map { it.key }
-            .toSet() shouldBe setOf("practice.proposal.contract_confirmed", "practice.proposal.withdrawal_received")
+            .toSet() shouldBe
+            setOf("practice.proposal.contract_confirmed", "practice.proposal.withdrawal_received") +
+            DeletionNoticeCatalogueTest.DELETION_KEYS
+        // `always` goes past the firm's flag: only the deletion of data does, and only locked keys may
+        catalogue.entries.values
+            .filter { it.always }
+            .map { it.key }
+            .toSet() shouldBe DeletionNoticeCatalogueTest.DELETION_KEYS
         catalogue.entries.values
             .filter { it.mention }
             .map { it.key } shouldBe listOf("conversation.mention")

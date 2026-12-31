@@ -153,6 +153,14 @@ interface CancelDelegationInvitationEndpoint {
     )
 }
 
+/** `POST /v1/firms/current/erasure-requests/{id}/cancellation` of identity-service (`cancelFirmErasure`). */
+interface CancelFirmErasureEndpoint {
+    @PostMapping("/firms/current/erasure-requests/{id}/cancellation")
+    fun cancelFirmErasure(
+        @PathVariable("id") id: UUID,
+    ): FirmErasure
+}
+
 /** `DELETE /v1/invites/{id}` of identity-service (`cancelInvite`). */
 interface CancelInviteEndpoint {
     @DeleteMapping("/invites/{id}")
@@ -187,6 +195,14 @@ interface ChangeMyPasswordEndpoint {
     fun changeMyPassword(
         @RequestBody request: ChangeMyPasswordRequest,
     ): EndedSessions
+}
+
+/** `POST /v1/firms/current/erasure-requests/{id}/confirmation` of identity-service (`confirmFirmErasure`). */
+interface ConfirmFirmErasureEndpoint {
+    @PostMapping("/firms/current/erasure-requests/{id}/confirmation")
+    fun confirmFirmErasure(
+        @PathVariable("id") id: UUID,
+    ): FirmErasure
 }
 
 /** `POST /v1/users/me/email-change/confirm` of identity-service (`confirmMyEmailChange`). */
@@ -336,6 +352,14 @@ interface GetCurrentFirmEndpoint {
     fun getCurrentFirm(): ResponseEntity<Firm>
 }
 
+/** `GET /v1/admin/firm-erasures/{id}` of identity-service (`getFirmErasureForStaff`). */
+interface GetFirmErasureForStaffEndpoint {
+    @GetMapping("/admin/firm-erasures/{id}")
+    fun getFirmErasureForStaff(
+        @PathVariable("id") id: UUID,
+    ): FirmErasure
+}
+
 /** `GET /v1/users/me` of identity-service (`getMe`). */
 interface GetMeEndpoint {
     @GetMapping("/users/me")
@@ -459,6 +483,20 @@ interface ListApprovalLinksEndpoint {
 interface ListFirmAcceptancesEndpoint {
     @GetMapping("/firms/current/acceptances")
     fun listFirmAcceptances(): LegalAcceptances
+}
+
+/** `GET /v1/firms/current/erasure-requests` of identity-service (`listFirmErasures`). */
+interface ListFirmErasuresEndpoint {
+    @GetMapping("/firms/current/erasure-requests")
+    fun listFirmErasures(): FirmErasureList
+}
+
+/** `GET /v1/admin/firm-erasures` of identity-service (`listFirmErasuresForStaff`). */
+interface ListFirmErasuresForStaffEndpoint {
+    @GetMapping("/admin/firm-erasures")
+    fun listFirmErasuresForStaff(
+        @RequestParam("status", required = false) status: String?,
+    ): FirmErasureList
 }
 
 /** `GET /v1/invites` of identity-service (`listInvites`). */
@@ -645,6 +683,15 @@ interface RequestBreakGlassEndpoint {
     fun requestBreakGlass(
         @RequestBody request: BreakGlassRequest,
     ): BreakGlassSession
+}
+
+/** `POST /v1/firms/current/erasure-requests` of identity-service (`requestFirmErasure`). */
+interface RequestFirmErasureEndpoint {
+    @PostMapping("/firms/current/erasure-requests")
+    @ResponseStatus(HttpStatus.CREATED)
+    fun requestFirmErasure(
+        @RequestBody request: FirmErasureRequestBody,
+    ): FirmErasure
 }
 
 /** `POST /v1/users/me/email-change` of identity-service (`requestMyEmailChange`). */

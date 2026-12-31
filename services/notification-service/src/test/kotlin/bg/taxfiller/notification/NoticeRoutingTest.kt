@@ -7,11 +7,13 @@ import bg.taxfiller.notification.model.Channel
 import bg.taxfiller.notification.model.ChannelSetting
 import bg.taxfiller.notification.model.NoticeRefusal
 import bg.taxfiller.notification.model.PreferenceChange
+import bg.taxfiller.notification.model.PreferenceRejectedException
 import bg.taxfiller.notification.model.QuietHours
 import bg.taxfiller.notification.service.DeliveryService
 import bg.taxfiller.notification.service.DeviceTokenService
 import bg.taxfiller.notification.service.PreferenceService
 import com.fasterxml.jackson.databind.ObjectMapper
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.collections.shouldHaveSize
@@ -191,6 +193,20 @@ class NoticeRoutingTest {
         statuses(event) shouldBe emptyMap()
         metrics.refusedCount(NoticeRefusal.UNKNOWN_KEY) shouldBe before + 1
         push.sent.size shouldBe pushes
+    }
+
+    @Test
+    fun `the notice about a deletion goes out with the firm's flag off and whatever the person switched off (V48)`() {
+        flags.on = false
+        val partner = contact()
+        val event = send("firm.deletion_requested", listOf(partner))
+        statuses(event) shouldBe mapOf("in_app" to "sent", "email" to "sent")
+        shouldThrow<PreferenceRejectedException> {
+            preferences.update(
+                partner,
+                PreferenceChange(null, false, null, listOf(ChannelSetting("firm.deletion_requested", Channel.EMAIL, false))),
+            )
+        }.code shouldBe "setting_locked"
     }
 
     @Test

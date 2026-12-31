@@ -6,12 +6,14 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+import psycopg
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from docscan.errortracking import ErrorContext, report_error
+from docscan.firm.scope_erasure_repository import refused
 from docscan.schemas.problems import ProblemError
 
 log = logging.getLogger("docscan.api")
@@ -46,6 +48,13 @@ def problem_response(
 
 async def _problem(request: Request, e: ProblemError) -> JSONResponse:
     return problem_response(request, e.status, e.code, e.title, e.detail, extra=e.extra)
+
+
+async def _database(request: Request, e: psycopg.Error) -> JSONResponse:
+    """V48: the record's firm or client group was deleted while the request was under way."""
+    if not refused(e):
+        raise e
+    return problem_response(request, 404, "not_found", "Not found")
 
 
 async def _validation(request: Request, e: RequestValidationError) -> JSONResponse:
@@ -85,5 +94,6 @@ async def _unexpected(request: Request, e: Exception) -> JSONResponse:
 def install_handlers(app: FastAPI) -> None:
     app.add_exception_handler(ProblemError, _problem)  # type: ignore[arg-type]
     app.add_exception_handler(RequestValidationError, _validation)  # type: ignore[arg-type]
+    app.add_exception_handler(psycopg.Error, _database)  # type: ignore[arg-type]
     app.add_exception_handler(StarletteHTTPException, _http)  # type: ignore[arg-type]
     app.add_exception_handler(Exception, _unexpected)

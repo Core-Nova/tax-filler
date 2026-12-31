@@ -2,6 +2,10 @@ package bg.taxfiller.practice.config
 
 import org.springframework.boot.context.properties.ConfigurationProperties
 import java.math.BigDecimal
+import java.time.Period
+import java.time.ZoneId
+
+private const val DEFAULT_EVIDENCE_YEARS = 5
 
 /**
  * `taxfiller.practice`: NATS, identity-service's address, the member consumers, the outbox relay, the flags this environment turns on and the
@@ -25,7 +29,17 @@ data class PracticeProperties(
     val serviceClient: ServiceClient = ServiceClient(),
     val selfSignup: SelfSignup = SelfSignup(),
     val consumer: Consumer = Consumer(),
+    val erasure: Erasure = Erasure(),
 ) {
+    /**
+     * V48 `[verify]`: how long what a client group signed or approved is kept after the relationship ended, before the group
+     * can be deleted while the firm is a customer (the general limitation period, чл. 110 ЗЗД), in whose calendar.
+     */
+    data class Erasure(
+        val evidence: Period = Period.ofYears(DEFAULT_EVIDENCE_YEARS),
+        val zone: ZoneId = ZoneId.of("Europe/Sofia"),
+    )
+
     /** V44 `[verify]`: a private person's right of withdrawal from a contract made online with a firm. */
     data class Consumer(
         val withdrawalDays: Long = 14,

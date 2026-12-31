@@ -26,7 +26,7 @@ info:
     | `AUDIT` | `audit.>` | 30 days | every service that decides access (no consumer until audit-service is built) |
     | `GRANTS` | `identity.grant.>` | 30 days | identity-service (delegation grants, PV10) |
     | `TAXPAYERS` | `identity.taxpayer.>` | 30 days | identity-service (managed clients of a workspace, AC06; ids only) |
-    | `MEMBERS` | `identity.firm.>`, `identity.member.>` | 30 days | identity-service (firm tenancy, AX04) |
+    | `MEMBERS` | `identity.firm.>`, `identity.member.>` | 30 days | identity-service (firm tenancy, AX04; every service that holds a firm's data answers and confirms its deletion here, V48) |
     | `PRACTICE` | `practice.>` | 30 days | practice-service (AX06; the firm services keep their `client_access` from it) |
     | `WORK` | `work.>` | 30 days | work-service (AX07; job, request, approval and timesheet events and the command `work.create_from_template`); conversation-service publishes the command `work.create_task` here (AX08) |
     | `CONVERSATION` | `conversation.>` | 30 days | conversation-service (AX08; triage item and message events, ids and channel codes only) |
@@ -422,6 +422,36 @@ channels:
       A person who signed up on a firm's public page verified their address, or a signed-in person asked to join the firm from its page (AF56, flag `portal.self_signup`). It gives no access by itself: practice-service reads the sign-up from identity (`GET /v1/internal/self-signups/{signupId}`, scope `signups:read`) and makes the prospect and the portal access. Published by identity-service through its outbox, in the transaction of the verification or the join. Firm workspace event; payload carries ids only, never names or addresses. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/IdentityFirmSelfSignupVerified' }
+  identityFirmErasureRequested:
+    address: identity.firm.erasure_requested.v1
+    description: |
+      identity-service asks every service that holds data of a firm whether anything stands against deleting it, or one client group of it (`clientId`; null means the whole firm). Asked when a request is confirmed and again each round until it is carried out. Nothing is deleted on it. Each service answers with `identity.firm.erasure_answered.v1`. V48, ADR 0007. Published by identity-service through its outbox. Firm workspace event; payload carries ids, codes and counts only, never names, amounts or message text. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/IdentityFirmErasureRequested' }
+  identityFirmDeleted:
+    address: identity.firm.deleted.v1
+    description: |
+      A firm was deleted: the request was confirmed twice, its waiting time is over and every expected service answered that nothing stands against it. Every service deletes what it holds of the firm and confirms with `identity.firm.erasure_completed.v1`. Announced again until each did, so it is handled any number of times. V48, ADR 0007. Published by identity-service through its outbox. Firm workspace event; payload carries ids, codes and counts only, never names, amounts or message text. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/IdentityFirmDeleted' }
+  identityFirmClientDeleted:
+    address: identity.firm.client_deleted.v1
+    description: |
+      One client group of a firm that stays was deleted. Otherwise as `identity.firm.deleted.v1`. V48, ADR 0007. Published by identity-service through its outbox. Firm workspace event; payload carries ids, codes and counts only, never names, amounts or message text. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/IdentityFirmClientDeleted' }
+  identityFirmErasureAnswered:
+    address: identity.firm.erasure_answered.v1
+    description: |
+      A service answers `identity.firm.erasure_requested.v1`: `reasons` names what stands against the deletion, empty when nothing does. Also sent when a deletion was announced and the service refuses it, having deleted nothing. V48, ADR 0007. Published by the service that answers through its outbox. Firm workspace event; payload carries ids, codes and counts only, never names, amounts or message text. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/IdentityFirmErasureAnswered' }
+  identityFirmErasureCompleted:
+    address: identity.firm.erasure_completed.v1
+    description: |
+      A service deleted everything it held of the firm or the client group; `deleted` counts rows per table, `kept` says what stays, why and until when. V48, ADR 0007. Published by the service that confirms through its outbox. Firm workspace event; payload carries ids, codes and counts only, never names, amounts or message text. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/IdentityFirmErasureCompleted' }
   practiceClientStatusChanged:
     address: practice.client.status_changed.v1
     description: |
@@ -1353,6 +1383,246 @@ operations:
     action: receive
     channel: { $ref: '#/channels/identityFirmSelfSignupVerified' }
     title: practice-service consumes identity.firm.self_signup_verified.v1 (AF56; durable `practice-identity-self-signup`)
+  identity-service_publishIdentityFirmErasureRequested:
+    action: send
+    channel: { $ref: '#/channels/identityFirmErasureRequested' }
+    title: identity-service publishes identity.firm.erasure_requested.v1 (V48, outbox; Nats-Msg-Id = eventId)
+  identity-service_publishIdentityFirmDeleted:
+    action: send
+    channel: { $ref: '#/channels/identityFirmDeleted' }
+    title: identity-service publishes identity.firm.deleted.v1 (V48, outbox; Nats-Msg-Id = eventId)
+  identity-service_publishIdentityFirmClientDeleted:
+    action: send
+    channel: { $ref: '#/channels/identityFirmClientDeleted' }
+    title: identity-service publishes identity.firm.client_deleted.v1 (V48, outbox; Nats-Msg-Id = eventId)
+  identity-service_receiveIdentityFirmErasureAnswered:
+    action: receive
+    channel: { $ref: '#/channels/identityFirmErasureAnswered' }
+    title: identity-service consumes identity.firm.erasure_answered.v1 (V48, the state of a request per service; durable `identity-firm-erasure-answered`)
+  identity-service_receiveIdentityFirmErasureCompleted:
+    action: receive
+    channel: { $ref: '#/channels/identityFirmErasureCompleted' }
+    title: identity-service consumes identity.firm.erasure_completed.v1 (V48, the state of a request per service; durable `identity-firm-erasure-completed`)
+  filing-service_receiveIdentityFirmErasureRequested:
+    action: receive
+    channel: { $ref: '#/channels/identityFirmErasureRequested' }
+    title: filing-service consumes identity.firm.erasure_requested.v1 (V48, answers whether anything stands against it; durable `filing-identity-firm-erasure-requested`)
+  filing-service_receiveIdentityFirmDeleted:
+    action: receive
+    channel: { $ref: '#/channels/identityFirmDeleted' }
+    title: filing-service consumes identity.firm.deleted.v1 (V48, deletes everything of the firm; durable `filing-identity-firm-deleted`)
+  filing-service_receiveIdentityFirmClientDeleted:
+    action: receive
+    channel: { $ref: '#/channels/identityFirmClientDeleted' }
+    title: filing-service consumes identity.firm.client_deleted.v1 (V48, deletes everything of the client group; durable `filing-identity-firm-client-deleted`)
+  filing-service_publishIdentityFirmErasureAnswered:
+    action: send
+    channel: { $ref: '#/channels/identityFirmErasureAnswered' }
+    title: filing-service publishes identity.firm.erasure_answered.v1 (V48, outbox; Nats-Msg-Id = eventId)
+  filing-service_publishIdentityFirmErasureCompleted:
+    action: send
+    channel: { $ref: '#/channels/identityFirmErasureCompleted' }
+    title: filing-service publishes identity.firm.erasure_completed.v1 (V48, outbox; Nats-Msg-Id = eventId)
+  document-service_receiveIdentityFirmErasureRequested:
+    action: receive
+    channel: { $ref: '#/channels/identityFirmErasureRequested' }
+    title: document-service consumes identity.firm.erasure_requested.v1 (V48, answers whether anything stands against it; durable `document-identity-firm-erasure-requested`)
+  document-service_receiveIdentityFirmDeleted:
+    action: receive
+    channel: { $ref: '#/channels/identityFirmDeleted' }
+    title: document-service consumes identity.firm.deleted.v1 (V48, deletes everything of the firm; durable `document-identity-firm-deleted`)
+  document-service_receiveIdentityFirmClientDeleted:
+    action: receive
+    channel: { $ref: '#/channels/identityFirmClientDeleted' }
+    title: document-service consumes identity.firm.client_deleted.v1 (V48, deletes everything of the client group; durable `document-identity-firm-client-deleted`)
+  document-service_publishIdentityFirmErasureAnswered:
+    action: send
+    channel: { $ref: '#/channels/identityFirmErasureAnswered' }
+    title: document-service publishes identity.firm.erasure_answered.v1 (V48, outbox; Nats-Msg-Id = eventId)
+  document-service_publishIdentityFirmErasureCompleted:
+    action: send
+    channel: { $ref: '#/channels/identityFirmErasureCompleted' }
+    title: document-service publishes identity.firm.erasure_completed.v1 (V48, outbox; Nats-Msg-Id = eventId)
+  compliance-service_receiveIdentityFirmErasureRequested:
+    action: receive
+    channel: { $ref: '#/channels/identityFirmErasureRequested' }
+    title: compliance-service consumes identity.firm.erasure_requested.v1 (V48, answers whether anything stands against it; durable `compliance-identity-firm-erasure-requested`)
+  compliance-service_receiveIdentityFirmDeleted:
+    action: receive
+    channel: { $ref: '#/channels/identityFirmDeleted' }
+    title: compliance-service consumes identity.firm.deleted.v1 (V48, deletes everything of the firm; durable `compliance-identity-firm-deleted`)
+  compliance-service_receiveIdentityFirmClientDeleted:
+    action: receive
+    channel: { $ref: '#/channels/identityFirmClientDeleted' }
+    title: compliance-service consumes identity.firm.client_deleted.v1 (V48, deletes everything of the client group; durable `compliance-identity-firm-client-deleted`)
+  compliance-service_publishIdentityFirmErasureAnswered:
+    action: send
+    channel: { $ref: '#/channels/identityFirmErasureAnswered' }
+    title: compliance-service publishes identity.firm.erasure_answered.v1 (V48, outbox; Nats-Msg-Id = eventId)
+  compliance-service_publishIdentityFirmErasureCompleted:
+    action: send
+    channel: { $ref: '#/channels/identityFirmErasureCompleted' }
+    title: compliance-service publishes identity.firm.erasure_completed.v1 (V48, outbox; Nats-Msg-Id = eventId)
+  notification-service_receiveIdentityFirmErasureRequested:
+    action: receive
+    channel: { $ref: '#/channels/identityFirmErasureRequested' }
+    title: notification-service consumes identity.firm.erasure_requested.v1 (V48, answers whether anything stands against it; durable `notification-identity-firm-erasure-requested`)
+  notification-service_receiveIdentityFirmDeleted:
+    action: receive
+    channel: { $ref: '#/channels/identityFirmDeleted' }
+    title: notification-service consumes identity.firm.deleted.v1 (V48, deletes everything of the firm; durable `notification-identity-firm-deleted`)
+  notification-service_receiveIdentityFirmClientDeleted:
+    action: receive
+    channel: { $ref: '#/channels/identityFirmClientDeleted' }
+    title: notification-service consumes identity.firm.client_deleted.v1 (V48, deletes everything of the client group; durable `notification-identity-firm-client-deleted`)
+  notification-service_publishIdentityFirmErasureAnswered:
+    action: send
+    channel: { $ref: '#/channels/identityFirmErasureAnswered' }
+    title: notification-service publishes identity.firm.erasure_answered.v1 (V48, outbox; Nats-Msg-Id = eventId)
+  notification-service_publishIdentityFirmErasureCompleted:
+    action: send
+    channel: { $ref: '#/channels/identityFirmErasureCompleted' }
+    title: notification-service publishes identity.firm.erasure_completed.v1 (V48, outbox; Nats-Msg-Id = eventId)
+  billing-service_receiveIdentityFirmErasureRequested:
+    action: receive
+    channel: { $ref: '#/channels/identityFirmErasureRequested' }
+    title: billing-service consumes identity.firm.erasure_requested.v1 (V48, answers whether anything stands against it; durable `billing-identity-firm-erasure-requested`)
+  billing-service_receiveIdentityFirmDeleted:
+    action: receive
+    channel: { $ref: '#/channels/identityFirmDeleted' }
+    title: billing-service consumes identity.firm.deleted.v1 (V48, deletes everything of the firm; durable `billing-identity-firm-deleted`)
+  billing-service_receiveIdentityFirmClientDeleted:
+    action: receive
+    channel: { $ref: '#/channels/identityFirmClientDeleted' }
+    title: billing-service consumes identity.firm.client_deleted.v1 (V48, deletes everything of the client group; durable `billing-identity-firm-client-deleted`)
+  billing-service_publishIdentityFirmErasureAnswered:
+    action: send
+    channel: { $ref: '#/channels/identityFirmErasureAnswered' }
+    title: billing-service publishes identity.firm.erasure_answered.v1 (V48, outbox; Nats-Msg-Id = eventId)
+  billing-service_publishIdentityFirmErasureCompleted:
+    action: send
+    channel: { $ref: '#/channels/identityFirmErasureCompleted' }
+    title: billing-service publishes identity.firm.erasure_completed.v1 (V48, outbox; Nats-Msg-Id = eventId)
+  practice-service_receiveIdentityFirmErasureRequested:
+    action: receive
+    channel: { $ref: '#/channels/identityFirmErasureRequested' }
+    title: practice-service consumes identity.firm.erasure_requested.v1 (V48, answers whether anything stands against it; durable `practice-identity-firm-erasure-requested`)
+  practice-service_receiveIdentityFirmDeleted:
+    action: receive
+    channel: { $ref: '#/channels/identityFirmDeleted' }
+    title: practice-service consumes identity.firm.deleted.v1 (V48, deletes everything of the firm; durable `practice-identity-firm-deleted`)
+  practice-service_receiveIdentityFirmClientDeleted:
+    action: receive
+    channel: { $ref: '#/channels/identityFirmClientDeleted' }
+    title: practice-service consumes identity.firm.client_deleted.v1 (V48, deletes everything of the client group; durable `practice-identity-firm-client-deleted`)
+  practice-service_publishIdentityFirmErasureAnswered:
+    action: send
+    channel: { $ref: '#/channels/identityFirmErasureAnswered' }
+    title: practice-service publishes identity.firm.erasure_answered.v1 (V48, outbox; Nats-Msg-Id = eventId)
+  practice-service_publishIdentityFirmErasureCompleted:
+    action: send
+    channel: { $ref: '#/channels/identityFirmErasureCompleted' }
+    title: practice-service publishes identity.firm.erasure_completed.v1 (V48, outbox; Nats-Msg-Id = eventId)
+  audit-service_receiveIdentityFirmErasureRequested:
+    action: receive
+    channel: { $ref: '#/channels/identityFirmErasureRequested' }
+    title: audit-service consumes identity.firm.erasure_requested.v1 (V48, answers whether anything stands against it; durable `audit-identity-firm-erasure-requested`)
+  audit-service_receiveIdentityFirmDeleted:
+    action: receive
+    channel: { $ref: '#/channels/identityFirmDeleted' }
+    title: audit-service consumes identity.firm.deleted.v1 (V48, deletes everything of the firm; durable `audit-identity-firm-deleted`)
+  audit-service_receiveIdentityFirmClientDeleted:
+    action: receive
+    channel: { $ref: '#/channels/identityFirmClientDeleted' }
+    title: audit-service consumes identity.firm.client_deleted.v1 (V48, deletes everything of the client group; durable `audit-identity-firm-client-deleted`)
+  audit-service_publishIdentityFirmErasureAnswered:
+    action: send
+    channel: { $ref: '#/channels/identityFirmErasureAnswered' }
+    title: audit-service publishes identity.firm.erasure_answered.v1 (V48, outbox; Nats-Msg-Id = eventId)
+  audit-service_publishIdentityFirmErasureCompleted:
+    action: send
+    channel: { $ref: '#/channels/identityFirmErasureCompleted' }
+    title: audit-service publishes identity.firm.erasure_completed.v1 (V48, outbox; Nats-Msg-Id = eventId)
+  accounting-service_receiveIdentityFirmErasureRequested:
+    action: receive
+    channel: { $ref: '#/channels/identityFirmErasureRequested' }
+    title: accounting-service consumes identity.firm.erasure_requested.v1 (V48, answers whether anything stands against it; durable `accounting-identity-firm-erasure-requested`)
+  accounting-service_receiveIdentityFirmDeleted:
+    action: receive
+    channel: { $ref: '#/channels/identityFirmDeleted' }
+    title: accounting-service consumes identity.firm.deleted.v1 (V48, deletes everything of the firm; durable `accounting-identity-firm-deleted`)
+  accounting-service_receiveIdentityFirmClientDeleted:
+    action: receive
+    channel: { $ref: '#/channels/identityFirmClientDeleted' }
+    title: accounting-service consumes identity.firm.client_deleted.v1 (V48, deletes everything of the client group; durable `accounting-identity-firm-client-deleted`)
+  accounting-service_publishIdentityFirmErasureAnswered:
+    action: send
+    channel: { $ref: '#/channels/identityFirmErasureAnswered' }
+    title: accounting-service publishes identity.firm.erasure_answered.v1 (V48, outbox; Nats-Msg-Id = eventId)
+  accounting-service_publishIdentityFirmErasureCompleted:
+    action: send
+    channel: { $ref: '#/channels/identityFirmErasureCompleted' }
+    title: accounting-service publishes identity.firm.erasure_completed.v1 (V48, outbox; Nats-Msg-Id = eventId)
+  insights-service_receiveIdentityFirmErasureRequested:
+    action: receive
+    channel: { $ref: '#/channels/identityFirmErasureRequested' }
+    title: insights-service consumes identity.firm.erasure_requested.v1 (V48, answers whether anything stands against it; durable `insights-identity-firm-erasure-requested`)
+  insights-service_receiveIdentityFirmDeleted:
+    action: receive
+    channel: { $ref: '#/channels/identityFirmDeleted' }
+    title: insights-service consumes identity.firm.deleted.v1 (V48, deletes everything of the firm; durable `insights-identity-firm-deleted`)
+  insights-service_receiveIdentityFirmClientDeleted:
+    action: receive
+    channel: { $ref: '#/channels/identityFirmClientDeleted' }
+    title: insights-service consumes identity.firm.client_deleted.v1 (V48, deletes everything of the client group; durable `insights-identity-firm-client-deleted`)
+  insights-service_publishIdentityFirmErasureAnswered:
+    action: send
+    channel: { $ref: '#/channels/identityFirmErasureAnswered' }
+    title: insights-service publishes identity.firm.erasure_answered.v1 (V48, outbox; Nats-Msg-Id = eventId)
+  insights-service_publishIdentityFirmErasureCompleted:
+    action: send
+    channel: { $ref: '#/channels/identityFirmErasureCompleted' }
+    title: insights-service publishes identity.firm.erasure_completed.v1 (V48, outbox; Nats-Msg-Id = eventId)
+  conversation-service_receiveIdentityFirmErasureRequested:
+    action: receive
+    channel: { $ref: '#/channels/identityFirmErasureRequested' }
+    title: conversation-service consumes identity.firm.erasure_requested.v1 (V48, answers whether anything stands against it; durable `conversation-identity-firm-erasure-requested`)
+  conversation-service_receiveIdentityFirmDeleted:
+    action: receive
+    channel: { $ref: '#/channels/identityFirmDeleted' }
+    title: conversation-service consumes identity.firm.deleted.v1 (V48, deletes everything of the firm; durable `conversation-identity-firm-deleted`)
+  conversation-service_receiveIdentityFirmClientDeleted:
+    action: receive
+    channel: { $ref: '#/channels/identityFirmClientDeleted' }
+    title: conversation-service consumes identity.firm.client_deleted.v1 (V48, deletes everything of the client group; durable `conversation-identity-firm-client-deleted`)
+  conversation-service_publishIdentityFirmErasureAnswered:
+    action: send
+    channel: { $ref: '#/channels/identityFirmErasureAnswered' }
+    title: conversation-service publishes identity.firm.erasure_answered.v1 (V48, outbox; Nats-Msg-Id = eventId)
+  conversation-service_publishIdentityFirmErasureCompleted:
+    action: send
+    channel: { $ref: '#/channels/identityFirmErasureCompleted' }
+    title: conversation-service publishes identity.firm.erasure_completed.v1 (V48, outbox; Nats-Msg-Id = eventId)
+  work-service_receiveIdentityFirmErasureRequested:
+    action: receive
+    channel: { $ref: '#/channels/identityFirmErasureRequested' }
+    title: work-service consumes identity.firm.erasure_requested.v1 (V48, answers whether anything stands against it; durable `work-identity-firm-erasure-requested`)
+  work-service_receiveIdentityFirmDeleted:
+    action: receive
+    channel: { $ref: '#/channels/identityFirmDeleted' }
+    title: work-service consumes identity.firm.deleted.v1 (V48, deletes everything of the firm; durable `work-identity-firm-deleted`)
+  work-service_receiveIdentityFirmClientDeleted:
+    action: receive
+    channel: { $ref: '#/channels/identityFirmClientDeleted' }
+    title: work-service consumes identity.firm.client_deleted.v1 (V48, deletes everything of the client group; durable `work-identity-firm-client-deleted`)
+  work-service_publishIdentityFirmErasureAnswered:
+    action: send
+    channel: { $ref: '#/channels/identityFirmErasureAnswered' }
+    title: work-service publishes identity.firm.erasure_answered.v1 (V48, outbox; Nats-Msg-Id = eventId)
+  work-service_publishIdentityFirmErasureCompleted:
+    action: send
+    channel: { $ref: '#/channels/identityFirmErasureCompleted' }
+    title: work-service publishes identity.firm.erasure_completed.v1 (V48, outbox; Nats-Msg-Id = eventId)
   practice-service_receiveIdentityMemberChanged:
     action: receive
     channel: { $ref: '#/channels/identityMemberChanged' }
@@ -2109,10 +2379,14 @@ operations:
     action: send
     channel: { $ref: '#/channels/notifyRequested' }
     title: "filing-service tells a firm's client after the firm filed her return (AF60, flag `portal.return_summary`, outbox in the consumer's transaction, id derived from the job event): event key `case.tax_to_pay` or `case.refund_due` from the sign of the stored result (nothing when nothing is due), `recipientIds` her account, refs `caseId`, `recipientAudience` `account`; never an amount"
+  identity-service_sendNotifyRequested:
+    action: send
+    channel: { $ref: '#/channels/notifyRequested' }
+    title: "identity-service tells the other partners of a firm, and whoever was one within the last waiting time, that a deletion of data was requested, confirmed or cancelled (V48, outbox): event keys `firm.deletion_requested`, `firm.deletion_confirmed`, `firm.deletion_cancelled`, no refs, no actor, `recipientAudience` `member`"
   notification-service_receiveNotifyRequested:
     action: receive
     channel: { $ref: '#/channels/notifyRequested' }
-    title: notification-service consumes notify.requested (AX11, durable `notification-notify-requested`; tolerant reader; gated by the flag `firm.notifications`)
+    title: notification-service consumes notify.requested (AX11, durable `notification-notify-requested`; tolerant reader; gated by the flag `firm.notifications`, except the keys the catalogue marks `always`, V48)
   work-service_sendNotifyCalendarInvite:
     action: send
     channel: { $ref: '#/channels/notifyCalendarInvite' }
@@ -2541,6 +2815,31 @@ components:
       name: identity.firm.self_signup_verified.v1
       summary: "A sign-up from a firm's public page was verified, or a signed-in person asked to join from it (AF56). Published by identity-service."
       payload: { $ref: '#/components/schemas/IdentityFirmSelfSignupVerified' }
+    IdentityFirmErasureRequested:
+      x-schema-version: 1
+      name: identity.firm.erasure_requested.v1
+      summary: "identity-service asks every service that holds data of a firm whether anything stands against deleting it, or one client group of it (clientId; null means the whole firm) (V48)."
+      payload: { $ref: '#/components/schemas/IdentityFirmErasureRequested' }
+    IdentityFirmDeleted:
+      x-schema-version: 1
+      name: identity.firm.deleted.v1
+      summary: "A firm was deleted (V48)."
+      payload: { $ref: '#/components/schemas/IdentityFirmDeleted' }
+    IdentityFirmClientDeleted:
+      x-schema-version: 1
+      name: identity.firm.client_deleted.v1
+      summary: "One client group of a firm that stays was deleted (V48)."
+      payload: { $ref: '#/components/schemas/IdentityFirmClientDeleted' }
+    IdentityFirmErasureAnswered:
+      x-schema-version: 1
+      name: identity.firm.erasure_answered.v1
+      summary: "A service answers identity.firm.erasure_requested.v1 (V48)."
+      payload: { $ref: '#/components/schemas/IdentityFirmErasureAnswered' }
+    IdentityFirmErasureCompleted:
+      x-schema-version: 1
+      name: identity.firm.erasure_completed.v1
+      summary: "A service deleted everything it held of the firm or the client group; deleted counts rows per table, kept says what stays, why and until when. (V48)."
+      payload: { $ref: '#/components/schemas/IdentityFirmErasureCompleted' }
     PracticeClientStatusChanged:
       x-schema-version: 1
       name: practice.client.status_changed.v1
@@ -3411,6 +3710,85 @@ components:
         signupId: { type: string, format: uuid, description: 'The sign-up to read at `GET /v1/internal/self-signups/{signupId}`; one event per sign-up' }
         userId: { type: string, format: uuid, description: The account (the `sub` of its tokens) }
         pageVersion: { type: integer, minimum: 1, description: The version of the firm's public page the person saw }
+    IdentityFirmErasureRequested:
+      type: object
+      description: "May a firm, or one client group of it, be deleted? (V48)"
+      required: [eventId, occurredAt, firmId, requestId, round]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        requestId: { type: string, format: uuid, description: "identity-service's request; the same in every message about it" }
+        clientId: { type: [string, 'null'], format: uuid, description: The client group; null for the whole firm }
+        round: { type: integer, minimum: 1, description: 'How many times the services were asked; an answer names the round it answers' }
+    IdentityFirmDeleted:
+      type: object
+      description: "Delete everything of the firm (V48)."
+      required: [eventId, occurredAt, firmId, requestId, round]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        requestId: { type: string, format: uuid, description: "identity-service's request; the same in every message about it" }
+        round: { type: integer, minimum: 1, description: 'How many times the services were asked; an answer names the round it answers' }
+        taxpayerIds: { type: array, items: { type: string, format: uuid }, description: 'The managed taxpayers (AC06) the firm''s workspace still held when the deletion started; filing-service deletes their returns. A taxpayer of that workspace who is not named claimed the record since: a person, whose returns are their own. The same in every announcement' }
+    IdentityFirmClientDeleted:
+      type: object
+      description: "Delete everything of the client group (V48)."
+      required: [eventId, occurredAt, firmId, requestId, clientId, round]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        requestId: { type: string, format: uuid, description: "identity-service's request; the same in every message about it" }
+        clientId: { type: string, format: uuid }
+        round: { type: integer, minimum: 1, description: 'How many times the services were asked; an answer names the round it answers' }
+    IdentityFirmErasureAnswered:
+      type: object
+      description: "What a service answers to the question (V48). Codes only."
+      required: [eventId, occurredAt, firmId, requestId, service, round, reasons]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        requestId: { type: string, format: uuid, description: "identity-service's request; the same in every message about it" }
+        clientId: { type: [string, 'null'], format: uuid, description: The client group; null for the whole firm }
+        service: { type: string, enum: [identity-service, practice-service, work-service, conversation-service, insights-service, accounting-service, billing-service, compliance-service, document-service, notification-service, filing-service, audit-service] }
+        round: { type: integer, minimum: 1, description: 'How many times the services were asked; an answer names the round it answers' }
+        reasons:
+          type: array
+          description: Codes of what stands against the deletion; empty when nothing does
+          items: { type: string, enum: [retention_running, client_active, client_unknown, legal_hold, aml_retention_running, refund_owed, payment_in_progress] }
+    IdentityFirmErasureCompleted:
+      type: object
+      description: "What a service deleted and what it keeps (V48). Counts and codes only."
+      required: [eventId, occurredAt, firmId, requestId, service, deleted, kept]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        requestId: { type: string, format: uuid, description: "identity-service's request; the same in every message about it" }
+        clientId: { type: [string, 'null'], format: uuid, description: The client group; null for the whole firm }
+        service: { type: string, enum: [identity-service, practice-service, work-service, conversation-service, insights-service, accounting-service, billing-service, compliance-service, document-service, notification-service, filing-service, audit-service] }
+        deleted:
+          type: object
+          description: Rows deleted per table (or per kind, for stored objects)
+          additionalProperties: { type: integer, minimum: 0 }
+        kept:
+          type: array
+          description: What stays after the deletion
+          items:
+            type: object
+            required: [reason, count]
+            properties:
+              reason: { type: string, enum: [access_log, contract_evidence, platform_invoices, aml_retention] }
+              count: { type: integer, minimum: 0 }
+              until: { type: [string, 'null'], format: date, description: The first day it is no longer kept; null without a fixed day }
     IdentityMemberAbsenceSet:
       type: object
       description: "A member set an absence (from, to dates; no reason). Published by identity-service (AX04)."

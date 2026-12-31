@@ -111,6 +111,17 @@ class MemberService(
         return ended
     }
 
+    /** Ends [member] because the firm is being deleted (V48); as the end with an account, with the partner who asked as [actor]. */
+    @Transactional
+    fun endForDeletedFirm(
+        member: Membership,
+        actor: UUID,
+    ): Membership? {
+        if (!member.isActive) return null
+        MemberKind.automatic.move(MemberKind.statusOf(member), INACTIVE, FirmMover.SYSTEM)
+        return end(member, null, actor)
+    }
+
     /** The one way a membership ends: inactive with the handover, no longer the person's active firm, the event. */
     private fun end(
         member: Membership,

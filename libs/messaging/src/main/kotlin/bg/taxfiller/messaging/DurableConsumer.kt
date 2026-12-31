@@ -1,5 +1,6 @@
 package bg.taxfiller.messaging
 
+import bg.taxfiller.common.ErasedScope
 import io.nats.client.Connection
 import io.nats.client.Message
 import io.nats.client.PullSubscribeOptions
@@ -58,6 +59,9 @@ data class ConsumerSettings(
  * `TaxfillerEventParked`). When the failure is the service's own database being away ([DatabaseAway]) the consumer
  * stops where it is and tries the same message again every few seconds, so an outage neither uses up tries nor changes
  * the order of events.
+ *
+ * An event about a firm or client group that was deleted (V48, [ErasedScope]) is acknowledged and dropped: the database
+ * refused to write it, and it always will.
  *
  * With an [idempotency] store, a message whose id was already handled is acknowledged and skipped.
  * [upcasters] (PV15) bring an older payload up to the version the handler knows before it runs.
@@ -168,8 +172,11 @@ class DurableConsumer(
         } catch (e: InterruptedException) {
             throw e // closing: the message is neither handled nor failed, the server gives it to the next consumer
         } catch (t: Throwable) {
-            failed(msg, event, t)
-            return
+            if (!ErasedScope.causes(t)) {
+                failed(msg, event, t)
+                return
+            }
+            log.info("consumer {} dropped an event of a deleted firm or client subject={}", settings.durable, event.subject)
         }
         msg.ackSync(ACK_TIMEOUT)
     }

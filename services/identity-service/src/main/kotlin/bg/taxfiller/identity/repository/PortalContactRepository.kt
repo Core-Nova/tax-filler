@@ -117,13 +117,14 @@ class PortalContactRepository(
         jdbc
             .sql(
                 """
-                insert into portal_contact (firm_id, portal_access_id, account_id, active, changed_at)
-                values (?, ?, cast(? as uuid), ?, ?)
+                insert into portal_contact (firm_id, portal_access_id, account_id, active, changed_at, client_id)
+                values (?, ?, cast(? as uuid), ?, ?, cast(? as uuid))
                 on conflict (firm_id, portal_access_id) do update
-                   set account_id = excluded.account_id, active = excluded.active, changed_at = excluded.changed_at
+                   set account_id = excluded.account_id, active = excluded.active, changed_at = excluded.changed_at,
+                       client_id = coalesce(excluded.client_id, portal_contact.client_id)
                  where portal_contact.changed_at <= excluded.changed_at
                 """.trimIndent(),
-            ).params(state.firmId, state.portalAccessId, state.accountId, state.active, pgTime(state.changedAt))
+            ).params(state.firmId, state.portalAccessId, state.accountId, state.active, pgTime(state.changedAt), state.clientId)
             .update() == 1
 
     fun isContact(
@@ -164,6 +165,7 @@ class PortalContactRepository(
             accountId = rs.getObject("account_id", UUID::class.java),
             active = rs.getBoolean("active"),
             changedAt = rs.pgInstant("changed_at")!!,
+            clientId = rs.getObject("client_id", UUID::class.java),
         )
 
     private companion object {

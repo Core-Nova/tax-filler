@@ -179,7 +179,8 @@ class EvidenceService:
     def _delete(self, row: dict[str, Any], now: datetime, outcome: Outcome) -> None:
         firm = str(row["firm_id"])
         setting = self.entities.setting(firm, row["entity_id"])
-        if kept_by_other_rule(self.rules, row, setting, now):
+        other = kept_by_other_rule(self.rules, row, setting, now)
+        if other and not self.repo.firm_is_gone(firm):
             outcome.kept += 1
             return
         remove = partial(self.storage.delete_prefix, self.storage.firm_file_prefix(firm, row["id"]))

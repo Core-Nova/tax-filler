@@ -7,6 +7,8 @@ dependencies {
     // TP05: producer tests validate the events the service builds against contracts/asyncapi/events.yaml
     testImplementation(libs.json.schema.validator)
     implementation(project(":libs:records"))
+    // V48: every table has a rule for the deletion of a firm or a client group
+    testImplementation(testFixtures(project(":libs:records")))
     // TX04: the ready-made services
     implementation(project(":libs:service-catalogue"))
     implementation(project(":libs:messaging"))

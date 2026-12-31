@@ -6,6 +6,8 @@ plugins {
 // planner and search in slice B), rebuildable from the streams. Read only: it owns no records of its own.
 dependencies {
     implementation(project(":libs:records"))
+    // V48: every table has a rule for the deletion of a firm or a client group
+    testImplementation(testFixtures(project(":libs:records")))
     implementation(project(":libs:messaging"))
     implementation(project(":libs:flags"))
     // F02: typed clients of the hops in contracts/service-calls.yaml (billing totals, work time values), generated from the contracts

@@ -21,7 +21,7 @@ import java.util.UUID
  * counted, never sent), each recipient gets one record per channel their preferences, the firm's defaults, mutes and
  * "urgent only" leave on (AF20), and channels that interrupt (push, SMS, Viber) wait for the end of their quiet hours.
  * Non-urgent e-mail of an account with a daily digest is held for it. Idempotent by (command, account, channel).
- * The key's audience is enforced by [audience] (V27) before anything is planned.
+ * An `always` key (V48) is sent whatever the firm's flag says. The key's audience is enforced by [audience] (V27) before anything is planned.
  */
 class NoticeRequestService(
     private val context: NoticeContext,
@@ -35,7 +35,7 @@ class NoticeRequestService(
     fun handle(command: NoticeCommand): Int {
         val entry = context.catalogue.catalogue().find(command.eventKey) ?: return refuse(NoticeRefusal.UNKNOWN_KEY, command)
         if ((entry.audience == Audience.ACCOUNT) != command.isAccountEvent) return refuse(NoticeRefusal.WRONG_AUDIENCE, command)
-        if (!switchedOn(command)) return refuse(NoticeRefusal.FLAG_OFF, command)
+        if (!entry.always && !switchedOn(command)) return refuse(NoticeRefusal.FLAG_OFF, command)
         audience.refusal(entry, command)?.let { return refuse(it, command) }
         if (command.refs.size > MAX_REFS || !command.refs.all { (k, v) -> REF_NAME.matches(k) && REF_VALUE.matches(v) }) {
             return refuse(NoticeRefusal.INVALID_REFS, command)

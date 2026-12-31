@@ -41,6 +41,19 @@ Problems are `ProblemException`s from libs/web; 409s carry their extension membe
    and `.absence_removed.v1`, and asks `coverFor` before it assigns. What a person assigns is not asked about. `mayTake` and `available` (AF04)
    tell whether a client group's lead or backup can take its messages (active, allowed on the client, not away).
 
+## Deletion of a firm or a client group (V48, [ADR 0007](../../docs/adr/0007-deletion-of-a-firm-and-of-a-client-group.md))
+
+`bg.taxfiller.records.erasure`, the same rule in every service that holds a firm's data:
+
+- `ErasureSchema.TABLES`: the mark `scope_erasure`, the trigger `refuse_erased_scope` (SQLSTATE `TFERA`, libs/common `ErasedScope`) and
+  `guard_erased_scope(table[, client column])`. Copy it into a migration and guard every firm-owned table.
+- `ErasurePlan`: one rule per table, in the order they run: `Erased` (SQL for a firm and for a client group), `GoesWith` (a cascade), `Stays`
+  (with the reason), and `Rewritten` for rows that only lose what they said about the scope.
+- `ErasurePolicy`: what stands against a deletion now (`ErasureReasons`), a last write before the mark, and what is kept.
+- `ScopeErasureService` answers, marks, deletes in batches and confirms; `FirmErasureListener` and `FirmErasureLifecycle` are its consumers and job.
+- Test fixtures: `ErasureCoverage.problems()` reads the real schema and names a table without a rule or without the trigger;
+  `ErasureScenario` seeds every table, deletes a client group and a firm, and says what is left, lost or can be written again.
+
 Not here yet: cursor paging of record lists (practice-service pages by offset for now).
 
 - Build and test: `.\gradlew.bat :libs:records:check` (the database test uses the PostgreSQL of `pnpm infra:up`, in a

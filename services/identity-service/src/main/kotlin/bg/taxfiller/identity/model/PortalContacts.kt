@@ -36,4 +36,6 @@ data class PortalContactState(
     val accountId: UUID?,
     val active: Boolean,
     val changedAt: Instant,
+    /** The client group of the access (V48), so that its deletion finds the row; null when it was stored before that. */
+    val clientId: UUID? = null,
 )

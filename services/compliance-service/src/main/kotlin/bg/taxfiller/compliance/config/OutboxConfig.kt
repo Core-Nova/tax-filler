@@ -10,6 +10,7 @@ import bg.taxfiller.compliance.service.ReviewReminderService
 import bg.taxfiller.messaging.AuditEvents
 import bg.taxfiller.messaging.CommandPublisher
 import bg.taxfiller.messaging.ComplianceEvents
+import bg.taxfiller.messaging.FirmErasureEvents
 import bg.taxfiller.messaging.JdbcOutboxStore
 import bg.taxfiller.messaging.JetStreamCommandPublisher
 import bg.taxfiller.messaging.NotifyContract
@@ -76,7 +77,7 @@ class OutboxConfig {
             props.natsUrl,
             "compliance-service-outbox",
             ComplianceEvents.streamSpec,
-            listOf(AuditEvents.streamSpec, NotifyContract.streamSpec),
+            listOf(AuditEvents.streamSpec, FirmErasureEvents.streamSpec, NotifyContract.streamSpec),
         )
 
     @Bean

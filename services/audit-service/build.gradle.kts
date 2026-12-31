@@ -4,6 +4,9 @@ plugins {
 
 dependencies {
     implementation(project(":libs:messaging"))
+    // V48: answers and confirms the deletion of a firm or a client group (bg.taxfiller.records.erasure)
+    implementation(project(":libs:records"))
+    testImplementation(testFixtures(project(":libs:records")))
     // OP01c: the flag client libs/web's error reporter asks for `ops.error_reporting`
     implementation(project(":libs:flags"))
     testImplementation(testFixtures(project(":libs:messaging")))

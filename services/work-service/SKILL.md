@@ -562,6 +562,21 @@ work-service's own token (`HttpFilerDirectory` over the generated `GetFilingAuth
 call map `work-practice-filers`, `taxfiller.work.practice-url` / `WORK_PRACTICE_URL`); a 404 there means no filer.
 Tests: `FilerCheckTest`, `JobRulesTest`.
 
+## Deletion of a firm or a client group (V48, [ADR 0007](../../docs/adr/0007-deletion-of-a-firm-and-of-a-client-group.md))
+
+identity-service asks (`identity.firm.erasure_requested.v1`), then announces (`identity.firm.deleted.v1`,
+`identity.firm.client_deleted.v1`); this service answers, deletes and confirms through libs/records `erasure`
+(`config/FirmErasureConfig`, durables `work-identity-firm-erasure-requested`, `-deleted`, `-client-deleted`). No flag here: the
+request is behind identity's `firm.data_erasure`.
+
+- **Every table has a rule** in `repository/WorkErasure.kt`: deleted, goes with its parent, or stays and why. A new table needs
+  one, and a firm's table needs `select guard_erased_scope('<table>'[, 'client_id']);` in its migration (from `V33`); without
+  them `FirmErasureTest` fails.
+- **After the mark** (`scope_erasure`) the database refuses rows of that firm or client group (SQLSTATE `TFERA`): the
+  consumer drops the event, a request gets 404. Never set `app.erasure` anywhere else to get around it.
+- Nothing here stands against a deletion. Time worked for a client group goes with it; the weeks keep their totals.
+
+
 ## Not yet
 
 Reminders for approvals, clients accepting meetings through the portal, the

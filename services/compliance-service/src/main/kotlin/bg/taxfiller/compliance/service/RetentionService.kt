@@ -11,6 +11,7 @@ import bg.taxfiller.compliance.repository.ClientStatusStore
 import bg.taxfiller.messaging.ClientStatusChanged
 import bg.taxfiller.messaging.ComplianceEvents
 import java.time.LocalDate
+import java.util.UUID
 
 /**
  * Retention of the files of former clients (`[verify]`: the period is config, 5 years by default, its legal basis to be
@@ -72,6 +73,24 @@ class RetentionService(
             commands.changeIn(kind, Caller.system(event.firmId), current) { opened ->
                 val dates = retentionOf(opened)
                 opened.data.deepCopy().putRetention(if (until == null) dates.resumed() else policy.ended(dates, until))
+            }
+        }
+    }
+
+    /**
+     * V48: the firm is being deleted, so the relationship with every client ends now. The [files] that have no end yet get
+     * one; in the firm's transaction, just before nothing of the firm can be written any more.
+     */
+    fun firmLeaves(
+        firmId: UUID,
+        files: List<UUID>,
+    ) {
+        val until = policy.keepUntil(clock.instant(), AmlFileRules.ZONE)
+        files.forEach { id ->
+            val current = store.reader.findForUpdate(AmlFileKind.table, firmId, id)?.let(store.rows::toModel) ?: return@forEach
+            if (retentionOf(current).baseUntil != null) return@forEach
+            commands.changeIn(AmlFileKind, Caller.system(firmId), current) { opened ->
+                opened.data.deepCopy().putRetention(policy.ended(retentionOf(opened), until))
             }
         }
     }

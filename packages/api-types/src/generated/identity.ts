@@ -1047,6 +1047,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/firm-erasures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Requests to delete a firm or a client group, by status (V48)
+         * @description Oldest first, at most 200. Ids, codes, counts and times only. `started` (the default) are the ones not every service has confirmed yet.
+         */
+        get: operations["listFirmErasuresForStaff"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/firm-erasures/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One request with where every service stands, also after the firm is gone (V48)
+         * @description The record of the deletion that the addendum's written confirmation (10.3) is made from.
+         */
+        get: operations["getFirmErasureForStaff"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/accountants": {
         parameters: {
             query?: never;
@@ -1216,8 +1256,9 @@ export interface paths {
         /**
          * Which services confirmed the erasure of a deleted account
          * @description One entry per expected service (`taxfiller.identity.erasure.expected-services`, by default
-         *     filing-service, submission-service, document-service, notification-service), with the time its
-         *     `user.erasure_completed` arrived or null. `complete` is true when every service confirmed.
+         *     filing-service, submission-service, document-service, notification-service, admin-service, billing-service), with the time its
+         *     `user.erasure_completed` arrived or null. `complete` is true when every service confirmed. billing-service confirms
+         *     only when no refund is owed to the person any more (V42), so an erasure stays incomplete until then.
          *     Audited like the other admin calls (action `user.erasure_status`).
          */
         get: operations["getUserErasure"];
@@ -1456,6 +1497,82 @@ export interface paths {
          *     Other roles get 403 `partner_only`.
          */
         patch: operations["changeCurrentFirm"];
+        trace?: never;
+    };
+    "/v1/firms/current/erasure-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The firm's requests to delete it or a client group, with where every service stands (V48)
+         * @description Newest first, for an active partner. `services` names every service that holds data of a firm; one that did not answer
+         *     the present round, or has no part for it yet, is `missing`, never `clear` or `confirmed`. After a firm was deleted
+         *     nobody is a member of it any more: only staff can read the request then (`GET /v1/admin/firm-erasures/{id}`).
+         *     Behind the flag `firm.data_erasure`.
+         */
+        get: operations["listFirmErasures"];
+        put?: never;
+        /**
+         * Ask for the deletion of the whole firm or of one client group (V48)
+         * @description ADR 0007. Only an active partner in person (a token with `act` is refused) whose session signed in recently (403
+         *     `reauthentication_required`: `POST /v1/users/me/reauthentication/password` or the Google one first). `clientId` left
+         *     out means the whole firm. `handover`: `received`, the firm has its export, or `declined`, it wants none (addendum
+         *     10.1); the clients ask for one of the two before they call. Nothing is deleted on this: a second confirmation, a
+         *     waiting time and an answer of every service come first. An unconfirmed request expires after 7 days.
+         */
+        post: operations["requestFirmErasure"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/firms/current/erasure-requests/{id}/confirmation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The second confirmation; the waiting time starts (V48)
+         * @description In person and with a recent sign-in, as the request. Another active partner than the one who asked. The person who
+         *     asked may confirm only in a firm that had no other partner from one firm waiting time (30 days) before the request
+         *     until now, and a day after asking at the earliest: a partner who was removed, left or lost the role within that
+         *     time still counts (`second_partner_required`). The waiting time starts (`notBefore`) and every
+         *     service is asked whether anything stands against the deletion. It starts by itself when the time is over and every
+         *     service answered the last daily round without a reason.
+         */
+        post: operations["confirmFirmErasure"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/firms/current/erasure-requests/{id}/cancellation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep the data after all (V48)
+         * @description Any active partner in person, until the deletion started. No recent sign-in is needed.
+         */
+        post: operations["cancelFirmErasure"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/firms/current/acceptances": {
@@ -3204,6 +3321,79 @@ export interface components {
             email: string | null;
             /** @description The verified number in E.164 (AF21); null when there is none, it is not verified, or `identity.phone_number` is off */
             phone: string | null;
+        };
+        /**
+         * @description `requested` waits for the second confirmation, `waiting` for the time and the services, `started` is under way and
+         *     cannot be stopped, `completed` when every service confirmed; `cancelled` and `expired` never started.
+         * @enum {string}
+         */
+        FirmErasureStatus: "requested" | "waiting" | "started" | "completed" | "cancelled" | "expired";
+        FirmErasureRequestBody: {
+            /**
+             * Format: uuid
+             * @description The client group; left out for the whole firm
+             */
+            clientId?: string | null;
+            /**
+             * @description The firm has its export, or wants none
+             * @enum {string}
+             */
+            handover: "received" | "declined";
+        };
+        FirmErasureList: {
+            items: components["schemas"]["FirmErasure"][];
+        };
+        /** @description The deletion of a firm (`clientId` null) or of one client group (V48). Ids, codes, counts and times only. */
+        FirmErasure: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            firmId: string;
+            /** Format: uuid */
+            clientId: string | null;
+            status: components["schemas"]["FirmErasureStatus"];
+            /** @enum {string} */
+            handover: "received" | "declined";
+            /** Format: uuid */
+            requestedBy: string;
+            /** Format: date-time */
+            requestedAt: string;
+            /** Format: date-time */
+            confirmedAt: string | null;
+            /**
+             * Format: date-time
+             * @description The deletion does not start before this
+             */
+            notBefore: string | null;
+            /** Format: date-time */
+            startedAt: string | null;
+            /** Format: date-time */
+            completedAt: string | null;
+            cancellable: boolean;
+            services: components["schemas"]["FirmErasureService"][];
+        };
+        FirmErasureService: {
+            service: string;
+            /**
+             * @description `missing`: no answer to the present round, or no confirmation of a deletion that started
+             * @enum {string}
+             */
+            state: "missing" | "clear" | "blocked" | "confirmed";
+            /** @description What stands against it (`blocked`) */
+            reasons: ("retention_running" | "client_active" | "client_unknown" | "legal_hold" | "aml_retention_running" | "refund_owed" | "payment_in_progress")[];
+            /** Format: date-time */
+            confirmedAt: string | null;
+            /** @description Rows deleted per table */
+            deleted: {
+                [key: string]: number;
+            };
+            kept: {
+                /** @enum {string} */
+                reason: "access_log" | "contract_evidence" | "platform_invoices" | "aml_retention";
+                count: number;
+                /** Format: date */
+                until: string | null;
+            }[];
         };
         ErasureStatus: {
             /** Format: uuid */
@@ -5791,6 +5981,74 @@ export interface operations {
             503: components["responses"]["AuditUnavailable"];
         };
     };
+    listFirmErasuresForStaff: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["FirmErasureStatus"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The requests */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmErasureList"];
+                };
+            };
+            /** @description `validation_failed`: no such status */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    getFirmErasureForStaff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmErasure"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description `erasure_not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
     listAccountants: {
         parameters: {
             query?: {
@@ -6559,6 +6817,194 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ConflictProblem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    listFirmErasures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The requests */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmErasureList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description `not_found` (the flag is off, or no active firm in the token) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    requestFirmErasure: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FirmErasureRequestBody"];
+            };
+        };
+        responses: {
+            /** @description The request, waiting for its second confirmation */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmErasure"];
+                };
+            };
+            /** @description `validation_failed` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description `reauthentication_required`, `partner_only` or `owner_in_person_required` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found` (the flag is off, or no active firm in the token) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `erasure_pending`: the deletion of the firm, or of this client group, was already asked for */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    confirmFirmErasure: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request, now waiting */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmErasure"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description `reauthentication_required`, `partner_only` or `owner_in_person_required` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found` (the flag is off, or no active firm in the token), `erasure_not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `second_partner_required`, `confirmation_too_early`, `erasure_state` (it does not wait for a confirmation) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    cancelFirmErasure: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The cancelled request */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmErasure"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description `not_found` (the flag is off, or no active firm in the token), `erasure_not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `erasure_state`: the deletion started, or the request ended before */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             503: components["responses"]["AuditUnavailable"];

@@ -4,6 +4,7 @@ import bg.taxfiller.messaging.AuditEvents
 import bg.taxfiller.messaging.ConsumerRunner
 import bg.taxfiller.messaging.ConsumerSettings
 import bg.taxfiller.messaging.ErasureEvents
+import bg.taxfiller.messaging.FirmErasureEvents
 import bg.taxfiller.messaging.IdentityEvents
 import bg.taxfiller.messaging.JdbcOutboxStore
 import bg.taxfiller.messaging.JetStreamCommandPublisher
@@ -97,7 +98,12 @@ class ErasureConfig {
      */
     @Bean(destroyMethod = "close")
     fun identityStreamPublisher(props: NotificationProperties): JetStreamCommandPublisher =
-        JetStreamCommandPublisher(props.nats.url, "notification-service-erasure", IdentityEvents.streamSpec, listOf(AuditEvents.streamSpec))
+        JetStreamCommandPublisher(
+            props.nats.url,
+            "notification-service-erasure",
+            IdentityEvents.streamSpec,
+            listOf(AuditEvents.streamSpec, FirmErasureEvents.streamSpec),
+        )
 
     @Bean
     fun outboxRelay(

@@ -14,6 +14,7 @@ from psycopg import sql
 
 from .model import AML_EVIDENCE, MARKED, Activity
 from .repository import FirmDatabase, add_activity
+from .scope_erasure_repository import firm_is_gone
 
 SWEEP = "aml_released"
 UNCONFIRMED_SWEEP = "aml_unconfirmed"
@@ -38,6 +39,11 @@ class EvidenceRepository:
                 (firm_id, file_id),
             ).fetchone()
 
+    def firm_is_gone(self, firm_id: str) -> bool:
+        """V48: the firm was deleted; what is left of it is kept for the AML period alone."""
+        with self.fdb.bound(firm_id) as c:
+            return firm_is_gone(c, firm_id)
+
     def end_hold(self, firm_id: str, file_id: uuid.UUID, marked_by: datetime, actor: str) -> bool:
         """The file stays, as one a member marked confidential (who may then unmark it)."""
         return self._end_hold((firm_id, file_id, marked_by), OLDER_MARK, actor)
@@ -54,7 +60,7 @@ class EvidenceRepository:
         firm_id, file_id, _ = target
         with self.fdb.bound(firm_id) as c:
             changed = c.execute(END_HOLD + which, target).rowcount
-            if changed:
+            if changed and not firm_is_gone(c, firm_id):  # V48: no history of a deleted firm
                 line = Activity(actor, "system", changes=("confidential",))
                 add_activity(c, firm_id, file_id, line)
         return bool(changed)

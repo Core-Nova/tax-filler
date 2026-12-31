@@ -370,6 +370,26 @@ in lower case) with the `onAccentColour` the service picks, and a logo. Code: `B
 - Tests: `BrandingTest` (contrast for every grey, AA pick, refusals, logo checks, permission, tokenless read and RLS),
   `BrandingFlagOffTest`.
 
+## Deletion of a firm or a client group (V48, [ADR 0007](../../docs/adr/0007-deletion-of-a-firm-and-of-a-client-group.md))
+
+identity-service asks (`identity.firm.erasure_requested.v1`), then announces (`identity.firm.deleted.v1`,
+`identity.firm.client_deleted.v1`); this service answers, deletes and confirms through libs/records `erasure`
+(`config/FirmErasureConfig`, durables `practice-identity-firm-erasure-requested`, `-deleted`, `-client-deleted`). No flag here: the
+request is behind identity's `firm.data_erasure`.
+
+- **Every table has a rule** in `repository/PracticeErasure.kt`: deleted, goes with its parent, or stays and why. A new table needs
+  one, and a firm's table needs `select guard_erased_scope('<table>'[, 'client_id']);` in its migration (from `V18`); without
+  them `FirmErasureTest` fails.
+- **After the mark** (`scope_erasure`) the database refuses rows of that firm or client group (SQLSTATE `TFERA`): the
+  consumer drops the event, a request gets 404. Never set `app.erasure` anywhere else to get around it.
+- **Against a client group** (`PracticeErasurePolicy`): `client_unknown`, `client_active` (not `former`), `retention_running` for 5 years after
+  it became one when something was signed (`taxfiller.practice.erasure.evidence`, `[verify]`), `refund_owed` while a withdrawal is
+  not settled. Against a whole firm only the last.
+- Evidence that never changes (`poa_approval`, `consumer_information`, `consumer_contract`) keeps its triggers: they refuse an update, and
+  it is deleted with its record.
+- The address of the public page is never given out again: `retired_page_address` keeps a hash, another firm gets `slug_taken`.
+
+
 ## Record kinds (AF52)
 
 `GET /v1/record-kinds` (`RecordKindController`, `RecordKindCatalogue`, `firm.read`, any member of the active firm; behind

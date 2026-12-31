@@ -357,7 +357,7 @@ class AccountDeletionTest : IdentityTestBase() {
         mvc.get("/v1/users/$id/erasure") { with(staff(support, Role.SUPPORT)) }.andExpect {
             status { isOk() }
             jsonPath("$.complete") { value(false) }
-            jsonPath("$.services.length()") { value(5) }
+            jsonPath("$.services.length()") { value(6) }
             jsonPath("$.services[0].confirmedAt") { doesNotExist() }
         }
     }
@@ -429,6 +429,9 @@ class AccountDeletionTest : IdentityTestBase() {
         // admin-service (support correspondence, OP08) is expected too: the erasure is not complete without it
         mvc.get("/v1/users/$id/erasure") { with(auth) }.andExpect { jsonPath("$.complete") { value(false) } }
         confirm(id, "admin-service")
+        // billing-service (paid plans, V42) confirms only when no refund is owed any more: until then it stays incomplete
+        mvc.get("/v1/users/$id/erasure") { with(auth) }.andExpect { jsonPath("$.complete") { value(false) } }
+        confirm(id, "billing-service")
         mvc.get("/v1/users/$id/erasure") { with(auth) }.andExpect { jsonPath("$.complete") { value(true) } }
     }
 

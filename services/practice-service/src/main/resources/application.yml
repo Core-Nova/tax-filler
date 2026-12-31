@@ -46,6 +46,11 @@ taxfiller:
     # identity.firm.contact_joined.v1 and identity.firm.self_signup_verified.v1 (stream MEMBERS) and
     # compliance.aml.approved.v1 (stream COMPLIANCE, the AML gate behind firm.aml_required)
     consumers-enabled: ${PRACTICE_CONSUMERS_ENABLED:true}
+    # V48 (ADR 0007), [verify]: what a client group signed is kept this long after the relationship ended, before the group
+    # can be deleted while the firm is a customer (the general limitation period, чл. 110 ЗЗД)
+    erasure:
+      evidence: P5Y
+      zone: Europe/Sofia
     # TX04: the firm product's country, whose ready-made services are offered (libs/service-catalogue)
     country: ${PRACTICE_COUNTRY:BG}
     # the currency of a fee's year, first year of each: written from the country's packs (CY06)

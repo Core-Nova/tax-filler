@@ -2,6 +2,7 @@ package bg.taxfiller.work.config
 
 import bg.taxfiller.messaging.AuditEvents
 import bg.taxfiller.messaging.CommandPublisher
+import bg.taxfiller.messaging.FirmErasureEvents
 import bg.taxfiller.messaging.JdbcOutboxStore
 import bg.taxfiller.messaging.JetStreamCommandPublisher
 import bg.taxfiller.messaging.NotifyContract
@@ -105,7 +106,7 @@ class OutboxConfig {
             props.natsUrl,
             "work-service-outbox",
             WorkEvents.streamSpec,
-            listOf(AuditEvents.streamSpec, NotifyContract.streamSpec, SearchEvents.streamSpec),
+            listOf(AuditEvents.streamSpec, FirmErasureEvents.streamSpec, NotifyContract.streamSpec, SearchEvents.streamSpec),
         )
 
     @Bean

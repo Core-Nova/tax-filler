@@ -6,6 +6,7 @@ import bg.taxfiller.accounting.event.OutboxScheduler
 import bg.taxfiller.messaging.AccountingEvents
 import bg.taxfiller.messaging.AuditEvents
 import bg.taxfiller.messaging.CommandPublisher
+import bg.taxfiller.messaging.FirmErasureEvents
 import bg.taxfiller.messaging.JdbcOutboxStore
 import bg.taxfiller.messaging.JetStreamCommandPublisher
 import bg.taxfiller.messaging.OutboxDecisionRecorder
@@ -70,7 +71,7 @@ class OutboxConfig {
             props.natsUrl,
             "accounting-service-outbox",
             AccountingEvents.streamSpec,
-            listOf(AuditEvents.streamSpec),
+            listOf(AuditEvents.streamSpec, FirmErasureEvents.streamSpec),
         )
 
     @Bean

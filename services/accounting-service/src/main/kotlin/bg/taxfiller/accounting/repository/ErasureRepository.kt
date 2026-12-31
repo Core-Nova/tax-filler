@@ -50,6 +50,12 @@ interface ErasureStore {
         entityId: UUID,
     ): PayrollCounts
 
+    /** V48: the entities of a client group anything is kept of here, with or without a profile. */
+    fun entitiesOf(
+        firmId: UUID,
+        clientId: UUID,
+    ): List<UUID>
+
     /**
      * Removes the VAT months with their entries, imports, snapshots and files, the company tax years, the double-entry books
      * with everything in them, and the history of them all.
@@ -140,6 +146,17 @@ class JdbcErasureRepository(
             .query { rs, _ -> PayrollCounts(rs.getInt("people"), rs.getInt("runs"), rs.getInt("snapshots"), rs.getString("last")) }
             .single()
 
+    override fun entitiesOf(
+        firmId: UUID,
+        clientId: UUID,
+    ): List<UUID> =
+        jdbc
+            .sql(OF_CLIENT.joinToString(" union ") { "select entity_id from $it where firm_id = :firm and client_id = :client" })
+            .param("firm", firmId)
+            .param("client", clientId)
+            .query(UUID::class.java)
+            .list()
+
     override fun eraseBooks(
         firmId: UUID,
         entityId: UUID,
@@ -217,6 +234,9 @@ class JdbcErasureRepository(
         /** What hangs on the records of the double-entry books, then the records, each before what it refers to. */
         val JOURNAL_PARTS =
             listOf("bank_match", "item_settlement", "asset_depreciation", "journal_line", "posting_rule_override", "book_snapshot")
+        val OF_CLIENT =
+            listOf("accounting_profile", "vat_period", "corporate_year", "journal_entry", "book_account", "bank_movement", "fixed_asset") +
+                listOf("book_month", "book_year") + PAYROLL
         val JOURNAL = listOf("journal_entry", "bank_movement", "fixed_asset", "book_account", "book_month", "book_year")
 
         val LAST_MONTHS =

@@ -4,6 +4,8 @@ plugins {
 
 dependencies {
     api(project(":libs:security"))
+    // V48: ErasedScope, the refusal to write a row of a deleted firm or client group
+    implementation(project(":libs:common"))
     api(platform(org.springframework.boot.gradle.plugin.SpringBootPlugin.BOM_COORDINATES))
     api("org.springframework.boot:spring-boot-starter-web")
     implementation("com.fasterxml.jackson.module:jackson-module-kotlin")

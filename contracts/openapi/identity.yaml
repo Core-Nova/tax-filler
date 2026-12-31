@@ -1706,6 +1706,52 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/admin/firm-erasures:
+    get:
+      tags: [admin]
+      operationId: listFirmErasuresForStaff
+      summary: Requests to delete a firm or a client group, by status (V48)
+      description: Oldest first, at most 200. Ids, codes, counts and times only. `started` (the default) are the ones not every service has confirmed yet.
+      x-permission: admin.users.read
+      parameters:
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/FirmErasureStatus' } }
+      responses:
+        '200':
+          description: The requests
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmErasureList' }
+        '400':
+          description: "`validation_failed`: no such status"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/admin/firm-erasures/{id}:
+    get:
+      tags: [admin]
+      operationId: getFirmErasureForStaff
+      summary: One request with where every service stands, also after the firm is gone (V48)
+      description: The record of the deletion that the addendum's written confirmation (10.3) is made from.
+      x-permission: admin.users.read
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The request
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmErasure' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: "`erasure_not_found`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /v1/admin/accountants:
     get:
       tags: [admin]
@@ -1960,8 +2006,9 @@ paths:
       summary: Which services confirmed the erasure of a deleted account
       description: |
         One entry per expected service (`taxfiller.identity.erasure.expected-services`, by default
-        filing-service, submission-service, document-service, notification-service), with the time its
-        `user.erasure_completed` arrived or null. `complete` is true when every service confirmed.
+        filing-service, submission-service, document-service, notification-service, admin-service, billing-service), with the time its
+        `user.erasure_completed` arrived or null. `complete` is true when every service confirmed. billing-service confirms
+        only when no refund is owed to the person any more (V42), so an erasure stays incomplete until then.
         Audited like the other admin calls (action `user.erasure_status`).
       x-permission: admin.users.read
       parameters: [{ $ref: '#/components/parameters/UserId' }]
@@ -2328,6 +2375,141 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/ConflictProblem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/firms/current/erasure-requests:
+    get:
+      tags: [firm]
+      operationId: listFirmErasures
+      summary: The firm's requests to delete it or a client group, with where every service stands (V48)
+      description: |
+        Newest first, for an active partner. `services` names every service that holds data of a firm; one that did not answer
+        the present round, or has no part for it yet, is `missing`, never `clear` or `confirmed`. After a firm was deleted
+        nobody is a member of it any more: only staff can read the request then (`GET /v1/admin/firm-erasures/{id}`).
+        Behind the flag `firm.data_erasure`.
+      x-permission: firm.manage
+      responses:
+        '200':
+          description: The requests
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmErasureList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: "`not_found` (the flag is off, or no active firm in the token)"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    post:
+      tags: [firm]
+      operationId: requestFirmErasure
+      summary: Ask for the deletion of the whole firm or of one client group (V48)
+      description: |
+        ADR 0007. Only an active partner in person (a token with `act` is refused) whose session signed in recently (403
+        `reauthentication_required`: `POST /v1/users/me/reauthentication/password` or the Google one first). `clientId` left
+        out means the whole firm. `handover`: `received`, the firm has its export, or `declined`, it wants none (addendum
+        10.1); the clients ask for one of the two before they call. Nothing is deleted on this: a second confirmation, a
+        waiting time and an answer of every service come first. An unconfirmed request expires after 7 days.
+      x-permission: firm.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FirmErasureRequestBody' }
+      responses:
+        '201':
+          description: The request, waiting for its second confirmation
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmErasure' }
+        '400':
+          description: "`validation_failed`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: "`reauthentication_required`, `partner_only` or `owner_in_person_required`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '404':
+          description: "`not_found` (the flag is off, or no active firm in the token)"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '409':
+          description: "`erasure_pending`: the deletion of the firm, or of this client group, was already asked for"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/firms/current/erasure-requests/{id}/confirmation:
+    post:
+      tags: [firm]
+      operationId: confirmFirmErasure
+      summary: The second confirmation; the waiting time starts (V48)
+      description: |
+        In person and with a recent sign-in, as the request. Another active partner than the one who asked. The person who
+        asked may confirm only in a firm that had no other partner from one firm waiting time (30 days) before the request
+        until now, and a day after asking at the earliest: a partner who was removed, left or lost the role within that
+        time still counts (`second_partner_required`). The waiting time starts (`notBefore`) and every
+        service is asked whether anything stands against the deletion. It starts by itself when the time is over and every
+        service answered the last daily round without a reason.
+      x-permission: firm.manage
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The request, now waiting
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmErasure' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: "`reauthentication_required`, `partner_only` or `owner_in_person_required`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '404':
+          description: "`not_found` (the flag is off, or no active firm in the token), `erasure_not_found`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '409':
+          description: "`second_partner_required`, `confirmation_too_early`, `erasure_state` (it does not wait for a confirmation)"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/firms/current/erasure-requests/{id}/cancellation:
+    post:
+      tags: [firm]
+      operationId: cancelFirmErasure
+      summary: Keep the data after all (V48)
+      description: Any active partner in person, until the deletion started. No recent sign-in is needed.
+      x-permission: firm.manage
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The cancelled request
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmErasure' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: "`not_found` (the flag is off, or no active firm in the token), `erasure_not_found`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '409':
+          description: "`erasure_state`: the deletion started, or the request ended before"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
   /v1/firms/current/acceptances:
     get:
@@ -4588,6 +4770,65 @@ components:
           type: [string, 'null']
           description: 'The verified number in E.164 (AF21); null when there is none, it is not verified, or `identity.phone_number` is off'
 
+    FirmErasureStatus:
+      type: string
+      description: |
+        `requested` waits for the second confirmation, `waiting` for the time and the services, `started` is under way and
+        cannot be stopped, `completed` when every service confirmed; `cancelled` and `expired` never started.
+      enum: [requested, waiting, started, completed, cancelled, expired]
+    FirmErasureRequestBody:
+      type: object
+      required: [handover]
+      properties:
+        clientId: { type: [string, 'null'], format: uuid, description: The client group; left out for the whole firm }
+        handover: { type: string, enum: [received, declined], description: 'The firm has its export, or wants none' }
+    FirmErasureList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/FirmErasure' } }
+    FirmErasure:
+      type: object
+      description: The deletion of a firm (`clientId` null) or of one client group (V48). Ids, codes, counts and times only.
+      required: [id, firmId, clientId, status, handover, requestedBy, requestedAt, confirmedAt, notBefore, startedAt, completedAt, cancellable, services]
+      properties:
+        id: { type: string, format: uuid }
+        firmId: { type: string, format: uuid }
+        clientId: { type: [string, 'null'], format: uuid }
+        status: { $ref: '#/components/schemas/FirmErasureStatus' }
+        handover: { type: string, enum: [received, declined] }
+        requestedBy: { type: string, format: uuid }
+        requestedAt: { type: string, format: date-time }
+        confirmedAt: { type: [string, 'null'], format: date-time }
+        notBefore: { type: [string, 'null'], format: date-time, description: The deletion does not start before this }
+        startedAt: { type: [string, 'null'], format: date-time }
+        completedAt: { type: [string, 'null'], format: date-time }
+        cancellable: { type: boolean }
+        services: { type: array, items: { $ref: '#/components/schemas/FirmErasureService' } }
+    FirmErasureService:
+      type: object
+      required: [service, state, reasons, confirmedAt, deleted, kept]
+      properties:
+        service: { type: string }
+        state:
+          type: string
+          enum: [missing, clear, blocked, confirmed]
+          description: '`missing`: no answer to the present round, or no confirmation of a deletion that started'
+        reasons:
+          type: array
+          description: What stands against it (`blocked`)
+          items: { type: string, enum: [retention_running, client_active, client_unknown, legal_hold, aml_retention_running, refund_owed, payment_in_progress] }
+        confirmedAt: { type: [string, 'null'], format: date-time }
+        deleted: { type: object, additionalProperties: { type: integer }, description: Rows deleted per table }
+        kept:
+          type: array
+          items:
+            type: object
+            required: [reason, count, until]
+            properties:
+              reason: { type: string, enum: [access_log, contract_evidence, platform_invoices, aml_retention] }
+              count: { type: integer }
+              until: { type: [string, 'null'], format: date }
     ErasureStatus:
       type: object
       required: [userId, deletedAt, complete, services]

@@ -377,6 +377,10 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/api/firm/v1/firm-exports` | `client.offboard`; document-service decides (`client.offboard`, partners); flags `firm.files` and `firm.firm_export` off is 404 | not compared |
 | GET | `/api/firm/v1/firm-exports/{id}` | `client.offboard`; document-service decides (`client.offboard`); another firm's export is 404 | not compared |
 | POST | `/api/firm/v1/firm-exports/{id}/link` | `client.offboard`; document-service decides on the export | not compared |
+| GET | `/api/firm/v1/erasure-requests` | `firm.manage`; identity decides (an active partner); flag `firm.data_erasure` off is 404 | not compared |
+| POST | `/api/firm/v1/erasure-requests` | `firm.manage`; identity decides (an active partner, recent sign-in) | not compared |
+| POST | `/api/firm/v1/erasure-requests/{id}/confirmation` | `firm.manage`; identity decides (an active partner, recent sign-in) | not compared |
+| POST | `/api/firm/v1/erasure-requests/{id}/cancellation` | `firm.manage`; identity decides (an active partner) | not compared |
 | GET | `/api/firm/v1/clients/{id}/offboarding` | `client.offboard`; document-service decides first; practice and work decide their own reads | not compared |
 | GET | `/api/firm/v1/clients/{id}/retention` | `client.offboard`; document-service decides first; practice decides its own read | not compared |
 | PUT | `/api/firm/v1/clients/{id}/entities/{entityId}/retention` | `client.offboard`; document-service decides | not compared |
@@ -835,6 +839,8 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/api/admin/support/requests/{id}/replies` | `support.inbox` | not compared |
 | POST | `/api/admin/support/requests/{id}/close` | `support.inbox` | not compared |
 | GET | `/api/admin/audit` | `audit.read.all` | not compared |
+| GET | `/api/admin/firm-erasures` | `admin.users.read` | not compared |
+| GET | `/api/admin/firm-erasures/{id}` | `admin.users.read` | not compared |
 | GET | `/api/admin/plan-refunds` | `plans.refunds` | not compared |
 | GET | `/api/admin/accounts/{accountId}/plan-purchases` | `plans.refunds` | not compared |
 | POST | `/api/admin/accounts/{accountId}/plan-purchases/{id}/refund-payment` | `plans.refunds` | not compared |
@@ -1183,6 +1189,8 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/v1/admin/break-glass/{id}/reject` | `breakglass.approve` | @Requires |
 | POST | `/v1/admin/break-glass/{id}/token` | `breakglass.request` | @Requires |
 | PUT | `/v1/admin/users/{id}/roles` | `admin.users.roles` | @Requires |
+| GET | `/v1/admin/firm-erasures` | `admin.users.read` | @Requires |
+| GET | `/v1/admin/firm-erasures/{id}` | `admin.users.read` | @Requires |
 | GET | `/v1/admin/accountants` | `admin.users.read` | @Requires |
 | POST | `/v1/admin/accountants/{userId}/approve` | `admin.users.roles` | @Requires |
 | POST | `/v1/admin/accountants/{userId}/reject` | `admin.users.roles` | @Requires |
@@ -1201,6 +1209,10 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/v1/firms` | `firm.create` (in person) | @Requires |
 | GET | `/v1/firms/current` | `firm.read` | @Requires |
 | PATCH | `/v1/firms/current` | `firm.manage` | @Requires |
+| GET | `/v1/firms/current/erasure-requests` | `firm.manage` | @Requires |
+| POST | `/v1/firms/current/erasure-requests` | `firm.manage` | @Requires |
+| POST | `/v1/firms/current/erasure-requests/{id}/confirmation` | `firm.manage` | @Requires |
+| POST | `/v1/firms/current/erasure-requests/{id}/cancellation` | `firm.manage` | @Requires |
 | GET | `/v1/firms/current/acceptances` | `firm.read` | @Requires |
 | POST | `/v1/firms/current/acceptances` | `firm.manage` | @Requires |
 | GET | `/v1/users/me/firms` | `account.manage` (in person) | @Requires |

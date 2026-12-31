@@ -34,6 +34,11 @@ taxfiller:
     nats-url: ${NATS_URL:nats://localhost:4222}
     # the durable consumers: identity member events, practice client access and portal access events
     consumers-enabled: ${BILLING_CONSUMERS_ENABLED:true}
+    # V48 (ADR 0007), [verify]: years after the year of its newest invoice before a client group can be deleted while the
+    # firm is a customer (чл. 12 ЗСч, чл. 38 ДОПК)
+    erasure:
+      invoice-years: 10
+      zone: Europe/Sofia
     # practice-service, read with the caller's token for the fee of an engagement an invoice line names
     practice-url: ${BILLING_PRACTICE_URL:http://localhost:8091}
     # document-service, read with the partner's token for the firm's own bank statement (AF41c statement matching)

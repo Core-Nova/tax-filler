@@ -73,6 +73,11 @@ data class CatalogueEntry(
      * `notifications.audience_strict` is on (today the `compliance.*` keys: no tipping-off).
      */
     val restricted: Boolean = false,
+    /**
+     * V48: `always: true` in the catalogue, only together with [locked]: sent also while `firm.notifications` is off for the
+     * firm, because something the person has a right to hear of would otherwise be lost without a trace.
+     */
+    val always: Boolean = false,
     /** AF45: `updates: team|clients` in the catalogue; null for a key listed under All only. */
     val updateAudience: UpdateAudience? = null,
 ) {

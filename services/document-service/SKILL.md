@@ -590,29 +590,28 @@ once retention has ended. Code: `firmretention/entity.py` (pure: `effective()`),
 - Tests: `tests/service/test_entity_retention.py` (journal data included, refused runs, the nil id), `tests/test_firmretention.py`
   (entity rules), `tests/service/test_migrations.py` (0011).
 
-### Known gaps in firm data deletion (checked 2026-12-22)
+### Deletion of a firm or a client group (V48, [ADR 0007](../../docs/adr/0007-deletion-of-a-firm-and-of-a-client-group.md))
 
-Deletion triggers in this service today: `user.deleted`, `case.deleted` and `case.health_data_erased` (taxpayer `document` rows only, never firm
-tables); the entity run above (HTTP, a partner, one entity); the bin purge (`firm.bin_purge`, one binned file at a time); the
-journal preview expiry (`Worker.expire_journal_previews`, previews only) and `DELETE` of a preview; the expiry of client and
-firm-wide export archives. **Nothing deletes the data of a client group as a whole or of a firm**: no such route, and no
-event for it is defined in `contracts/asyncapi/events.yaml` (practice publishes `practice.client.status_changed.v1`, which
-this service does not consume; identity has no firm-closure event). So, for as long as the database lives:
+identity-service asks and announces on `MEMBERS` (`identity.firm.erasure_requested.v1`, `.deleted.v1`, `.client_deleted.v1`; durables
+`document-identity-firm-erasure-requested`, `-deleted`, `-client-deleted`); the worker answers, deletes and confirms. Code:
+`firm/scope_erasure_consumer.py` > `scope_erasure.py` > `scope_erasure_repository.py`, migration `0020`. No flag here.
 
-- the group's own files (`firm_file.entity_id` null) with their objects, versions, bank statements (`firm.bank_import`) and
-  history go only file by file (a member bins, the purge deletes 30 days later unless kind retention archives it); a file
-  never binned stays after its retention has ended;
-- the group's confirmed journal imports and lines (entity key nil) are never deleted (no route; previews still expire), and
-  its account mapping can only be emptied by a `PUT` with no rows (the header row with its version stays);
-- ids-only rows: `file_visit`, `sort_example`, `entity_retention`, `entity_erasure`, `firm_export`, the access projection.
+- **Every table has a rule**: `RULES`, `BY_HAND`, `WITH_THEIR_FILE`, `WITH_THEIR_EXPORT` or `STAYS` in the repository module; a firm's table
+  needs the trigger `refuse_erased_scope`. `tests/service/test_scope_erasure.py` fails for a new table without them.
+- **Against a client group**: `legal_hold` (an entity), `aml_retention_running` (a file on hold), `retention_running` (a file whose kind's or
+  entity's period runs). Against a whole firm only `legal_hold`.
+- **Order**: the mark; then nothing until every upload link given out has run out (`upload_url_ttl`) and no export is being built;
+  exports (a firm-wide archive goes with any client group, the firm can make a new one); each file's objects, then its row with versions,
+  statement, history and what sorting learned from it; the other tables in batches.
+- **Evidence of an AML file outlives a deleted firm** (`aml_retention`): it goes when compliance-service releases it, or on the next
+  daily look when its hold ended. No other period keeps it then.
+- After the mark the database refuses new rows (SQLSTATE `TFERA`): an access event is dropped, a request gets 404.
+- `document` rows are a taxpayer's: they go with the account or with their return (`case.deleted`), which filing-service has to announce
+  for the managed clients of a deleted firm's workspace (not built).
 
-An entity run on the nil UUID erases files filed under that id but never the group's journal data (`erasure._journal_step`).
-Closing the gap needs a contract first: a group erasure here (a route the BFF calls at offboarding, or a consumer of a new
-practice-service event such as "client group erased" with firm and client ids, published after practice's own retention
-checks), and the owner's choice of the retention clock for a group's own files and confirmed journals (Accounting Act
-register periods, `[verify]`). Open for the owner as well: an entity run deletes all the entity's journal data as soon as one
-file is due, even while other files are kept or the entity is still active (journal imports have no retention clock of
-their own), and journal data of an entity with no file left to delete can never be deleted (`nothing_due`).
+Open for the owner: an entity run deletes all the entity's journal data as soon as one file is due, even while other files are kept or the
+entity is still active (journal imports have no retention clock of their own), and journal data of an entity with no file left to
+delete goes only with its client group (`nothing_due`).
 
 ## E-mail attachments (AF14a, flag `firm.files`)
 
@@ -806,12 +805,12 @@ person's confirmation, booked records are never overwritten.
   that client and entity (previews and confirmed, with their lines) and its account mapping
   (`journal_repository.erase_entity_journal`); the counts (`journalImports`, `journalLines`, `accountMappings`) go to the log
   only, the stored run and its answer are unchanged. Another entity, the client group's own (nil entity key) rows and other
-  firms are untouched, also by a run on the nil UUID; there is no client-group or firm erasure in this service, so the nil-key
-  rows have no erasure path yet (see "Known gaps in firm data deletion"). A run refused (`legal_hold`, `open_files`,
+  firms are untouched, also by a run on the nil UUID; the nil-key rows go with their client group
+  (see "Deletion of a firm or a client group"). A run refused (`legal_hold`, `open_files`,
   `nothing_due`) deletes nothing, journal data included.
 - Not built: named-program adapters (wait for sample
   files); the BFF routes and the client screen are built (apps/bff `routes/firmJournal.ts`, client `JournalImportCard`); posting the confirmed lines anywhere else (no consumer); deleting the client group's own (nil entity key) journal
-  imports and mapping, which waits for a client-group erasure.
+  imports and mapping before the client group itself goes (V48).
 
 ## Broker CSV (K19, flag `documents.broker_csv`)
 

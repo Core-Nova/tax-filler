@@ -10,6 +10,7 @@ import bg.taxfiller.conversation.service.SnoozeSweepService
 import bg.taxfiller.messaging.AuditEvents
 import bg.taxfiller.messaging.CommandPublisher
 import bg.taxfiller.messaging.ConversationEvents
+import bg.taxfiller.messaging.FirmErasureEvents
 import bg.taxfiller.messaging.JdbcOutboxStore
 import bg.taxfiller.messaging.JetStreamCommandPublisher
 import bg.taxfiller.messaging.NotifyContract
@@ -78,7 +79,13 @@ class OutboxConfig {
             props.natsUrl,
             "conversation-service-outbox",
             ConversationEvents.streamSpec,
-            listOf(AuditEvents.streamSpec, NotifyContract.streamSpec, SearchEvents.streamSpec, WorkEvents.streamSpec),
+            listOf(
+                AuditEvents.streamSpec,
+                FirmErasureEvents.streamSpec,
+                NotifyContract.streamSpec,
+                SearchEvents.streamSpec,
+                WorkEvents.streamSpec,
+            ),
         )
 
     @Bean

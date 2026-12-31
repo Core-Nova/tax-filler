@@ -4,6 +4,7 @@ import bg.taxfiller.filing.event.CaseUsageEvents
 import bg.taxfiller.filing.event.NatsCaseUsageEvents
 import bg.taxfiller.messaging.AuditEvents
 import bg.taxfiller.messaging.CaseEvents
+import bg.taxfiller.messaging.FirmErasureEvents
 import bg.taxfiller.messaging.JetStreamCommandPublisher
 import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.beans.factory.annotation.Qualifier
@@ -22,7 +23,12 @@ class UsageEventsConfig {
 
     @Bean(destroyMethod = "close")
     fun caseStreamPublisher(props: FilingProperties): JetStreamCommandPublisher =
-        JetStreamCommandPublisher(props.natsUrl, "filing-service-usage", CaseEvents.streamSpec, listOf(AuditEvents.streamSpec))
+        JetStreamCommandPublisher(
+            props.natsUrl,
+            "filing-service-usage",
+            CaseEvents.streamSpec,
+            listOf(AuditEvents.streamSpec, FirmErasureEvents.streamSpec),
+        )
 
     @Bean
     fun caseUsageEvents(

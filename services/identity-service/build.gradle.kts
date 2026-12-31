@@ -14,6 +14,8 @@ dependencies {
     implementation(project(":libs:messaging"))
     implementation(project(":libs:flags"))
     implementation(project(":libs:records"))
+    // V48: every table has a rule for the deletion of a firm or a client group
+    testImplementation(testFixtures(project(":libs:records")))
     testImplementation(testFixtures(project(":libs:messaging")))
     implementation("org.flywaydb:flyway-core")
     implementation("org.flywaydb:flyway-database-postgresql")

@@ -852,6 +852,19 @@ flags:
     client: false
     removeBy: '2027-12-31'
 
+  # V48 (ADR 0007, docs/adr/0007-deletion-of-a-firm-and-of-a-client-group.md): a partner asks for the deletion of the
+  # whole firm or of one client group; a second confirmation, a waiting time in which it can be cancelled, and an answer of
+  # every service that nothing stands against it come before anything is deleted. Off: identity-service's routes are 404 and
+  # no request moves on; a deletion that already started is finished. Read by identity-service (IDENTITY_FLAGS_ENABLED).
+  # Before it is switched on: every expected service has its part, and the owner has decided the waiting times.
+  firm.data_erasure:
+    description: Partners ask for the deletion of the whole firm or of one client group; every service deletes its part and confirms
+    owner: firm
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-12-31'
+
   # Firm-wide export (AF27): a partner exports every client's firm files in one archive (document-service
   # `/v1/firm-exports`; the worker builds it one client at a time, capped by FIRM_EXPORT_MAX_FILES, FIRM_EXPORT_MAX_BYTES
   # and FIRM_EXPORT_MAX_RUN_SECONDS; a signed link of 15 minutes, the archive gone after 7 days). Needs `firm.files`.

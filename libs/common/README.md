@@ -6,6 +6,9 @@ decided here (CY06): tax-engine takes it from the rule pack header (`pack.yaml`)
 practice, work) from `CurrencyCalendar`, configured per deployment from the country's packs
 (`{1999: BGN, 2026: EUR}` for Bulgaria).
 
+`ErasedScope` (V48): recognises the refusal of the database to write a row of a deleted firm or client group (SQLSTATE `TFERA`),
+read by libs/messaging (the event is dropped) and libs/web (404).
+
 `WeekCapacity`: the firm workspace's capacity formula (working hours of Monday to Friday less absences, planned as
 the budget not yet spent), shared by work-service's `/v1/capacity` and insights-service's planner and workload report.
 

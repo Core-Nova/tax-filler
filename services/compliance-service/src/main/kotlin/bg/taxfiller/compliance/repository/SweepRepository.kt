@@ -85,6 +85,7 @@ class JdbcSweepRepository(
         return jdbc
             .sql(
                 "select f.firm_id, f.id from aml_file f where f.status = 'approved' and (f.data ->> 'nextReview') is not null " +
+                    "and $FIRM_IS_THERE " +
                     "and (f.data ->> 'nextReview' <= :today or (f.data ->> 'nextReview' <= :horizon and not exists (" +
                     "select 1 from aml_review_reminder r where r.firm_id = f.firm_id and r.aml_file_id = f.id " +
                     "and r.next_review = cast(f.data ->> 'nextReview' as date)))) " +

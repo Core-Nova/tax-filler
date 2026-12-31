@@ -15,3 +15,4 @@ Each record has: status and date, context, decision, consequences, and the alter
 | [0002](0002-google-sign-in-through-identity-service.md) | Sign in with Google through identity-service        | Accepted             |
 | [0003](0003-rest-bff-vs-graphql.md)                     | REST BFF, GraphQL in the BFF, or gateway federation | Rejected for GraphQL |
 | [0006](0006-no-certificate-pinning-on-the-phone.md)     | No certificate pinning in the phone app             | Accepted             |
+| [0007](0007-deletion-of-a-firm-and-of-a-client-group.md) | Deletion of a firm and of a client group, with a confirmation per service | Accepted, legal points `[verify]` |

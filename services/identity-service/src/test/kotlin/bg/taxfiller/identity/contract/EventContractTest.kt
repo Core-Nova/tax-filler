@@ -2,6 +2,7 @@ package bg.taxfiller.identity.contract
 
 import bg.taxfiller.identity.event.ConsentEvents
 import bg.taxfiller.identity.event.OutboxConsentEventRecorder
+import bg.taxfiller.identity.event.OutboxFirmErasureEventRecorder
 import bg.taxfiller.identity.event.OutboxFirmEventRecorder
 import bg.taxfiller.identity.event.OutboxGrantEventRecorder
 import bg.taxfiller.identity.event.OutboxTaxpayerEventRecorder
@@ -9,15 +10,24 @@ import bg.taxfiller.identity.event.OutboxUserEventRecorder
 import bg.taxfiller.identity.event.TaxpayerEvents
 import bg.taxfiller.identity.model.Absence
 import bg.taxfiller.identity.model.ContactInvitation
+import bg.taxfiller.identity.model.DataHandover
 import bg.taxfiller.identity.model.DelegationGrant
+import bg.taxfiller.identity.model.DeletionStep
+import bg.taxfiller.identity.model.FirmErasure
+import bg.taxfiller.identity.model.FirmErasureState
 import bg.taxfiller.identity.model.GrantStatus
 import bg.taxfiller.identity.model.GrantTerms
 import bg.taxfiller.identity.model.GranteeKind
 import bg.taxfiller.identity.model.InvitationStatus
 import bg.taxfiller.identity.model.Membership
+import bg.taxfiller.messaging.FirmErasureAnswered
+import bg.taxfiller.messaging.FirmErasureCompleted
+import bg.taxfiller.messaging.FirmErasureEvents
 import bg.taxfiller.messaging.GrantEndReason
 import bg.taxfiller.messaging.GranteeKinds
+import bg.taxfiller.messaging.KeptRecords
 import bg.taxfiller.messaging.LoginFailureReason
+import bg.taxfiller.messaging.NotifyContract
 import bg.taxfiller.messaging.OutboxMessage
 import bg.taxfiller.messaging.OutboxStore
 import com.fasterxml.jackson.databind.SerializationFeature
@@ -173,5 +183,49 @@ class EventContractTest {
     fun `a payload that breaks the contract is refused`() {
         EventSchemaAssert.problems("user.registered", """{"eventId":"nope","userId":"x"}""").isNotEmpty() shouldBe true
         EventSchemaAssert.problems("user.nothing", "{}").single() shouldBe "user.nothing is not a channel of the catalogue"
+    }
+
+    @Test
+    fun `the messages about the deletion of a firm or a client group match, the services' answers included`() {
+        val firm =
+            FirmErasure(
+                id = UUID.randomUUID(),
+                firmId = UUID.randomUUID(),
+                clientId = null,
+                state = FirmErasureState.STARTED,
+                handover = DataHandover.RECEIVED,
+                requestedBy = UUID.randomUUID(),
+                requestedAt = now,
+                confirmedAt = now,
+                notBefore = now,
+                round = 3,
+                askedAt = now,
+                startedAt = now,
+                announcedAt = now,
+                completedAt = null,
+            )
+        val client = UUID.randomUUID()
+        val recorder = OutboxFirmErasureEventRecorder(outbox, json)
+        recorder.partnersTold(DeletionStep.REQUESTED, firm.firmId, listOf(client), now)
+        listOf(firm.copy(taxpayerIds = listOf(client)), firm.copy(clientId = client)).forEach {
+            recorder.asked(it, now)
+            recorder.deleted(it, now)
+        }
+        val answer = FirmErasureAnswered(UUID.randomUUID(), now, firm.firmId, firm.id, client, "work-service", 3, listOf("legal_hold"))
+        sent += FirmErasureEvents.ANSWERED to json.writeValueAsString(answer)
+        val kept = listOf(KeptRecords("access_log", 2, LocalDate.of(2033, 1, 1)), KeptRecords("contract_evidence", 1))
+        val done = FirmErasureCompleted(UUID.randomUUID(), now, firm.firmId, firm.id, null, "audit-service", mapOf("job" to 2L), kept)
+        sent += FirmErasureEvents.COMPLETED to json.writeValueAsString(done)
+
+        sent.map { it.first }.toSet() shouldBe
+            setOf(
+                NotifyContract.REQUESTED,
+                FirmErasureEvents.REQUESTED,
+                FirmErasureEvents.FIRM_DELETED,
+                FirmErasureEvents.CLIENT_DELETED,
+                FirmErasureEvents.ANSWERED,
+                FirmErasureEvents.COMPLETED,
+            )
+        sent.flatMap { (subject, payload) -> EventSchemaAssert.problems(subject, payload) } shouldBe emptyList()
     }
 }

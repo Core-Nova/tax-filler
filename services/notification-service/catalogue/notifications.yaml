@@ -7,6 +7,8 @@
 #   label     the name on the settings screen
 #   channels  allowed channels with their default: email, push, sms, viber, in_app. A channel not listed is never used.
 #   locked    true: the person cannot switch the channels off (V44: the confirmation of a consumer contract and the receipt of a withdrawal; else kept for security notices)
+#   always    true (V48, only with locked): sent also while the flag firm.notifications is off for the firm (the in-app list is then
+#             not served, the e-mail goes): the deletion of the firm's data, which every partner must hear of in time to stop it
 #   urgent    true: urgent notice (AF20). It still goes out by push, SMS, Viber and e-mail under "urgent only", is never held for the daily digest and
 #             comes through a mute. A locked key counts as urgent too (security).
 #   mention   true: the notice is about the person themselves (a mention). It comes through a mute, but is not urgent.
@@ -1110,4 +1112,64 @@ notices:
       {
         title: 'Your return was filed',
         body: 'A refund is expected. Open the app to see the details.',
+      }
+
+  # V48, identity-service: a partner asked for the deletion of the firm's data or of a client group's, a second one confirmed
+  # it, or one called it off. To the other partners and to whoever was a partner within the last waiting time. Neutral: not who,
+  # not what, no client. Nobody can switch them off, and neither can the firm's flag.
+  firm.deletion_requested:
+    audience: member
+    updates: team
+    locked: true
+    always: true
+    label: { bg: 'Поискано изтриване на данни', en: 'Deletion of data requested' }
+    channels: { in_app: true, push: false, email: true }
+    link: /firm/settings
+    bg:
+      {
+        title: 'Поискано е изтриване на данни на кантората',
+        body: 'Партньор поиска изтриване на данни. Нищо не е изтрито. Ако сте партньор, влезте, за да потвърдите или спрете искането.',
+      }
+    en:
+      {
+        title: 'Deletion of data of your firm was requested',
+        body: 'A partner asked for the deletion of data. Nothing has been deleted. If you are a partner, sign in to confirm the request or stop it.',
+      }
+
+  firm.deletion_confirmed:
+    audience: member
+    updates: team
+    locked: true
+    always: true
+    label: { bg: 'Потвърдено изтриване на данни', en: 'Deletion of data confirmed' }
+    channels: { in_app: true, push: false, email: true }
+    link: /firm/settings
+    bg:
+      {
+        title: 'Изтриването на данни на кантората е потвърдено',
+        body: 'Данните ще бъдат изтрити след срока за изчакване. Дотогава всеки партньор може да спре изтриването. След това то е окончателно.',
+      }
+    en:
+      {
+        title: 'The deletion of data of your firm was confirmed',
+        body: 'The data will be deleted when the waiting time is over. Until then any partner can stop it. After that it is final.',
+      }
+
+  firm.deletion_cancelled:
+    audience: member
+    updates: team
+    locked: true
+    always: true
+    label: { bg: 'Спряно изтриване на данни', en: 'Deletion of data stopped' }
+    channels: { in_app: true, push: false, email: true }
+    link: /firm/settings
+    bg:
+      {
+        title: 'Изтриването на данни на кантората е спряно',
+        body: 'Партньор спря поисканото изтриване. Данните остават.',
+      }
+    en:
+      {
+        title: 'The deletion of data of your firm was stopped',
+        body: 'A partner stopped the requested deletion. The data stays.',
       }

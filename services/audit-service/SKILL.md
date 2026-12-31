@@ -55,6 +55,12 @@ resource is (V2), `firm_id` the firm the resource belongs to (V3, AX11). This re
   reading their own list is sampled at `owner-read-sample-rate` (default 0, none kept), so looking at the trail does
   not fill it.
 
+- **A deleted firm or client group** (V48, [ADR 0007](../../docs/adr/0007-deletion-of-a-firm-and-of-a-client-group.md)): its records are **kept** for their period too, unchanged and chained,
+  and later ones are still taken (they are about access that happened before). The service answers identity's question (nothing
+  stands against it) and confirms with `identity.firm.erasure_completed.v1`: `kept` says `access_log`, how many records and the day
+  the retention job removes the last of them. Tables `scope_erasure` and `outbox_event` (V6), code `config/FirmErasureConfig`,
+  `service/FirmTrailPolicy`; a new table needs a rule in `repository/AuditErasure.kt`.
+
 ## API
 
 - `GET /v1/audit/me?cursor=&limit=` (`audit.read.own`, the caller's own account, owner in person): records where

@@ -134,7 +134,22 @@ taxfiller:
       reseal-batch: 200
     # M14: services that must confirm (user.erasure_completed) before an erasure counts as complete
     erasure:
-      expected-services: ${ERASURE_EXPECTED_SERVICES:filing-service,submission-service,document-service,notification-service,admin-service}
+      expected-services: ${ERASURE_EXPECTED_SERVICES:filing-service,submission-service,document-service,notification-service,admin-service,billing-service}
+    # V48 (ADR 0007): the deletion of a firm or of one client group (flag firm.data_erasure, off by default). Every service
+    # named here must answer that nothing stands against it before it starts, and confirm before it is complete; one
+    # without code for it stays on the list and holds everything back. PROPOSALS for the owner, not decided:
+    # firm-waiting [30 days], client-waiting [7 days], the time in which a confirmed deletion can still be cancelled.
+    firm-erasure:
+      expected-services: ${FIRM_ERASURE_EXPECTED_SERVICES:practice-service,work-service,conversation-service,insights-service,accounting-service,billing-service,compliance-service,document-service,notification-service,filing-service,audit-service}
+      firm-waiting: P30D
+      client-waiting: P7D
+      confirm-within: P7D
+      own-confirmation-after: P1D
+      ask-every: P1D
+      announce-every: P1D
+      overdue-after: P3D
+      interval: PT5M # ISO-8601, read by @Scheduled
+      own-interval: PT15S # ISO-8601, read by @Scheduled
     outbox:
       relay-enabled: true
       interval-ms: 2000

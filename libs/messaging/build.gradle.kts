@@ -6,6 +6,8 @@ plugins {
 dependencies {
     api(libs.jnats)
     api(libs.slf4j.api)
+    // V48: ErasedScope, the refusal to write a row of a deleted firm or client group
+    implementation(project(":libs:common"))
     // DecisionRecorder and DecisionRecord (PV08): the outbox writes access decisions as audit.decision.v1.
     // RevokedGrants (PV11): RevokedGrantCache is what PermissionGuard reads.
     api(project(":libs:security"))

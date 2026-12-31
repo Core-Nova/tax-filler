@@ -191,6 +191,17 @@ figures are for a small database on one disk: they show that the procedure works
 Keep the newest 7 backups (`pnpm backup:prune`, `BACKUP_KEEP`). Run `pnpm backup` before risky local work (a migration
 that rewrites data, `pnpm infra:reset`) and `pnpm backup:rehearse` after changes to the schema tooling or to this folder.
 
+## Deletions after a restore (V48)
+
+A restore brings back whatever was deleted after the backup was made, and with it loses the marks that keep it deleted
+([ADR 0007](../adr/0007-deletion-of-a-firm-and-of-a-client-group.md)). Before the restored system is opened to anybody:
+
+1. Take the deletions completed after the time of the backup from outside the databases: the written confirmations sent to
+   firms, and the last saved answer of `GET /v1/admin/firm-erasures?status=completed`. The same for deleted accounts
+   (`user.deleted`).
+2. Carry each out again. There is no command for it yet; it is a condition for switching `firm.data_erasure` on in an
+   environment whose backups may be restored.
+
 ## What a real deployment changes (Y-items)
 
 - **Managed PostgreSQL with snapshots and point-in-time recovery** (continuous WAL archiving to object storage; a restore to

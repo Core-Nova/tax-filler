@@ -334,13 +334,14 @@ Test: `CorrectionTest`.
 
 billing-service records a person's paid plan purchases (flag `billing.withdrawal`); after an early start the right of
 withdrawal ends once the service is performed in full (ЗЗП чл. 57, т. 1 `[verify]`, engineering reading, not legal
-advice). **Decision (V40, `[assumption]`, owner not reached): a plan is performed in full when the return it covers is
-prepared**, i.e. the move `ready_for_review` → `prepared` (`CaseStatusService.transition`; the BFF makes it once
+advice). **What counts (V42, billing decides it): a plan for a term is performed only at the end of its term, whatever was
+prepared meanwhile; a one-return plan only by the return of the year and country it was bought for.** For that one-return
+plan the moment is when the return is prepared (V40, `[assumption]`, owner not reached), i.e. the move `ready_for_review` → `prepared` (`CaseStatusService.transition`; the BFF makes it once
 submission-service stored the PDF of the reviewed version). Not the move to `awaiting_client_approval` (an accountant's
 send-to-client, which has no paid plan of the person's), not approval, not `filed`.
 
 - **Which purchase.** A purchase carries no tax year or country, so filing does not name one: it says "account X's return
-  for year Y in country Z was prepared at T" and billing marks the purchases that cover it
+  for year Y in country Z was prepared at T" and billing marks the one-return purchases of that very year and country
   (`POST /v1/internal/accounts/{accountId}/plan-purchases/performance`, call map `filing-prepared-return`, scope
   `plan-performance:write`, `aud` billing-service; billing SKILL, "Full performance"). The account is the case's
   `taxpayerId` (a person's plan belongs to their own account; a workspace's managed taxpayer has none, and billing
@@ -803,6 +804,22 @@ answer of a case), `case.documents_started` (first confirmed or typed document),
 (`fieldsTotal` = fields with a value proposed or confirmed, `fieldsCorrected` = those whose confirmed value
 differs). Once-per-case events use the markers `first_answer_event_at` / `documents_started_event_at`
 (migration V4), claimed atomically. Counts only, no values. Contract: `contracts/events/usage.md`.
+
+## Deletion of a firm or a client group (V48, [ADR 0007](../../docs/adr/0007-deletion-of-a-firm-and-of-a-client-group.md))
+
+identity-service asks and announces; this service answers (nothing here stands against it), deletes and confirms through libs/records
+`erasure` (`config/FirmErasureConfig`, `service/FirmErasurePolicy`, durables `filing-identity-firm-erasure-requested`, `-deleted`,
+`-client-deleted`; migration V34). No flag here: identity's `firm.data_erasure` guards the request.
+
+- **A return belongs to its taxpayer.** With a firm go only the returns of the managed taxpayers its workspace still held, whom
+  `identity.firm.deleted.v1` names (`taxpayerIds`, kept in `erased_workspace_taxpayer` until done): whatever their status, each deleted
+  like a draft with its own `case.deleted`, a correction before its original; then the taxpayer's data key is shredded (`firm_deleted`).
+- **A return of the workspace whose taxpayer is not named is a person's**: she claimed the record, and `tax_case.workspace_id` does not say
+  so. It only leaves the workspace. Never delete by `workspace_id` alone.
+- **Her own return, filled in for a firm**, stays; `firm_id` and `firm_client_id` are cleared, for a client group too.
+- `portal_contact_access` goes. Sent outbox rows of the firm go; unsent ones still have to be sent.
+- Every table has a rule in `repository/FilingErasure.kt`; `FirmErasureTest` fails for a new one without. A return in the workspace of, or
+  for, a deleted firm is refused by the database (SQLSTATE `TFERA`).
 
 ## Data export (M14)
 

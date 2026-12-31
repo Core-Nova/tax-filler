@@ -23,7 +23,7 @@ class PortalAccessListener(
         val change = json.readValue(event.data, PortalAccessChanged::class.java)
         val account = change.accountId?.let(UUID::fromString)
         val active = change.active && account != null
-        val state = PortalContactState(change.firmId, change.portalAccessId, account, active, change.occurredAt)
+        val state = PortalContactState(change.firmId, change.portalAccessId, account, active, change.occurredAt, change.clientId)
         contacts.accessChanged(state, ended = change.status in ENDED, selfSignup = isSelfSignup(event, change))
     }
 

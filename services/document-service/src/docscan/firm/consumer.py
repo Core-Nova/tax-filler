@@ -16,6 +16,7 @@ from docscan.config import Settings
 from docscan.logs import ctx
 
 from .access import AccessFollower
+from .scope_erasure_repository import refused
 
 log = logging.getLogger("docscan.firm.consumer")
 MONTH = 30 * 24 * 3600
@@ -64,6 +65,9 @@ class AccessConsumer:
         try:
             await to_thread.run_sync(self.follower.handle, msg.subject, msg.data)
         except Exception as exc:
+            if refused(exc):  # V48: about a deleted firm or client group
+                await msg.ack()
+                return
             log.error("access event failed", extra=ctx(error=type(exc).__name__))
             await msg.nak(delay=5)
             return

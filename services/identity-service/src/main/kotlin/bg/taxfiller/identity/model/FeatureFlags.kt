@@ -69,5 +69,11 @@ interface FeatureFlags {
          * (`POST /v1/delegations/firm`). Off: that route answers 404 `not_found`; the grant is seen and ended as any other.
          */
         const val QUESTIONNAIRE = "portal.questionnaire"
+
+        /**
+         * V48 (ADR 0007): a partner asks for the deletion of the firm or of one client group. Off (the default): the routes
+         * answer 404 and no request moves on; a deletion that already started is finished all the same.
+         */
+        const val FIRM_ERASURE = "firm.data_erasure"
     }
 }
