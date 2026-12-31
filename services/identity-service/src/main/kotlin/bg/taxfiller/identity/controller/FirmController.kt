@@ -6,6 +6,8 @@ import bg.taxfiller.identity.dto.FirmDto
 import bg.taxfiller.identity.dto.FirmPatchRequest
 import bg.taxfiller.identity.dto.MyFirmsDto
 import bg.taxfiller.identity.mapper.FirmMapper
+import bg.taxfiller.identity.mapper.LegalAcceptanceMapper
+import bg.taxfiller.identity.service.FirmCreationService
 import bg.taxfiller.identity.service.FirmService
 import bg.taxfiller.security.authz.Requires
 import bg.taxfiller.security.authz.ResourceTypes
@@ -28,6 +30,7 @@ import java.util.UUID
 @RequestMapping("/firms")
 class FirmController(
     private val firms: FirmService,
+    private val creation: FirmCreationService,
     private val mapper: FirmMapper,
 ) {
     @PostMapping
@@ -36,7 +39,8 @@ class FirmController(
         @AuthenticationPrincipal jwt: Jwt,
         @Valid @RequestBody body: FirmCreateRequest,
     ): ResponseEntity<FirmDto> {
-        val firm = firms.create(UUID.fromString(jwt.subject), mapper.toModel(body))
+        val accepted = LegalAcceptanceMapper.toModel(body.acceptances)
+        val firm = creation.create(UUID.fromString(jwt.subject), mapper.toModel(body), accepted)
         return ResponseEntity.status(HttpStatus.CREATED).eTag(firm.version.toString()).body(mapper.toDto(firm))
     }
 

@@ -20,6 +20,8 @@ info:
       the person's own support requests (`account.manage`, in person); `/v1/admin/help/**` (articles, `help.articles.write`,
       ADMIN) and `/v1/admin/support/**` (the inbox, `support.inbox`: SUPPORT and ADMIN) for staff. All of them answer
       404 `not_found` while the flag `support.help_center` is off. Support messages are personal data: never logged.
+    - `GET /v1/users/me/export` (M14, V49): the person's own support requests and the answers sent to them, for "Download
+      my data" ([contracts/events/export.md](../events/export.md)); in person, whatever the flag above says.
 
     **Authorization.** Bearer access token (RS256, audience `taxfiller-api`; the snapshot takes a service token for
     admin-service); every operation is checked with the shared decision function (`x-permission`). The environments
@@ -302,6 +304,26 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
+  /v1/users/me/export:
+    get:
+      tags: [support]
+      operationId: exportMySupportRequests
+      summary: The caller's support requests and the answers sent to them, for "export my data" (M14, V49)
+      description: |
+        The same shape as `GET /v1/support/requests`, newest first: the person's messages and the answers they got, as from
+        Support (never which staff member answered or closed a request). The caller's token `sub` is the only filter. Not
+        behind the flag `support.help_center`: stored messages belong in the export also while the help screens are off.
+        `Cache-Control: no-store`. Only the count is logged.
+      x-permission: account.export
+      x-permission-note: 'only the caller''s own requests (owner = token `sub`, in person)'
+      responses:
+        '200':
+          description: Requests (an empty list when there are none)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SupportRequestList' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /v1/admin/help/articles:
     get:
       tags: [help]

@@ -62,6 +62,8 @@ work-service reads a firm case's required documents); see SKILL.md, "Questionnai
 Draft purge (V17, flag `privacy.draft_purge`, off): `FILING_DRAFT_PERIOD_DAYS` and `FILING_DRAFT_WARNING_DAYS` (proposals
 [365] and [30], not decided), `FILING_DRAFT_PURGE_ENABLED` (the timer), `taxfiller.filing.draft.statuses`; see "Draft purge" in
 SKILL.md.
+Deleting one draft (V49, `DELETE /v1/cases/{id}`, the taxpayer in person): flag `privacy.draft_delete`, off, no other setting;
+see "The owner deletes one draft" in SKILL.md.
 
 ## Quality gates
 

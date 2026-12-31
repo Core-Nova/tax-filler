@@ -4,6 +4,7 @@ import bg.taxfiller.identity.dto.AccountantApplicationDto
 import bg.taxfiller.identity.dto.AccountantProfileDto
 import bg.taxfiller.identity.mapper.AccountantMapper
 import bg.taxfiller.identity.mapper.AdminMapper
+import bg.taxfiller.identity.mapper.LegalAcceptanceMapper
 import bg.taxfiller.identity.service.AccountantProfileService
 import bg.taxfiller.security.authz.Requires
 import bg.taxfiller.security.authz.ResourceTypes
@@ -35,5 +36,6 @@ class AccountantProfileController(
     fun submit(
         @AuthenticationPrincipal jwt: Jwt,
         @Valid @RequestBody body: AccountantApplicationDto,
-    ): AccountantProfileDto = mapper.toDto(service.submit(admin.self(jwt), mapper.toApplication(body)))
+    ): AccountantProfileDto =
+        mapper.toDto(service.submit(admin.self(jwt), mapper.toApplication(body), LegalAcceptanceMapper.toModel(body.acceptances)))
 }

@@ -94,6 +94,16 @@ interface DecideApprovalLinkEndpoint {
     ): LinkDecision
 }
 
+/** `DELETE /v1/cases/{id}` of filing-service (`deleteCase`). */
+interface DeleteCaseEndpoint {
+    @DeleteMapping("/cases/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun deleteCase(
+        @PathVariable("id") id: UUID,
+        @RequestHeader("If-Match", required = false) ifMatch: String?,
+    )
+}
+
 /** `POST /v1/cases/{id}/document-requests/{requestId}/items/{itemId}/dismiss` of filing-service (`dismissDocumentRequestItem`). */
 interface DismissDocumentRequestItemEndpoint {
     @PostMapping("/cases/{id}/document-requests/{requestId}/items/{itemId}/dismiss")

@@ -65,7 +65,7 @@ class WorkspaceTest : FirmTestBase() {
         mvc.post("/v1/users/me/tier/upgrade") {
             with(self(id))
             contentType = MediaType.APPLICATION_JSON
-            content = json.writeValueAsString(mapOf("displayName" to "Sample Accountant"))
+            content = json.writeValueAsString(mapOf("displayName" to "Sample Accountant", "acceptances" to accepting("accountant-terms")))
         }
         ownWorkspaces(id) shouldBe emptyList()
         mvc

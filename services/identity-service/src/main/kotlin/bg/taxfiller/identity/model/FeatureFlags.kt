@@ -51,6 +51,12 @@ interface FeatureFlags {
         const val INACTIVITY_PURGE = "privacy.inactivity_purge"
 
         /**
+         * V49: deletes accounts whose address was not confirmed within `unconfirmed-account.period-days`. Off (the default)
+         * until the owner has chosen the period: nothing is deleted.
+         */
+        const val UNCONFIRMED_PURGE = "privacy.unconfirmed_purge"
+
+        /**
          * AF56: sign-up from a firm's public page (`origin` and `displayName` on `POST /v1/users`, the event at verification,
          * `POST /v1/firm-self-joins`, `GET /v1/internal/self-signups/{signupId}` and the self sign-up contacts). Off: the
          * two fields are ignored as unknown fields are, the routes answer 404 `not_found`, and a portal access is followed

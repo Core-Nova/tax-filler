@@ -13,6 +13,9 @@ object CaseResources {
      */
     const val CASE_STATUS = "case.status"
 
+    /** V49: a case its taxpayer deletes; the lock does not apply (409 `case_not_deletable` instead). */
+    const val CASE_DELETION = "case.deletion"
+
     const val CASE_NOT_FOUND = "case_not_found"
 
     /**

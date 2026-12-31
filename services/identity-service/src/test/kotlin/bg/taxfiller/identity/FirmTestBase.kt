@@ -112,7 +112,7 @@ abstract class FirmTestBase : IdentityTestBase() {
                 .post("/v1/firms") {
                     with(self(owner.id, Role.ACCOUNTANT))
                     contentType = MediaType.APPLICATION_JSON
-                    content = json.writeValueAsString(mapOf("name" to name))
+                    content = json.writeValueAsString(mapOf("name" to name, "acceptances" to firmAcceptances()))
                 }.andExpect { status { isCreated() } }
                 .andReturn()
                 .response.contentAsString

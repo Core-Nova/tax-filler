@@ -20,4 +20,8 @@ data class CaseExport(
     val details: TaxpayerDetails?,
     val documents: List<DocumentExport>,
     val computation: StoredComputation?,
+    /** V49: every change of the case, oldest first, values opened. */
+    val history: List<CaseHistoryEvent> = emptyList(),
+    /** V49: what an accountant asked for, newest first. */
+    val documentRequests: List<DocumentRequest> = emptyList(),
 )

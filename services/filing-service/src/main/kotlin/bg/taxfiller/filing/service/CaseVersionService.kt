@@ -132,9 +132,7 @@ class CaseVersionService(
         case: TaxCase,
     ): TimelineEntry {
         val kind = HistoryKind.fromWire(row.kind)
-        val role =
-            ActorRole.fromWire(row.actorRole)
-                ?: if (row.actorId == case.taxpayerId) ActorRole.OWNER else ActorRole.DELEGATE
+        val role = ActorRole.ofEntry(ActorRole.fromWire(row.actorRole), row.actorId, case.taxpayerId)
         val status = if (kind == HistoryKind.STATUS_CHANGED) sealed.open(row) else null
         return TimelineEntry(
             seq = row.seq,

@@ -18,6 +18,7 @@ class AccountExportService(
     private val sessions: UserSessions,
     private val phones: PhoneNumberRepository,
     private val crypto: PhoneCrypto,
+    private val records: AccountExportRecords,
 ) {
     private val log = LoggerFactory.getLogger(AccountExportService::class.java)
 
@@ -36,6 +37,7 @@ class AccountExportService(
                 sessions = sessions.list(userId),
                 mfaEnrolled = user.mfaEnabled,
                 phone = phones.find(userId)?.let { PhoneStatus(crypto.cipher.decrypt(it.phoneCipher), it.verifiedAt, null) },
+                records = records.of(userId),
             )
         log.info("account data exported user={} sessions={} consents={}", userId, result.sessions.size, result.consents.size)
         return result

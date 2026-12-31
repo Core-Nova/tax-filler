@@ -1,23 +1,15 @@
 package bg.taxfiller.identity.service
 
-import bg.taxfiller.identity.event.FirmEventRecorder
 import bg.taxfiller.identity.model.CONTACT_ROLE
 import bg.taxfiller.identity.model.Firm
 import bg.taxfiller.identity.model.FirmCaller
 import bg.taxfiller.identity.model.FirmChange
-import bg.taxfiller.identity.model.FirmRoleRules
-import bg.taxfiller.identity.model.Membership
 import bg.taxfiller.identity.model.MyFirm
-import bg.taxfiller.identity.model.NewFirm
 import bg.taxfiller.identity.model.Workspace
 import bg.taxfiller.identity.repository.ActiveFirmRepository
-import bg.taxfiller.identity.repository.AdminUserRepository
 import bg.taxfiller.identity.repository.FirmRepository
 import bg.taxfiller.identity.repository.MembershipRepository
 import bg.taxfiller.identity.repository.PortalContactRepository
-import bg.taxfiller.security.Role
-import bg.taxfiller.security.authz.DenyReason
-import bg.taxfiller.web.ForbiddenException
 import bg.taxfiller.web.NotFoundException
 import bg.taxfiller.web.ProblemException
 import org.slf4j.LoggerFactory
@@ -30,44 +22,18 @@ import java.time.ZoneId
 import java.util.UUID
 
 /**
- * Firms (AX04): an accountant with a second factor creates one and becomes its partner; members list their firms and
- * choose the active one (it goes into the access token as `ws` at the next refresh); the partner changes the settings.
+ * Firms (AX04; [FirmCreationService] creates them): members list their firms and choose the active one (it goes into the
+ * access token as `ws` at the next refresh); the partner changes the settings.
  */
 @Service
 class FirmService(
     private val firms: FirmRepository,
     private val memberships: MembershipRepository,
     private val activeFirms: ActiveFirmRepository,
-    private val users: AdminUserRepository,
-    private val events: FirmEventRecorder,
     private val contacts: PortalContactRepository,
     private val clock: Clock,
 ) {
     private val log = LoggerFactory.getLogger(FirmService::class.java)
-
-    /**
-     * Creates the firm with the caller as its partner and makes it their active firm. Only an ACCOUNTANT (else 403
-     * `permission_missing`) with a second factor enrolled (else 403 `second_factor_required`): every firm role needs one.
-     */
-    @Transactional
-    fun create(
-        userId: UUID,
-        firm: NewFirm,
-    ): Firm {
-        if (Role.ACCOUNTANT !in users.roles(userId)) throw ForbiddenException(DenyReason.PERMISSION_MISSING.code)
-        if (users.findById(userId)?.mfaEnabled != true) throw ForbiddenException(DenyReason.SECOND_FACTOR_REQUIRED.code)
-        requireZone(firm.timezone)
-        val now = clock.instant()
-        val id = UUID.randomUUID()
-        firms.insert(id, firm, userId, now)
-        val partner = Membership.joining(id, userId, setOf(FirmRoleRules.PARTNER), now)
-        memberships.insert(partner)
-        activeFirms.set(userId, id)
-        events.firmCreated(partner, userId)
-        events.memberJoined(partner, userId)
-        log.info("firm created firm={} partner={}", id, partner.id)
-        return firms.findById(id)!!
-    }
 
     /** The firms the user is or was a member of, then those whose portal they may use now (role `contact`). */
     @Transactional(readOnly = true)
@@ -123,16 +89,17 @@ class FirmService(
         return if (contacts.isContact(userId, firmId)) Workspace(firmId, setOf(CONTACT_ROLE)) else null
     }
 
-    private fun requireZone(zone: String) {
-        try {
-            ZoneId.of(zone)
-        } catch (_: DateTimeException) {
-            throw ProblemException(HttpStatus.BAD_REQUEST, "timezone_invalid", "Unknown time zone")
-        }
-    }
-
     companion object {
         const val FIRM_NOT_FOUND = "firm_not_found"
+    }
+}
+
+/** 400 `timezone_invalid` unless [zone] is a time zone Java knows; for a new firm and a change of one. */
+internal fun requireZone(zone: String) {
+    try {
+        ZoneId.of(zone)
+    } catch (_: DateTimeException) {
+        throw ProblemException(HttpStatus.BAD_REQUEST, "timezone_invalid", "Unknown time zone")
     }
 }
 

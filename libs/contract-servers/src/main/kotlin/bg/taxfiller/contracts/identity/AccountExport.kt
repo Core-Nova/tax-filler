@@ -12,4 +12,8 @@ data class AccountExport(
     val sessions: List<AccountExportSessionsItem>,
     val mfa: AccountExportMfa,
     val phone: AccountExportPhone? = null,
+    val linkedAccounts: List<AccountExportLinkedAccountsItem>? = null,
+    val accountantProfile: AccountExportAccountantProfile? = null,
+    val accessGiven: List<AccountExportAccessGivenItem>? = null,
+    val acceptances: List<AccountExportAcceptancesItem>? = null,
 )

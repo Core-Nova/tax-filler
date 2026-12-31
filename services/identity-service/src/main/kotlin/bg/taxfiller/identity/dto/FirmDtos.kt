@@ -1,5 +1,6 @@
 package bg.taxfiller.identity.dto
 
+import jakarta.validation.Valid
 import jakarta.validation.constraints.Email
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.NotNull
@@ -9,12 +10,16 @@ import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
 
-/** `POST /v1/firms`: the new firm's settings; the caller becomes its partner. */
+/**
+ * `POST /v1/firms`: the new firm's settings; the caller becomes its partner. V46: [acceptances] holds the accountant terms
+ * and the data processing addendum at the versions shown; without both the firm is not created.
+ */
 data class FirmCreateRequest(
     @field:NotBlank @field:Size(max = 200) val name: String,
     @field:Pattern(regexp = LANGUAGES) val defaultLanguage: String? = null,
     @field:Size(min = 1, max = 60) val timezone: String? = null,
     @field:Size(max = 253) @field:Pattern(regexp = DOMAIN) val mailDomain: String? = null,
+    @field:Valid @field:Size(max = 5) val acceptances: List<AcceptedDocumentDto>? = null,
 )
 
 /** `PATCH /v1/firms/current` (merge patch): an absent or null field stays as it is. */

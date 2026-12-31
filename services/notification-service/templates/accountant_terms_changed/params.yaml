@@ -1,0 +1,12 @@
+# V46: identity-service tells a firm's partners and individual accountants, 30 days ahead, that a material new version of the
+# accountant terms or the data processing addendum applies (flag email.terms_changed)
+category: transactional
+params:
+  # the day the new version applies to this reader, never sooner than 30 days after this e-mail
+  date:
+    kind: date
+    sample: '2027-03-01'
+  # the new text in the web app
+  link:
+    kind: link
+    sample: https://app.taxfiller.localhost/legal/accountant-terms

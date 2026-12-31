@@ -375,7 +375,9 @@ export interface paths {
          * @description The BFF joins this with the exports of the other services into one file
          *     (`contracts/events/export.md`). Holds the account, its consents, a summary of the signed-in devices
          *     (device label and times, no session id, no address), whether a second factor is set up as yes or
-         *     no, and the phone number with the time it was verified (AF21; null without one). Never the password hash, the second-factor secret, recovery codes or any token. `no-store`.
+         *     no, and the phone number with the time it was verified (AF21; null without one). V49: also the linked Google account
+         *     (its id and the time), the accountant profile, the access the person gave (also ended) and the accountant documents
+         *     they accepted. Never the password hash, the second-factor secret, recovery codes or any token. `no-store`.
          */
         get: operations["exportMyAccount"];
         put?: never;
@@ -707,8 +709,37 @@ export interface paths {
          *     submission puts it back in the staff queue as `pending` and clears the last decision. A `verified` or `suspended`
          *     profile is changed by staff only (409 `accountant_profile_locked`). Values are trimmed; an empty registration
          *     number counts as none. Gives no role: the ACCOUNTANT role comes with a staff approval.
+         *     V46: the first submission needs `acceptances` with the accountant terms (`accountant-terms`) at the version in force
+         *     (400 `terms_not_accepted`, `unknown_document`; 409 `outdated_version`). Sent again it may be left out while the
+         *     acceptance on record counts.
          */
         post: operations["submitMyAccountantProfile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/users/me/accountant-profile/acceptances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether I accepted the accountant terms (V46)
+         * @description The accountant terms with the version in force and the person's newest acceptance for themselves (one made for a firm
+         *     does not count here). A profile made before V46 has none: `requiresAcceptance` is true, and nothing is blocked.
+         */
+        get: operations["listMyAccountantAcceptances"];
+        put?: never;
+        /**
+         * Accept the accountant terms for myself (V46)
+         * @description As `POST /v1/firms/current/acceptances`, for the individual accountant and the accountant terms only. The owner in
+         *     person only.
+         */
+        post: operations["acceptAsAccountant"];
         delete?: never;
         options?: never;
         head?: never;
@@ -751,7 +782,7 @@ export interface paths {
          * @description The upgrade request is the accountant profile submission (same rules as `POST /v1/users/me/accountant-profile`):
          *     the profile becomes `pending` and the tier stays `personal` until staff approve it. A profile the person
          *     suspended by going back to personal (`downgraded_by_user`) may be sent again; any other `verified` or
-         *     `suspended` profile is 409 `accountant_profile_locked`.
+         *     `suspended` profile is 409 `accountant_profile_locked`. V46: `acceptances` as there.
          */
         post: operations["requestAccountantTier"];
         delete?: never;
@@ -1390,6 +1421,9 @@ export interface paths {
          *     403 `second_factor_required`: every firm role needs one). Creates the firm and the caller's membership as
          *     `partner`, and makes it the caller's active firm: the client then refreshes its token to get `ws` and
          *     `ws_roles`. Writes `identity.firm.created.v1` and `identity.member.joined.v1` to the outbox. `ETag` is the version.
+         *     V46: the creator accepts the accountant terms and the data processing addendum for the firm in the same call:
+         *     `acceptances` names both (`accountant-terms`, `data-processing-addendum`) at the version in force. One left out is 400
+         *     `terms_not_accepted`, another version 409 `outdated_version`, both with `documents`; then no firm is created.
          */
         post: operations["createFirm"];
         delete?: never;
@@ -1422,6 +1456,36 @@ export interface paths {
          *     Other roles get 403 `partner_only`.
          */
         patch: operations["changeCurrentFirm"];
+        trace?: never;
+    };
+    "/v1/firms/current/acceptances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the active firm accepted of its contract, and what is missing (V46)
+         * @description The accountant terms (`accountant-terms`) and the data processing addendum (`data-processing-addendum`, Art. 28 GDPR)
+         *     with the version in force and the newest acceptance made for the firm. Every member may read it. A firm made before
+         *     V46 has none: `requiresAcceptance` is true, and nothing is blocked. A firm that accepted an earlier version is asked
+         *     for a new one only from `appliesOn`: `effectiveDate`, or 30 days after the partners' e-mail when they were told late.
+         */
+        get: operations["listFirmAcceptances"];
+        put?: never;
+        /**
+         * Accept for the active firm (partner, in person; V46)
+         * @description Records the firm, the person, the document, the version and the time; append-only, a version already accepted adds
+         *     nothing. One or both documents, each at the version in force (`Legal-Version` of `GET /v1/legal/{document}`), also ahead
+         *     of the day it applies. Only a member who is a partner now (else 403 `partner_only`, also when the token is older than
+         *     the change of role); a delegated token has no firm (404 `not_found`).
+         */
+        post: operations["acceptForFirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/users/me/firms": {
@@ -2651,7 +2715,8 @@ export interface components {
              *     cannot_invite_self, invitation_not_found, grant_not_found, unknown_permission, permission_missing,
              *     firm_not_found, member_not_found, absence_not_found, timezone_invalid, role_unknown, if_match_invalid,
              *     handover_invalid, absence_dates_invalid, cover_invalid, cover_read_only, last_partner, already_member, record_changed,
-             *     transition_not_allowed (AX04), service_scope_required (internal endpoints).
+             *     transition_not_allowed (AX04), service_scope_required (internal endpoints), terms_not_accepted,
+             *     outdated_version, unknown_document (V46, with `documents`).
              */
             code: string;
             detail?: string;
@@ -2941,6 +3006,60 @@ export interface components {
                 /** Format: date-time */
                 verifiedAt: string | null;
             } | null;
+            /** @description V49, linked outside accounts (Google); never a token */
+            linkedAccounts?: {
+                /** @enum {string} */
+                provider: "google";
+                /** @description The id the provider gave us for the person */
+                accountId: string;
+                /** Format: date-time */
+                linkedAt: string;
+            }[];
+            /** @description V49, the accountant profile (N01); null when there is none */
+            accountantProfile?: {
+                status: string;
+                displayName: string;
+                registrationNumber: string | null;
+                /** Format: date-time */
+                submittedAt: string;
+                /** Format: date-time */
+                decidedAt: string | null;
+                decisionReason: string | null;
+            } | null;
+            /** @description V49, the access the person gave to accountants and firms, also ended, newest first (not access they hold) */
+            accessGiven?: {
+                /** Format: uuid */
+                id: string;
+                /** @enum {string} */
+                granteeKind: "accountant" | "firm";
+                /**
+                 * Format: uuid
+                 * @description The accountant; for a firm the member who accepted it
+                 */
+                accountantUserId: string;
+                /** Format: uuid */
+                firmId: string | null;
+                scopes: string[];
+                taxYears: number[];
+                countries: string[];
+                /** Format: date-time */
+                createdAt: string;
+                /** Format: date-time */
+                expiresAt: string;
+                /** @enum {string} */
+                status: "active" | "revoked" | "expired";
+                /** Format: date-time */
+                revokedAt: string | null;
+            }[];
+            /** @description V46, the accountant terms and addendum the person accepted, newest first; `firmId` null for themselves */
+            acceptances?: {
+                document: string;
+                version: string;
+                /** Format: date-time */
+                acceptedAt: string;
+                /** Format: uuid */
+                firmId: string | null;
+            }[];
         };
         PhoneStatus: {
             /** @description E.164; null when the account has none */
@@ -3004,6 +3123,8 @@ export interface components {
             displayName: string;
             /** @description Professional registration number (optional) */
             registrationNumber?: string | null;
+            /** @description V46, the accountant terms; needed while no acceptance on record counts */
+            acceptances?: components["schemas"]["AcceptedDocument"][];
         };
         AccountantProfile: {
             status: components["schemas"]["AccountantStatus"];
@@ -3137,6 +3258,51 @@ export interface components {
             /** @description Goes back in `If-Match` */
             version: number;
         };
+        AcceptedDocument: {
+            /**
+             * @example accountant-terms
+             * @example data-processing-addendum
+             */
+            document: string;
+            /** @description The version shown (`Legal-Version` of `GET /v1/legal/{document}`) */
+            version: string;
+        };
+        LegalAcceptanceRequest: {
+            acceptances: components["schemas"]["AcceptedDocument"][];
+        };
+        LegalAcceptance: {
+            /** @description Its text is at `GET /v1/legal/{document}` */
+            document: string;
+            currentVersion: string;
+            /**
+             * Format: date
+             * @description The day the version in force applies from; null while it is a draft
+             */
+            effectiveDate: string | null;
+            /**
+             * Format: date
+             * @description The day it applies to this firm or accountant; null while it is a draft
+             */
+            appliesOn: string | null;
+            /** @description The version in force changes what was agreed */
+            material: boolean;
+            /** @description What changed, per language (`bg`, `en`); empty while none is written */
+            changes: {
+                [key: string]: string;
+            };
+            /** @description The version accepted last; null when none was */
+            acceptedVersion: string | null;
+            /** Format: date-time */
+            acceptedAt: string | null;
+            /** @description Account id of the person who accepted */
+            acceptedBy: string | null;
+            requiresAcceptance: boolean;
+        };
+        LegalAcceptances: {
+            /** @description True when any of the documents is missing */
+            requiresAcceptance: boolean;
+            documents: components["schemas"]["LegalAcceptance"][];
+        };
         FirmCreate: {
             name: string;
             /**
@@ -3148,6 +3314,8 @@ export interface components {
             timezone: string;
             /** @example firm.example */
             mailDomain?: string;
+            /** @description V46, the accountant terms and the data processing addendum, accepted for the firm */
+            acceptances: components["schemas"]["AcceptedDocument"][];
         };
         FirmPatch: {
             name?: string;
@@ -5041,7 +5209,93 @@ export interface operations {
             400: components["responses"]["Problem"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            /** @description `accountant_profile_locked` */
+            /** @description `accountant_profile_locked`, `outdated_version` (V46) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    listMyAccountantAcceptances: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The documents with the newest acceptance of each */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegalAcceptances"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description `accountant_profile_not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    acceptAsAccountant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LegalAcceptanceRequest"];
+            };
+        };
+        responses: {
+            /** @description The documents with the newest acceptance of each */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegalAcceptances"];
+                };
+            };
+            /** @description `validation_failed`, `terms_not_accepted`, `unknown_document` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description `accountant_profile_not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `outdated_version`: not the version in force; `documents` names which */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -5101,7 +5355,7 @@ export interface operations {
             400: components["responses"]["Problem"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            /** @description `accountant_profile_locked` */
+            /** @description `accountant_profile_locked`, `outdated_version` (V46) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -6197,7 +6451,7 @@ export interface operations {
                     "application/json": components["schemas"]["Firm"];
                 };
             };
-            /** @description `validation_failed`, `timezone_invalid` */
+            /** @description `validation_failed`, `timezone_invalid`, `terms_not_accepted`, `unknown_document` */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -6208,6 +6462,15 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            /** @description `outdated_version`: a document was accepted at another version than the one in force; `documents` names which */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             503: components["responses"]["AuditUnavailable"];
         };
     };
@@ -6296,6 +6559,92 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ConflictProblem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    listFirmAcceptances: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The documents with the newest acceptance of each */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegalAcceptances"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description `not_found` (no active firm in the token) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    acceptForFirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LegalAcceptanceRequest"];
+            };
+        };
+        responses: {
+            /** @description The documents with the newest acceptance of each */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegalAcceptances"];
+                };
+            };
+            /** @description `validation_failed`, `unknown_document` (`documents` lists the ones to accept) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description `not_found` (no active firm in the token) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `outdated_version`: not the version in force; `documents` names which */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             503: components["responses"]["AuditUnavailable"];

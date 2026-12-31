@@ -1,5 +1,6 @@
 package bg.taxfiller.identity.repository
 
+import bg.taxfiller.identity.entity.LinkedAccountEntity
 import bg.taxfiller.identity.model.ExternalLink
 import bg.taxfiller.identity.model.ExternalProvider
 import org.springframework.jdbc.core.simple.JdbcClient
@@ -32,6 +33,15 @@ class ExternalIdentityRepository(
             .param(userId)
             .query { rs: ResultSet, _: Int -> link(rs) }
             .list()
+
+    /** The person's links with the provider's own id, only for the export of their data (V49). */
+    fun linkedAccountsOf(userId: UUID): List<LinkedAccountEntity> =
+        jdbc
+            .sql("select provider, subject, linked_at from external_identity where user_id = ? order by provider")
+            .param(userId)
+            .query { rs: ResultSet, _: Int ->
+                LinkedAccountEntity(rs.getString("provider"), rs.getString("subject"), rs.getTimestamp("linked_at").toInstant())
+            }.list()
 
     /** Writes the link; false when the subject or the account already has one (the unique keys decide, so a race links once). */
     fun link(

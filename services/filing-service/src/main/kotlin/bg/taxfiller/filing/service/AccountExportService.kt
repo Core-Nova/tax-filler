@@ -15,7 +15,7 @@ import java.util.UUID
 
 /**
  * "Export my data" (M14, art. 15 and 20): every case of the caller with its answers, details (opened for the
- * owner), confirmed document values and the last computation. The owner in person only: the controller declares
+ * owner), confirmed document values, the last computation, its history and document requests (V49). The owner in person only: the controller declares
  * `account.export` (in-person), so a delegate is refused before this runs. Only counts are logged.
  */
 @Service
@@ -25,6 +25,7 @@ class AccountExportService(
     private val detailsMapper: TaxpayerDetailsMapper,
     private val items: ItemRepository,
     private val computations: ComputationRepository,
+    private val trail: CaseTrail,
 ) {
     private val log = LoggerFactory.getLogger(AccountExportService::class.java)
 
@@ -42,6 +43,8 @@ class AccountExportService(
             details = details.find(case.id)?.let(detailsMapper::toModel),
             documents = documents(case.id),
             computation = computations.latest(case.id),
+            history = trail.history(case.id),
+            documentRequests = trail.documentRequests(case.id),
         )
 
     private fun documents(caseId: UUID): List<DocumentExport> {

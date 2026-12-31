@@ -31,9 +31,21 @@ data class LegalDocument(
      */
     val announced: Boolean get() = material || key == TERMS
 
+    /** How many days before it applies a reader must have been told: 30 for the accountant documents (their 1.3), else 14. */
+    val noticeDays: Long get() = if (key in ACCOUNTANT_DOCUMENTS) NoticePeriod.ACCOUNTANT_DAYS else NoticePeriod.MIN_DAYS
+
     companion object {
         /** The key of the general terms (docs/legal/versions.yaml). */
         const val TERMS = "terms"
+
+        /** V46: the terms for accountants and firms. */
+        const val ACCOUNTANT_TERMS = "accountant-terms"
+
+        /** V46: the contract of Art. 28 GDPR with a firm. */
+        const val DATA_PROCESSING_ADDENDUM = "data-processing-addendum"
+
+        /** V46: the documents a firm accepts through a partner; an individual accountant accepts the first. */
+        val ACCOUNTANT_DOCUMENTS = listOf(ACCOUNTANT_TERMS, DATA_PROCESSING_ADDENDUM)
     }
 }
 
@@ -49,12 +61,16 @@ data class LegalDocument(
 object NoticePeriod {
     const val MIN_DAYS = 14L
 
-    /** The day the version applies to an account told on [noticedOn] (null: not told, the version's own date). */
+    /** V46: the accountant terms and the data processing addendum are announced at least 30 days ahead (accountant terms 1.3). */
+    const val ACCOUNTANT_DAYS = 30L
+
+    /** The day the version applies to an account told on [noticedOn] (null: not told, the version's own date), [days] later at the soonest. */
     fun appliesOn(
         effective: LocalDate,
         noticedOn: LocalDate?,
+        days: Long = MIN_DAYS,
     ): LocalDate {
-        val earliest = noticedOn?.plusDays(MIN_DAYS) ?: return effective
+        val earliest = noticedOn?.plusDays(days) ?: return effective
         return if (earliest.isAfter(effective)) earliest else effective
     }
 

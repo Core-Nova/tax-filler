@@ -33,6 +33,7 @@ data class IdentityProperties(
     val consents: Consents = Consents(),
     val legalNotices: LegalNotices = LegalNotices(),
     val inactiveAccount: InactiveAccount = InactiveAccount(),
+    val unconfirmedAccount: UnconfirmedAccount = UnconfirmedAccount(),
     val signupLimits: SignupLimits = SignupLimits(),
     val selfSignup: SelfSignup = SelfSignup(),
 ) {
@@ -67,6 +68,16 @@ data class IdentityProperties(
     data class InactiveAccount(
         val periodDays: Long = 730,
         val warningDays: Long = 30,
+        val batchSize: Int = 100,
+    )
+
+    /**
+     * V49: an account whose address is not confirmed within [periodDays] (proposal for the owner, 30) is deleted, at most
+     * [batchSize] per run, only with the flag `privacy.unconfirmed_purge` on. `interval` and `enabled` (application.yml,
+     * tests: false) belong to the timer.
+     */
+    data class UnconfirmedAccount(
+        val periodDays: Long = 30,
         val batchSize: Int = 100,
     )
 

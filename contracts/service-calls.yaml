@@ -405,7 +405,7 @@ calls:
   - { id: bff-filing, from: bff, to: filing-service, auth: user, route: '*' }
   - { id: bff-document, from: bff, to: document-service, auth: user, route: '*' }
   - { id: bff-notification, from: bff, to: notification-service, auth: user, route: '*' }
-  - { id: bff-admin, from: bff, to: admin-service, auth: user, route: '/v1/admin/*' }
+  - { id: bff-admin, from: bff, to: admin-service, auth: user, route: '/v1/admin/*, /v1/usage/*, /v1/help/*, /v1/support/*, GET /v1/users/me/export' }
   - { id: bff-submission, from: bff, to: submission-service, auth: user, route: '*' }
   - { id: bff-audit, from: bff, to: audit-service, auth: user, route: '*' }
   - { id: bff-practice, from: bff, to: practice-service, auth: user, route: '*' }

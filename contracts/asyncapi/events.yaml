@@ -312,7 +312,8 @@ channels:
       the deletion (outbox, stream FILING). Same payload as `case.created`; `workspaceId` and `taxpayerId` are present on
       a case a workspace holds. billing-service gives the client's slot back when the case had not been prepared (no
       `case.prepared` before it). V17: published by the draft purge (flag `privacy.draft_purge`), which deletes only a
-      taxpayer's own unfinished returns, so today it never carries `workspaceId`; no other deletion publishes it yet.
+      taxpayer's own unfinished returns, so today it never carries `workspaceId`. V49: also published when the taxpayer
+      deletes one own return (`DELETE /v1/cases/{id}`, flag `privacy.draft_delete`), never a workspace's either.
     messages:
       deleted: { $ref: '#/components/messages/CaseEvent' }
   caseDraftExpiring:
@@ -1054,7 +1055,7 @@ operations:
   filingService_publishDeleted:
     action: send
     channel: { $ref: '#/channels/caseDeleted' }
-    title: filing-service, a case was deleted (V17, the draft purge; outbox, Nats-Msg-Id = eventId)
+    title: filing-service, a case was deleted (V17, the draft purge; V49, by its taxpayer; outbox, Nats-Msg-Id = eventId)
   notification-service_receiveDraftExpiring:
     action: receive
     channel: { $ref: '#/channels/caseDraftExpiring' }

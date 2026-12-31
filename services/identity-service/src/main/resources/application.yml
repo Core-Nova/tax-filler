@@ -163,7 +163,9 @@ taxfiller:
           version: '1'
           required: false
           withdrawable: true
-    # V07: the terms_changed e-mail, lead-days before a material version (versions.yaml) applies; flag email.terms_changed
+    # V07: the terms_changed e-mail, lead-days before a material version (versions.yaml) applies; flag email.terms_changed.
+    # V46: a material version of accountant-terms or data-processing-addendum goes out 30 days before (accountant terms
+    # 1.3, NoticePeriod.ACCOUNTANT_DAYS: a promise in the text, so not a setting)
     legal-notices:
       enabled: ${IDENTITY_LEGAL_NOTICES_ENABLED:true}
       interval: PT1H # ISO-8601, read by @Scheduled
@@ -177,6 +179,13 @@ taxfiller:
       interval: PT6H # ISO-8601, read by @Scheduled
       period-days: ${IDENTITY_INACTIVE_ACCOUNT_PERIOD_DAYS:730}
       warning-days: ${IDENTITY_INACTIVE_ACCOUNT_WARNING_DAYS:30}
+      batch-size: 100
+    # V49: accounts whose address was never confirmed (flag privacy.unconfirmed_purge, off by default) are deleted period-days
+    # after they were made, without an e-mail. PROPOSAL for the owner: [30]. The privacy notice (section 6) states the same.
+    unconfirmed-account:
+      enabled: ${IDENTITY_UNCONFIRMED_ACCOUNT_ENABLED:true}
+      interval: PT6H # ISO-8601, read by @Scheduled
+      period-days: ${IDENTITY_UNCONFIRMED_ACCOUNT_PERIOD_DAYS:30}
       batch-size: 100
     # GS04, ADR 0002: sign in with Google (behind the flag identity.google_sign_in). Without GOOGLE_CLIENT_ID the Google
     # paths answer 404; with the flag on behind an https issuer a blank GOOGLE_CLIENT_SECRET stops the start.

@@ -777,7 +777,9 @@ paths:
         The BFF joins this with the exports of the other services into one file
         (`contracts/events/export.md`). Holds the account, its consents, a summary of the signed-in devices
         (device label and times, no session id, no address), whether a second factor is set up as yes or
-        no, and the phone number with the time it was verified (AF21; null without one). Never the password hash, the second-factor secret, recovery codes or any token. `no-store`.
+        no, and the phone number with the time it was verified (AF21; null without one). V49: also the linked Google account
+        (its id and the time), the accountant profile, the access the person gave (also ended) and the accountant documents
+        they accepted. Never the password hash, the second-factor secret, recovery codes or any token. `no-store`.
       x-permission: account.export
       responses:
         '200':
@@ -1263,6 +1265,9 @@ paths:
         submission puts it back in the staff queue as `pending` and clears the last decision. A `verified` or `suspended`
         profile is changed by staff only (409 `accountant_profile_locked`). Values are trimmed; an empty registration
         number counts as none. Gives no role: the ACCOUNTANT role comes with a staff approval.
+        V46: the first submission needs `acceptances` with the accountant terms (`accountant-terms`) at the version in force
+        (400 `terms_not_accepted`, `unknown_document`; 409 `outdated_version`). Sent again it may be left out while the
+        acceptance on record counts.
       x-permission: account.manage
       requestBody:
         required: true
@@ -1279,7 +1284,67 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '409':
-          description: "`accountant_profile_locked`"
+          description: "`accountant_profile_locked`, `outdated_version` (V46)"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/users/me/accountant-profile/acceptances:
+    get:
+      tags: [accountants]
+      operationId: listMyAccountantAcceptances
+      summary: Whether I accepted the accountant terms (V46)
+      description: |
+        The accountant terms with the version in force and the person's newest acceptance for themselves (one made for a firm
+        does not count here). A profile made before V46 has none: `requiresAcceptance` is true, and nothing is blocked.
+      x-permission: account.manage
+      responses:
+        '200':
+          description: The documents with the newest acceptance of each
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LegalAcceptances' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: "`accountant_profile_not_found`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    post:
+      tags: [accountants]
+      operationId: acceptAsAccountant
+      summary: Accept the accountant terms for myself (V46)
+      description: |
+        As `POST /v1/firms/current/acceptances`, for the individual accountant and the accountant terms only. The owner in
+        person only.
+      x-permission: account.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LegalAcceptanceRequest' }
+      responses:
+        '200':
+          description: The documents with the newest acceptance of each
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LegalAcceptances' }
+        '400':
+          description: "`validation_failed`, `terms_not_accepted`, `unknown_document`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: "`accountant_profile_not_found`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '409':
+          description: "`outdated_version`: not the version in force; `documents` names which"
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
@@ -1312,7 +1377,7 @@ paths:
         The upgrade request is the accountant profile submission (same rules as `POST /v1/users/me/accountant-profile`):
         the profile becomes `pending` and the tier stays `personal` until staff approve it. A profile the person
         suspended by going back to personal (`downgraded_by_user`) may be sent again; any other `verified` or
-        `suspended` profile is 409 `accountant_profile_locked`.
+        `suspended` profile is 409 `accountant_profile_locked`. V46: `acceptances` as there.
       x-permission: account.manage
       requestBody:
         required: true
@@ -1329,7 +1394,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '409':
-          description: "`accountant_profile_locked`"
+          description: "`accountant_profile_locked`, `outdated_version` (V46)"
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
@@ -2169,6 +2234,9 @@ paths:
         403 `second_factor_required`: every firm role needs one). Creates the firm and the caller's membership as
         `partner`, and makes it the caller's active firm: the client then refreshes its token to get `ws` and
         `ws_roles`. Writes `identity.firm.created.v1` and `identity.member.joined.v1` to the outbox. `ETag` is the version.
+        V46: the creator accepts the accountant terms and the data processing addendum for the firm in the same call:
+        `acceptances` names both (`accountant-terms`, `data-processing-addendum`) at the version in force. One left out is 400
+        `terms_not_accepted`, another version 409 `outdated_version`, both with `documents`; then no firm is created.
       x-permission: firm.create
       requestBody:
         required: true
@@ -2184,12 +2252,17 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Firm' }
         '400':
-          description: "`validation_failed`, `timezone_invalid`"
+          description: "`validation_failed`, `timezone_invalid`, `terms_not_accepted`, `unknown_document`"
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: "`outdated_version`: a document was accepted at another version than the one in force; `documents` names which"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
   /v1/firms/current:
     get:
@@ -2255,6 +2328,70 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/ConflictProblem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/firms/current/acceptances:
+    get:
+      tags: [firm]
+      operationId: listFirmAcceptances
+      summary: What the active firm accepted of its contract, and what is missing (V46)
+      description: |
+        The accountant terms (`accountant-terms`) and the data processing addendum (`data-processing-addendum`, Art. 28 GDPR)
+        with the version in force and the newest acceptance made for the firm. Every member may read it. A firm made before
+        V46 has none: `requiresAcceptance` is true, and nothing is blocked. A firm that accepted an earlier version is asked
+        for a new one only from `appliesOn`: `effectiveDate`, or 30 days after the partners' e-mail when they were told late.
+      x-permission: firm.read
+      responses:
+        '200':
+          description: The documents with the newest acceptance of each
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LegalAcceptances' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: "`not_found` (no active firm in the token)"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+    post:
+      tags: [firm]
+      operationId: acceptForFirm
+      summary: Accept for the active firm (partner, in person; V46)
+      description: |
+        Records the firm, the person, the document, the version and the time; append-only, a version already accepted adds
+        nothing. One or both documents, each at the version in force (`Legal-Version` of `GET /v1/legal/{document}`), also ahead
+        of the day it applies. Only a member who is a partner now (else 403 `partner_only`, also when the token is older than
+        the change of role); a delegated token has no firm (404 `not_found`).
+      x-permission: firm.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LegalAcceptanceRequest' }
+      responses:
+        '200':
+          description: The documents with the newest acceptance of each
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LegalAcceptances' }
+        '400':
+          description: "`validation_failed`, `unknown_document` (`documents` lists the ones to accept)"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: "`not_found` (no active firm in the token)"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '409':
+          description: "`outdated_version`: not the version in force; `documents` names which"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
   /v1/users/me/firms:
     get:
@@ -3973,7 +4110,8 @@ components:
             cannot_invite_self, invitation_not_found, grant_not_found, unknown_permission, permission_missing,
             firm_not_found, member_not_found, absence_not_found, timezone_invalid, role_unknown, if_match_invalid,
             handover_invalid, absence_dates_invalid, cover_invalid, cover_read_only, last_partner, already_member, record_changed,
-            transition_not_allowed (AX04), service_scope_required (internal endpoints).
+            transition_not_allowed (AX04), service_scope_required (internal endpoints), terms_not_accepted,
+            outdated_version, unknown_document (V46, with `documents`).
         detail: { type: string }
         requestId: { type: string }
         errors:
@@ -4237,6 +4375,56 @@ components:
           properties:
             number: { type: string, description: E.164 }
             verifiedAt: { type: [string, 'null'], format: date-time }
+        linkedAccounts:
+          type: array
+          description: V49, linked outside accounts (Google); never a token
+          items:
+            type: object
+            required: [provider, accountId, linkedAt]
+            properties:
+              provider: { type: string, enum: [google] }
+              accountId: { type: string, description: The id the provider gave us for the person }
+              linkedAt: { type: string, format: date-time }
+        accountantProfile:
+          type: [object, 'null']
+          description: V49, the accountant profile (N01); null when there is none
+          required: [status, displayName, registrationNumber, submittedAt, decidedAt, decisionReason]
+          properties:
+            status: { type: string }
+            displayName: { type: string }
+            registrationNumber: { type: [string, 'null'] }
+            submittedAt: { type: string, format: date-time }
+            decidedAt: { type: [string, 'null'], format: date-time }
+            decisionReason: { type: [string, 'null'] }
+        accessGiven:
+          type: array
+          description: V49, the access the person gave to accountants and firms, also ended, newest first (not access they hold)
+          items:
+            type: object
+            required: [id, granteeKind, accountantUserId, firmId, scopes, taxYears, countries, createdAt, expiresAt, status, revokedAt]
+            properties:
+              id: { type: string, format: uuid }
+              granteeKind: { type: string, enum: [accountant, firm] }
+              accountantUserId: { type: string, format: uuid, description: The accountant; for a firm the member who accepted it }
+              firmId: { type: [string, 'null'], format: uuid }
+              scopes: { type: array, items: { type: string } }
+              taxYears: { type: array, items: { type: integer } }
+              countries: { type: array, items: { type: string } }
+              createdAt: { type: string, format: date-time }
+              expiresAt: { type: string, format: date-time }
+              status: { type: string, enum: [active, revoked, expired] }
+              revokedAt: { type: [string, 'null'], format: date-time }
+        acceptances:
+          type: array
+          description: V46, the accountant terms and addendum the person accepted, newest first; `firmId` null for themselves
+          items:
+            type: object
+            required: [document, version, acceptedAt, firmId]
+            properties:
+              document: { type: string }
+              version: { type: string }
+              acceptedAt: { type: string, format: date-time }
+              firmId: { type: [string, 'null'], format: uuid }
     PhoneStatus:
       type: object
       required: [number, verified, verifiedAt, codeExpiresAt]
@@ -4299,6 +4487,11 @@ components:
       properties:
         displayName: { type: string, minLength: 1, maxLength: 120, description: The name clients see }
         registrationNumber: { type: [string, 'null'], maxLength: 40, description: 'Professional registration number (optional)' }
+        acceptances:
+          type: array
+          maxItems: 5
+          description: V46, the accountant terms; needed while no acceptance on record counts
+          items: { $ref: '#/components/schemas/AcceptedDocument' }
     AccountantProfile:
       type: object
       required: [status, displayName, registrationNumber, submittedAt, decidedAt, decisionReason]
@@ -4459,14 +4652,59 @@ components:
         timezone: { type: string, example: Europe/Sofia }
         mailDomain: { type: [string, 'null'], example: firm.example }
         version: { type: integer, minimum: 1, description: Goes back in `If-Match` }
+    AcceptedDocument:
+      type: object
+      required: [document, version]
+      properties:
+        document: { type: string, minLength: 1, maxLength: 40, examples: [accountant-terms, data-processing-addendum] }
+        version: { type: string, minLength: 1, maxLength: 40, description: 'The version shown (`Legal-Version` of `GET /v1/legal/{document}`)' }
+    LegalAcceptanceRequest:
+      type: object
+      required: [acceptances]
+      properties:
+        acceptances:
+          type: array
+          minItems: 1
+          maxItems: 5
+          items: { $ref: '#/components/schemas/AcceptedDocument' }
+    LegalAcceptance:
+      type: object
+      required: [document, currentVersion, effectiveDate, appliesOn, material, changes, acceptedVersion, acceptedAt, acceptedBy, requiresAcceptance]
+      properties:
+        document: { type: string, description: 'Its text is at `GET /v1/legal/{document}`' }
+        currentVersion: { type: string }
+        effectiveDate: { type: [string, 'null'], format: date, description: The day the version in force applies from; null while it is a draft }
+        appliesOn: { type: [string, 'null'], format: date, description: The day it applies to this firm or accountant; null while it is a draft }
+        material: { type: boolean, description: The version in force changes what was agreed }
+        changes:
+          type: object
+          additionalProperties: { type: string }
+          description: What changed, per language (`bg`, `en`); empty while none is written
+        acceptedVersion: { type: [string, 'null'], description: The version accepted last; null when none was }
+        acceptedAt: { type: [string, 'null'], format: date-time }
+        acceptedBy: { type: [string, 'null'], description: Account id of the person who accepted }
+        requiresAcceptance: { type: boolean }
+    LegalAcceptances:
+      type: object
+      required: [requiresAcceptance, documents]
+      properties:
+        requiresAcceptance: { type: boolean, description: True when any of the documents is missing }
+        documents:
+          type: array
+          items: { $ref: '#/components/schemas/LegalAcceptance' }
     FirmCreate:
       type: object
-      required: [name]
+      required: [name, acceptances]
       properties:
         name: { type: string, maxLength: 200 }
         defaultLanguage: { type: string, enum: [bg, en], default: bg }
         timezone: { type: string, maxLength: 60, default: Europe/Sofia }
         mailDomain: { type: string, maxLength: 253, example: firm.example }
+        acceptances:
+          type: array
+          maxItems: 5
+          description: V46, the accountant terms and the data processing addendum, accepted for the firm
+          items: { $ref: '#/components/schemas/AcceptedDocument' }
     FirmPatch:
       type: object
       properties:

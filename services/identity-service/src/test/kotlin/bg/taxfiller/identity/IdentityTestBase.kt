@@ -1,6 +1,7 @@
 package bg.taxfiller.identity
 
 import bg.taxfiller.identity.config.IdentityProperties
+import bg.taxfiller.identity.model.LegalCatalogue
 import bg.taxfiller.identity.repository.AccountTierRepository
 import bg.taxfiller.identity.repository.WorkspaceRepository
 import bg.taxfiller.security.Role
@@ -55,6 +56,8 @@ abstract class IdentityTestBase {
 
     @Autowired lateinit var clock: MutableClock
 
+    @Autowired lateinit var legalCatalogue: LegalCatalogue
+
     /**
      * The context, and so the clock, is shared by many test classes, and several of them move it. Every test starts from the
      * real current instant (so it agrees with the database's now()) and from an empty reset-request counter table (its
@@ -66,6 +69,13 @@ abstract class IdentityTestBase {
         clock.set(java.time.Instant.now())
         jdbc.sql("delete from rate_limit_hit").update()
     }
+
+    /** `acceptances` of a request body (V46): these documents at the version in force. */
+    protected fun accepting(vararg documents: String): List<Map<String, String>> =
+        documents.map { mapOf("document" to it, "version" to legalCatalogue.document(it)!!.version) }
+
+    /** What the creator of a firm accepts for it (V46). */
+    protected fun firmAcceptances() = accepting("accountant-terms", "data-processing-addendum")
 
     protected fun newEmail() = "test-${UUID.randomUUID().toString().take(8)}@example.test"
 

@@ -4,6 +4,7 @@ import bg.taxfiller.identity.dto.AccountTierDto
 import bg.taxfiller.identity.dto.AccountantApplicationDto
 import bg.taxfiller.identity.mapper.AccountantMapper
 import bg.taxfiller.identity.mapper.AdminMapper
+import bg.taxfiller.identity.mapper.LegalAcceptanceMapper
 import bg.taxfiller.identity.service.AccountTierService
 import bg.taxfiller.security.authz.Requires
 import bg.taxfiller.security.authz.ResourceTypes
@@ -35,7 +36,10 @@ class AccountTierController(
     fun upgrade(
         @AuthenticationPrincipal jwt: Jwt,
         @Valid @RequestBody body: AccountantApplicationDto,
-    ): AccountTierDto = mapper.toDto(service.requestUpgrade(admin.self(jwt), mapper.toApplication(body)))
+    ): AccountTierDto {
+        val accepted = LegalAcceptanceMapper.toModel(body.acceptances)
+        return mapper.toDto(service.requestUpgrade(admin.self(jwt), mapper.toApplication(body), accepted))
+    }
 
     @PostMapping("/downgrade")
     @Requires("account.manage", resource = ResourceTypes.SELF)

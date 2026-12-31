@@ -6,20 +6,24 @@ import java.time.Instant
 import java.util.UUID
 
 /**
- * V17: the audit record of an account the inactivity purge deleted. Nobody asked, so the subject is the system itself
- * (identity-service, relationship `service`, bundle `inactivity_purge`), the permission is the one a person's own deletion
+ * V17: the audit record of an account a purge deleted (V49: the unconfirmed one too). Nobody asked, so the subject is the system itself
+ * (identity-service, relationship `service`, bundle `inactivity_purge` or `unconfirmed_account_purge`), the permission is the one a person's own deletion
  * needs (`account.delete`) and the owner is the account, so the deletion shows in that account's access history and in
  * audit-service's trail like any other. Ids only.
  */
 object PurgeAuditMapper {
     const val SERVICE = "identity-service"
-    const val BUNDLE = "inactivity_purge"
+    const val INACTIVITY = "inactivity_purge"
+
+    /** V49: accounts whose address was never confirmed. */
+    const val UNCONFIRMED = "unconfirmed_account_purge"
     const val PERMISSION = "account.delete"
 
     fun deletion(
         decisionId: UUID,
         userId: UUID,
         at: Instant,
+        bundle: String,
     ): DecisionRecord =
         DecisionRecord(
             decisionId = decisionId.toString(),
@@ -28,7 +32,7 @@ object PurgeAuditMapper {
             subject = SERVICE,
             actor = null,
             relationship = "service",
-            bundle = BUNDLE,
+            bundle = bundle,
             permission = PERMISSION,
             resourceType = "account",
             resourceId = userId.toString(),

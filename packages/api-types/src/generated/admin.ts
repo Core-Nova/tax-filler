@@ -239,6 +239,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/users/me/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's support requests and the answers sent to them, for "export my data" (M14, V49)
+         * @description The same shape as `GET /v1/support/requests`, newest first: the person's messages and the answers they got, as from
+         *     Support (never which staff member answered or closed a request). The caller's token `sub` is the only filter. Not
+         *     behind the flag `support.help_center`: stored messages belong in the export also while the help screens are off.
+         *     `Cache-Control: no-store`. Only the count is logged.
+         */
+        get: operations["exportMySupportRequests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/help/articles": {
         parameters: {
             query?: never;
@@ -1103,6 +1126,28 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["Problem"];
+        };
+    };
+    exportMySupportRequests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Requests (an empty list when there are none) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportRequestList"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
         };
     };
     listAdminHelpArticles: {

@@ -1,12 +1,17 @@
 package bg.taxfiller.identity.dto
 
+import jakarta.validation.Valid
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.Size
 
-/** `POST /users/me/accountant-profile`: what the person asks to be verified with. */
+/**
+ * `POST /users/me/accountant-profile`: what the person asks to be verified with. V46: [acceptances] holds the accountant
+ * terms at the version shown; needed the first time, and later only while no acceptance on record counts.
+ */
 data class AccountantApplicationDto(
     @field:NotBlank @field:Size(max = 120) val displayName: String?,
     @field:Size(max = 40) val registrationNumber: String? = null,
+    @field:Valid @field:Size(max = 5) val acceptances: List<AcceptedDocumentDto>? = null,
 )
 
 /** The person's own profile and where its verification stands. */

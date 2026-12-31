@@ -2,6 +2,7 @@ package bg.taxfiller.filing.dto
 
 import com.fasterxml.jackson.databind.JsonNode
 import java.time.Instant
+import java.time.LocalDate
 import java.util.UUID
 
 /** `GET /v1/users/me/export`: every case of the caller with what is stored for it. Personal values are in clear: it is the owner's own copy. */
@@ -27,6 +28,32 @@ data class CaseExportDto(
     val details: ExportDetailsDto?,
     val documents: List<ExportDocumentDto>,
     val computation: ExportComputationDto?,
+    /** `original`, or `corrective` with the filed case and version it corrects (V49). */
+    val kind: String,
+    val originalCaseId: UUID?,
+    val originalVersion: Int?,
+    /** The person's own note when they sent the return back. */
+    val statusNote: String?,
+    /** When the person sent the questionnaire to their firm. */
+    val submittedAt: Instant?,
+    val filedAt: Instant?,
+    /** The person's own note of the day they paid. */
+    val paidOn: LocalDate?,
+    val history: List<ExportHistoryDto>,
+    /** As the person sees them in the app. */
+    val documentRequests: List<DocumentRequestDto>,
+)
+
+/** One change of the case with the values before and after. Who made it is a role, never an id or a name. */
+data class ExportHistoryDto(
+    val seq: Int,
+    val kind: String,
+    val at: Instant,
+    val caseVersion: Int?,
+    val subject: String?,
+    val actorRole: String,
+    val before: JsonNode?,
+    val after: JsonNode?,
 )
 
 data class ExportOutcomeDto(

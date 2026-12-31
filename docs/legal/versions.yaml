@@ -24,6 +24,11 @@
 # email.terms_changed) 14 days before `effective`, and a notice in the app from the same day. Of `privacy` only a material
 # version gets the e-mail. Publish a new version of `terms`, and a material one of `privacy`, at least 14 days ahead.
 #
+# `accountant-terms` and `data-processing-addendum` (V46): a firm accepts both through a partner, an individual accountant the
+# first; without them no firm and no accountant profile is made. A material version is announced by e-mail
+# (accountant_terms_changed, same flag) 30 days before `effective` (accountant terms 1.3) and applies to a firm or an
+# accountant no sooner than 30 days after that e-mail: publish it at least 30 days ahead.
+#
 # `file` is the file name without the language suffix: `<file>.<language>.md` must exist for every language below, or
 # identity-service does not start. `effective: null` while the text is a draft that is not in force yet.
 languages: [bg, en]

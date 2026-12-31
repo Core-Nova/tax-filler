@@ -1,8 +1,13 @@
 package bg.taxfiller.filing
 
+import bg.taxfiller.filing.model.CaseStatus
 import bg.taxfiller.filing.model.DocumentValues
+import bg.taxfiller.filing.model.NewRequestItem
 import bg.taxfiller.filing.model.TaxCase
+import bg.taxfiller.filing.repository.CorrectionRepository
+import bg.taxfiller.filing.repository.DocumentRequestRepository
 import bg.taxfiller.filing.repository.ItemRepository
+import bg.taxfiller.security.Scopes
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldNotContain
 import org.junit.jupiter.api.Test
@@ -15,6 +20,7 @@ import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
 import org.springframework.test.web.servlet.ResultActionsDsl
 import org.springframework.test.web.servlet.get
+import java.time.Instant
 import java.util.UUID
 
 /** M14: `GET /users/me/export` gives the owner their cases, answers, opened details, document values and computation. */
@@ -48,6 +54,10 @@ class AccountExportTest : StatusTestBase() {
     }
 
     @Autowired lateinit var items: ItemRepository
+
+    @Autowired lateinit var requests: DocumentRequestRepository
+
+    @Autowired lateinit var corrections: CorrectionRepository
 
     @Test
     fun `the owner gets cases with answers, decrypted details, document values and the last computation`() {
@@ -93,6 +103,39 @@ class AccountExportTest : StatusTestBase() {
         body["iban"].asText().startsWith("BG") shouldBe true
         body["address"].asText() shouldBe "гр. Примерград, ул. Тестова 1"
         stored.values.forEach { raw shouldNotContain it.toString() }
+    }
+
+    @Test
+    fun `the export has the history with values, the correction link and the document requests, and a change names a role only`() {
+        val owner = user()
+        val accountant = accountant()
+        val case = newCase(owner)
+        val delegate = delegated(owner, accountant, Scopes.CASE_READ, Scopes.CASE_WRITE)
+        putAnswer(case.id, bearer(owner), "a").andExpect { status { isOk() } }
+        putAnswer(case.id, delegate, "b").andExpect { status { isOk() } }
+        val asker = UUID.randomUUID()
+        requests.create(case.id, asker, listOf(NewRequestItem("donation", "The receipt of May")), Instant.parse("2027-01-10T08:00:00Z"))
+        setStatus(case.id, CaseStatus.FILED)
+        val correction = corrections.insert(cases.find(case.id)!!)!!
+
+        val answer = export(bearer(owner)).andExpect { status { isOk() } }.andReturn()
+        val raw = answer.response.getContentAsString(Charsets.UTF_8)
+        val exported = json.readTree(raw)["cases"].associateBy { it["id"].asText() }
+        val original = exported.getValue(case.id.toString())
+        val changes = original["history"].filter { it["kind"].asText() == "answer_set" }
+        changes.map { it["after"].asText() } shouldBe listOf("a", "b")
+        changes.last()["before"].asText() shouldBe "a"
+        changes.map { it["actorRole"].asText() } shouldBe listOf("owner", "delegate")
+        raw shouldNotContain accountant
+        original["kind"].asText() shouldBe "original"
+        val request = original["documentRequests"].single()
+        request["requestedBy"].asText() shouldBe asker.toString()
+        request["items"].single()["note"].asText() shouldBe "The receipt of May"
+
+        val corrective = exported.getValue(correction.toString())
+        corrective["kind"].asText() shouldBe "corrective"
+        corrective["originalCaseId"].asText() shouldBe case.id.toString()
+        corrective["originalVersion"].asInt() shouldBe version(case.id)
     }
 
     @Test

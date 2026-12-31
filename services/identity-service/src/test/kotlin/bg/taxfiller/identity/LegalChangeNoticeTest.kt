@@ -9,6 +9,7 @@ import bg.taxfiller.identity.model.LegalDocument
 import bg.taxfiller.identity.repository.AdminUserRepository
 import bg.taxfiller.identity.repository.ConsentRepository
 import bg.taxfiller.identity.repository.LegalChangeNoticeRepository
+import bg.taxfiller.identity.service.ConsentNoticeAudience
 import bg.taxfiller.identity.service.ConsentService
 import bg.taxfiller.identity.service.LegalChangeNoticeService
 import bg.taxfiller.identity.service.LegalChangeNotifier
@@ -83,7 +84,8 @@ class LegalChangeNoticeTest : IdentityTestBase() {
         clock: MutableClock,
     ): LegalChangeNoticeService {
         val catalogue = ConsentCatalogue { listOf(ConsentPurpose("terms", document.version, true, false, document)) }
-        return LegalChangeNoticeService(notices, catalogue, notifier, transactions, clock, LegalNoticeSettings())
+        val audiences = listOf(ConsentNoticeAudience(catalogue, notices))
+        return LegalChangeNoticeService(notices, audiences, notifier, transactions, clock, LegalNoticeSettings())
     }
 
     private fun on(day: LocalDate) = MutableClock(day.atTime(9, 0).atZone(ZoneId.of("Europe/Sofia")).toInstant())

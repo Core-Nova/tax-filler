@@ -9,4 +9,5 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties
 data class AccountantApplication(
     val displayName: String,
     val registrationNumber: String? = null,
+    val acceptances: List<AcceptedDocument>? = null,
 )

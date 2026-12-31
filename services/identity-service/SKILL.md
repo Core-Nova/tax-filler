@@ -309,7 +309,7 @@ V16); `AccountantMapper`, `AccountantDtos`, model `AccountantProfiles.kt`. Tests
 - **The person** (`account.manage`, in person): `GET /v1/users/me/accountant-profile` (404 `accountant_profile_not_found`
   before the first one); `POST` `{displayName (1-120), registrationNumber? (up to 40)}` creates it or, while `pending` or
   `rejected`, replaces it; every submission is `pending` again and clears the last decision; `verified` or `suspended` is
-  409 `accountant_profile_locked`. No role comes with it. Only what the person typed is stored: no EGN, no documents.
+  409 `accountant_profile_locked`. The first one needs the accountant terms accepted (`acceptances`, V46). No role comes with it. Only what the person typed is stored: no EGN, no documents.
 - **Staff**: `GET /v1/admin/accountants?status=` (`admin.users.read`: SUPPORT, ADMIN; default `pending`, oldest first, 200
   at most; with the account's address). Decisions are `admin.users.roles` (ADMIN), like `PUT .../roles`, because they change
   roles; the decision function adds the second factor, the admin client and no `act`: `approve` (from `pending` or
@@ -599,8 +599,9 @@ Code: `FirmController`, `MyFirmsController`, `MemberController`, `FirmInvitation
 events `OutboxFirmEventRecorder`; wiring `config/FirmConfig.kt`. Tests: `FirmTest`, `FirmInvitationTest`, `FirmDelegationTest`
 (`FirmTestBase`). Settings `taxfiller.identity.firms.*` (`invitation-days` 7, `accept-path`).
 
-- **Create** `POST /v1/firms` (`firm.create`, in person): ACCOUNTANT role (403 `permission_missing`) and a second factor enrolled
-  (403 `second_factor_required`). The caller becomes the `partner` and the firm their active firm. Events `firm.created`, `member.joined`.
+- **Create** `POST /v1/firms` (`firm.create`, in person; `FirmCreationService`): ACCOUNTANT role (403 `permission_missing`), a
+  second factor enrolled (403 `second_factor_required`) and `acceptances` of both accountant documents (V46, "Accountant
+  terms and data processing addendum"). The caller becomes the `partner` and the firm their active firm. Events `firm.created`, `member.joined`.
 - **Active firm** `GET /v1/users/me/firms`, `POST /v1/users/me/active-firm {firmId}` (`account.manage`): only a firm with an active
   membership (404 `firm_not_found`). `AccessTokenClaims` puts `ws` (firm id) and `ws_roles` (role keys) into every access token
   while that membership is active, so a switch or a deactivation shows at the next refresh. The list and the switch also
@@ -860,7 +861,7 @@ Art. 5(1)(e) GDPR (storage limitation; legal review PN12, DPIA G5/G7). Behind th
   and the last refresh of any session (`authorization_session.last_seen_at`).
 - **Never purged** (filtered in SQL, so they never fill a batch; counted in the gauge `taxfiller.identity.inactivity.held`,
   tag `reason`): staff roles (`staff`), active firm members (`firm_member`), owners of a workspace with unclaimed managed
-  clients (`workspace_clients`), accounts without a verified address (`unverified`: nobody can be warned) and accounts
+  clients (`workspace_clients`), accounts without a verified address (`unverified`: nobody can be warned; V49 below) and accounts
   staff locked (`locked`). **Filed returns**: today nothing retains them (legal review PN11: the whole case goes on
   deletion; the duty to keep the documents is the taxpayer's, ДОПК чл. 38), so they hold no account back; the e-mail
   tells the person to download first. If the owner chooses a minimal record (to-do V21), filing-service must keep it on
@@ -878,6 +879,26 @@ Art. 5(1)(e) GDPR (storage limitation; legal review PN12, DPIA G5/G7). Behind th
   fails rolls the account back and the next run tries again.
 - **Metrics**: counter `taxfiller.identity.inactivity.purge` (tag `outcome`: warned, cancelled, deleted, skipped, failed)
   and the held gauge. Logs carry counts and account ids only.
+
+## Accounts never confirmed (V49)
+
+An account whose address was never confirmed may be somebody else's address (review L2-14; Art. 5(1)(e) GDPR). Behind the flag
+`privacy.unconfirmed_purge` (default **off**) it is deleted `unconfirmed-account.period-days` after it was made
+(`IDENTITY_UNCONFIRMED_ACCOUNT_PERIOD_DAYS`, **proposal for the owner: [30]**, at least 2); `batch-size` 100, `interval` PT6H,
+`enabled` (the timer; tests false). No e-mail: the only address is the unconfirmed one. Code: `UnconfirmedAccountPurgeService`
+(wired in `config/UnconfirmedPurgeConfig`, with its job), `UnconfirmedAccountRepository`, `PurgeSteps` (shared with the
+inactivity purge: one transaction with `AccountErasureService`, so `user.deleted`, and an `audit.decision.v1` record, bundle
+`unconfirmed_account_purge`), `PurgeConditions` (shared SQL safeguards). Tests: `UnconfirmedAccountPurgeTest`.
+
+- **Never deleted** (in SQL, checked again under the lock): a confirmed address or a used confirmation link, any sign-in, session
+  or linked Google account, staff roles, locked by staff, any firm membership (also ended), a grant given or held, unclaimed
+  clients in the workspace, an open invitation to the address (firm, portal, client claim, delegation).
+- **A resend** (or a new sign-up with the address) does not restart the period; it keeps the account while the newest link can be
+  used, and an hour more, so a confirmation in the link's last moment is committed first.
+- **Races**: `UserService.register` and `resendVerification` lock the account row. The deletion skips a locked row and checks
+  after locking. A sign-up that waited for the deletion finds the address free and makes a new account; `markVerified`
+  never touches a deleted account.
+- **Metric**: counter `taxfiller.identity.unconfirmed.purge` (tag `outcome`: deleted, skipped, failed). Logs carry counts and ids.
 
 ## Sessions and refresh tokens (D10, D11)
 
@@ -1131,6 +1152,33 @@ the BFF's), no consent screen.
   per run; V16: a late notice names and enforces the later day, the params with `close_link`), `VerificationEmailTest`
   (V15: the accepted versions in the command, none without consent, through the outbox in the transaction), `ConsentTest` (the new fields in the answer).
 
+## Accountant terms and data processing addendum (V46)
+
+A firm is bound by `accountant-terms` and `data-processing-addendum` (Art. 28 GDPR), an individual accountant by the first
+(review L1-15). Code: `FirmAcceptanceController`, `AccountantAcceptanceController` -> `LegalAcceptanceService` ->
+`LegalAcceptanceRepository` (`legal_acceptance`, V30), `LegalAcceptanceMapper`, model `LegalAcceptances.kt`
+(`AcceptanceParty`, `AcceptanceStatus`). Tests `LegalAcceptanceTest`, `AccountantNoticeTest`.
+
+- **Record**: firm id (null: for oneself), person, document, version, time; append-only, the newest row of a document counts. A
+  firm's rows stay when the person deletes the account (the firm's contract; the id then names an empty record); a person's
+  own go with the account.
+- **At creation**: `POST /v1/firms` needs both documents, the first `POST .../accountant-profile` or `.../tier/upgrade` the
+  terms, as `acceptances: [{document, version}]`, in the creating transaction. Left out: 400 `terms_not_accepted`; not the
+  version in force: 409 `outdated_version`; a document that is not the party's: 400 `unknown_document`; each with
+  `documents`. No flag: the rule is the contract. The version in force is the one `GET /v1/legal/{document}` serves, also in
+  the days before its `effective` date and while it is a draft (as for consents).
+- **Afterwards**: `GET|POST /v1/firms/current/acceptances` (`firm.read`; `firm.manage`, partner only, and the membership is read
+  again, so a former partner's token binds nobody) and `GET|POST /v1/users/me/accountant-profile/acceptances`
+  (`account.manage`). A delegated token reaches neither. `requiresAcceptance` is true for firms and profiles older than
+  this rule, and after a material change from the day it applies.
+- **New versions**: `LegalChangeNoticeJob` tells partners and individual accountants (`AccountantNoticeAudience`; an audience is a
+  class in `NoticeAudiences.kt`) with template `accountant_terms_changed`, flag `email.terms_changed`, 30 days before
+  `effective` (`LegalDocument.noticeDays`); told late, the version applies 30 days after the e-mail. For a firm the latest
+  notice to one of its active partners counts. Only material versions, unlike `terms`. The consumer's month (ЗЗП чл. 147б) does
+  not apply.
+- **Nothing is blocked**: no firm or accountant is locked out when an acceptance is missing. A later gate belongs behind a flag of
+  its own, off, reads `requiresAcceptance`, and must leave reading, export, ending the contract and accepting open.
+
 ## Legal documents (V05)
 
 - **Source**: `docs/legal/<file>.<bg|en>.md` and `docs/legal/versions.yaml` (the one place a version and its date in force
@@ -1196,7 +1244,10 @@ signs and verifies with the same keys.
 ## Data export (M14)
 
 `GET /v1/users/me/export` returns the owner's account data: account (id, email, verified, status, roles, times),
-consents, a summary of the signed-in devices (label and times; no session id) and `mfa.enrolled` as yes or no.
+consents, a summary of the signed-in devices (label and times; no session id), the phone number and `mfa.enrolled` as yes or no.
+V49 (`AccountExportRecords`): `linkedAccounts` (Google's id of the person and the time of linking; only here, never on a
+screen), `accountantProfile` (without who decided), `accessGiven` (grants of `delegation_grant` the person gave, also ended;
+grants they hold are their clients' data) and `acceptances` (V46).
 Never the password hash, the second-factor secret, recovery codes or tokens. Owner in person only (`act` gives
 403 `owner_in_person_required`), `Cache-Control: no-store`, one log line with counts. Controller
 `AccountExportController`, service `AccountExportService`, `ConsentRepository`, mapper `ExportMapper`; test

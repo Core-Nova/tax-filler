@@ -4,6 +4,7 @@ package bg.taxfiller.contracts.filing
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties
 import java.time.Instant
+import java.time.LocalDate
 import java.util.UUID
 
 /** `FilingExportCasesItem` of contracts/openapi/filing.yaml: a shape the service answers or accepts. */
@@ -24,4 +25,13 @@ data class FilingExportCasesItem(
     val details: FilingExportCasesItemDetails? = null,
     val documents: List<FilingExportCasesItemDocumentsItem>,
     val computation: FilingExportCasesItemComputation? = null,
+    val kind: String,
+    val originalCaseId: UUID? = null,
+    val originalVersion: Int? = null,
+    val statusNote: String? = null,
+    val submittedAt: Instant? = null,
+    val filedAt: Instant? = null,
+    val paidOn: LocalDate? = null,
+    val history: List<ExportHistoryEntry>,
+    val documentRequests: List<DocumentRequest>,
 )

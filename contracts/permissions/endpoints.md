@@ -175,6 +175,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | GET | `/v1/support/requests` | `account.manage` (in person); only the caller's own requests (owner = token `sub`, in person) | not compared |
 | POST | `/v1/support/requests` | `account.manage` (in person); the request belongs to the token `sub`, in person | not compared |
 | GET | `/v1/support/requests/{id}` | `account.manage` (in person); only the caller's own request (owner = token `sub`, in person) | not compared |
+| GET | `/v1/users/me/export` | `account.export` (in person); only the caller's own requests (owner = token `sub`, in person) | not compared |
 | GET | `/v1/admin/help/articles` | `help.articles.write` | not compared |
 | POST | `/v1/admin/help/articles` | `help.articles.write` | not compared |
 | GET | `/v1/admin/help/articles/{id}` | `help.articles.write` | not compared |
@@ -1060,6 +1061,7 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/v1/cases` | `case.create` + `case.manage` (in person); decided in the service: the taxpayer in person (`case.manage`; a delegated token gets 403 `owner_in_person_required`), or a custodian with a free slot (`case.create`) | @DecidedInService |
 | POST | `/v1/cases/firm-client` | `case.manage` (in person); decided in the service: the taxpayer in person on her own account (a delegated token gets 403 `owner_in_person_required`) | @DecidedInService |
 | GET | `/v1/cases/{id}` | `case.read` | @Requires |
+| DELETE | `/v1/cases/{id}` | `case.manage` (in person); decided in the service: the taxpayer in person | @DecidedInService |
 | POST | `/v1/cases/{id}/transitions` | `case.write`; `awaiting_client_approval` also needs `filing.prepare`; `approved` and the send-back `filing.approve` (in person); `abandoned` `case.manage` (in person); `filed` `filing.submit` (in person, PV20); `ready_for_review` and `awaiting_client_approval` read the missing list (`case.read`) | @Requires |
 | GET | `/v1/cases/{id}/interview` | `case.read` | @Requires |
 | GET | `/v1/cases/{id}/answers` | `case.read` | @Requires |
@@ -1136,6 +1138,8 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | DELETE | `/v1/users/me/sign-in-methods/google` | `account.manage` (in person) | @Requires |
 | GET | `/v1/users/me/accountant-profile` | `account.manage` (in person) | @Requires |
 | POST | `/v1/users/me/accountant-profile` | `account.manage` (in person) | @Requires |
+| GET | `/v1/users/me/accountant-profile/acceptances` | `account.manage` (in person) | @Requires |
+| POST | `/v1/users/me/accountant-profile/acceptances` | `account.manage` (in person) | @Requires |
 | GET | `/v1/users/me/tier` | `account.manage` (in person) | @Requires |
 | POST | `/v1/users/me/tier/upgrade` | `account.manage` (in person) | @Requires |
 | POST | `/v1/users/me/tier/downgrade` | `account.manage` (in person) | @Requires |
@@ -1170,6 +1174,8 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | POST | `/v1/firms` | `firm.create` (in person) | @Requires |
 | GET | `/v1/firms/current` | `firm.read` | @Requires |
 | PATCH | `/v1/firms/current` | `firm.manage` | @Requires |
+| GET | `/v1/firms/current/acceptances` | `firm.read` | @Requires |
+| POST | `/v1/firms/current/acceptances` | `firm.manage` | @Requires |
 | GET | `/v1/users/me/firms` | `account.manage` (in person) | @Requires |
 | POST | `/v1/users/me/active-firm` | `account.manage` (in person) | @Requires |
 | GET | `/v1/workspaces` | `account.manage` (in person) | @Requires |

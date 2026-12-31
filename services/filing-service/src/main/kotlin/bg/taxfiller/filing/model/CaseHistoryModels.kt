@@ -62,6 +62,13 @@ enum class ActorRole(
     companion object {
         fun fromWire(wire: String?): ActorRole? = entries.firstOrNull { it.wire == wire }
 
+        /** The role of a stored entry; one from before the role was recorded (PV19) is told by its [actorId]. */
+        fun ofEntry(
+            stored: ActorRole?,
+            actorId: UUID,
+            taxpayerId: UUID,
+        ): ActorRole = stored ?: if (actorId == taxpayerId) OWNER else DELEGATE
+
         /** The role of the caller of the current request; null principal means no request. */
         fun of(principal: Principal?): ActorRole =
             when {

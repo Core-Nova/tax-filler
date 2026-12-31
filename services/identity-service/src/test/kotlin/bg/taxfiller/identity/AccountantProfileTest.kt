@@ -72,7 +72,7 @@ class AccountantProfileTest : IdentityTestBase() {
         mvc.post("/v1/users/me/accountant-profile") {
             with(self(id))
             contentType = MediaType.APPLICATION_JSON
-            content = json.writeValueAsString(body)
+            content = json.writeValueAsString(mapOf("acceptances" to accepting("accountant-terms")) + body)
         }
 
     private fun decide(

@@ -55,7 +55,7 @@ class UserService(
         val email = rawEmail.trim().lowercase()
         if (!isAcceptablePassword(password, email)) throw WeakPasswordException()
         if (!steps.limiter.tryAcquire(email, clientIp)) return
-        val existing = users.findByEmail(email)
+        val existing = users.findByEmailForUpdate(email)
         if (existing != null) {
             if (origin != null) encoder.encode(password)
             // an unverified account gets a fresh link, within the resend limits; a verified one gets nothing (AF56: the
@@ -85,6 +85,7 @@ class UserService(
     fun verifyEmail(token: String): Boolean {
         val userId = users.consumeToken(sha256(token), PURPOSE_VERIFY) ?: return false
         if (users.markVerified(userId)) events.userVerified(userId)
+        if (users.findById(userId) == null) return false
         // AF56: a sign-up from a firm's page is announced (ids only) in the same transaction
         steps.origins.verified(userId)
         return true
@@ -96,11 +97,17 @@ class UserService(
         return UserProfile(user, users.roles(id), AccountTier.of(users.tier(id)))
     }
 
-    /** At most one link a minute and [MAX_LINKS_PER_DAY] a day per account; over the limit nothing is sent and nothing is said. */
+    /**
+     * At most one link a minute and [MAX_LINKS_PER_DAY] a day per account; over the limit nothing is sent and nothing is said.
+     * V49: the account is locked first, so its deletion as never confirmed cannot come between, and a link sent keeps it
+     * while the link can be used.
+     */
+    @Transactional
     fun resendVerification(
         userId: UUID,
         email: String,
     ) {
+        if (!users.lockUnconfirmed(userId)) return
         val now = clock.instant()
         val lastMinute = users.tokensIssuedSince(userId, PURPOSE_VERIFY, now.minus(Duration.ofMinutes(1)))
         val lastDay = users.tokensIssuedSince(userId, PURPOSE_VERIFY, now.minus(Duration.ofDays(1)))

@@ -53,6 +53,15 @@ class CaseAccessService(
     ): TaxCase = authorizeAs(CaseResources.CASE_STATUS, id, principal, listOf(permission))
 
     /**
+     * V49: the taxpayer in person may delete the case (`case.manage`). A resource type of its own, so the decision record
+     * tells a deletion from a status change; which returns may be deleted is the deletion's own rule.
+     */
+    fun authorizeDeletion(
+        id: UUID,
+        principal: Principal,
+    ): TaxCase = authorizeAs(CaseResources.CASE_DELETION, id, principal, listOf(Permission.CASE_MANAGE))
+
+    /**
      * Checks one more permission for a status change of a case already loaded (send to the client, approve, send back,
      * abandon); as for [authorizeStatusChange] the data lock does not apply.
      */

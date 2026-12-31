@@ -58,11 +58,29 @@ Additive within `exportVersion` 1: new fields may appear; a removed or renamed f
 
 | Section | Service | Holds | Never holds |
 | --- | --- | --- | --- |
-| `identity` | identity-service | account (id, email, verified, status, roles, created, last sign-in), consent history (purpose as `kind`, version, decision, channel, time; D15), signed-in devices (label and times only), `mfa.enrolled` yes or no | password hash, second-factor secret, recovery codes, tokens, session ids, addresses |
-| `filing` | filing-service | every case: year, currency, status, outcome, **answers**, **details opened for the owner** (names, personal number, IBAN, address, phone, email, computation inputs), confirmed document values by document, the last stored computation | other people's cases; ciphertext or key ids |
+| `identity` | identity-service | account (id, email, verified, status, roles, created, last sign-in), consent history (purpose as `kind`, version, decision, channel, time; D15), signed-in devices (label and times only), `mfa.enrolled` yes or no, `phone` (AF21); V49: `linkedAccounts` (Google: its id for the person, time of linking), `accountantProfile` or null, `accessGiven` (grants to accountants and firms, also ended), `acceptances` (accountant terms and addendum, V46) | password hash, second-factor secret, recovery codes, tokens, session ids, addresses; grants the person holds (they are the clients' data); which member of staff decided on the profile |
+| `filing` | filing-service | every case: year, currency, status, outcome, **answers**, **details opened for the owner** (names, personal number, IBAN, address, phone, email, computation inputs), confirmed document values by document, the last stored computation; V49: `kind`, `originalCaseId` and `originalVersion` (corrections), `statusNote`, `submittedAt`, `filedAt`, `paidOn`, `history` (every change with the value before and after) and `documentRequests` (what an accountant asked for, with the note the person sees) | other people's cases; ciphertext or key ids; who made a change beyond the role (`owner`, `delegate`, `staff`, `system`): only `documentRequests[].requestedBy` is an id, the one the app already shows |
 | `documents` | document-service | one entry per document: ids, case, year, status, type, pages, size, content type, times, and a **pre-signed GET link** to the original (valid 15 minutes, `downloadExpiresInSeconds`) | the file bytes inline; extracted values or OCR text (the confirmed values are in `filing`) |
 | `submission` | submission-service | every preparation: ids, year, currency, version, rule pack, status, time, channels, and `pdfLink` | the stored snapshot (the PDF holds the figures) |
+| `support` | admin-service | V49, once the BFF asks for it: `requests`, every support request with the person's message, category, status, times and the answers sent to them | who answered or closed a request (staff ids); there are no internal staff notes in the table |
 | `notifications` | notification-service | the message log of the person: template, language, status, reason, times | the address, the body, provider ids, failure text, anyone else's rows |
+
+### Parts that are still missing (V49)
+
+The privacy notice (section 8) lists what the file lacks; this is where each part comes from and what the fan-out needs. All
+of it is additive within `exportVersion` 1, and every route is `GET /v1/users/me/export` with the person's own token,
+`account.export` in person, `no-store`, a JSON object with 200 also when there is nothing, counts only in the log.
+
+| Part | State | Shape |
+| --- | --- | --- |
+| history, corrections, document requests | served by filing-service in `filing.cases[]` | passes through the BFF unchanged |
+| Google link, accountant profile, access given | served by identity-service in `identity` | passes through the BFF unchanged. filing-service holds no grants |
+| help-request thread | served by admin-service; **the BFF does not ask for it yet** | new part `support`, base URL the BFF's admin-service URL, body `{ "requests": [] }`. The route answers whatever `support.help_center` says |
+| recognised text, page images, unconfirmed values | **not built** in document-service | in each `documents.documents[]`: `recognisedText` (as `DocumentText` of document.yaml, or null), `pages` (`[{ "page": 0, "imageUrl": "...", "downloadExpiresInSeconds": 900 }]`, pre-signed as `downloadUrl`) and `extractedValues` (`[{ "version": 1, "current": true, "docType": "...", "fields": [{ "key", "value", "confidence", "page" }] }]`, kept earlier extractions too; confirmed or not, the confirmed ones stay in `filing`) |
+| paid plans, withdrawals, refunds | **not built** in billing-service | new part `billing`, body `{ "planPurchases": [] }`, each a `PlanPurchase` of billing.yaml (with `withdrawal` and its refund, `earlyStart`, `payment`), all of them and not only the newest 100, whatever `billing.withdrawal` says; never staff ids, nor another holder's rows |
+
+What the BFF then does: add `support` and `billing` to `EXPORT_PARTS` (names, base URLs, `ExportFile`, bff.yaml), each part only
+after the service serves it in every environment, because a part that does not answer 200 fails the whole export (rule 4).
 
 Links in the file:
 
@@ -87,13 +105,14 @@ Links in the file:
 | Piece | Where |
 | --- | --- |
 | BFF route, rate limit, orchestration | `apps/bff/src/routes/account.ts`, `services/accountExport.ts`, `services/accountExportShape.ts`, `clients/account.ts` |
-| identity | `AccountExportController`, `AccountExportService`, `ConsentRepository` |
+| identity | `AccountExportController`, `AccountExportService`, `AccountExportRecords`, `ConsentRepository` |
 | filing | `AccountExportController`, `AccountExportService` (opens details with the field cipher), `ComputationRepository.latest` |
 | document | `docscan/api/export.py` (router), `docscan/services/export.py` (`ExportService`), `Storage.presign_get` |
 | submission | `AccountExportController`, `PreparationExportService`, `PreparationExportRepository` |
+| admin (V49) | `AccountExportController`, `SupportRequestService.export` |
 | notification | `AccountExportController`, `MessageLogExportService`, `MessageLogExportRepository`; the service now verifies bearer tokens (`taxfiller.security.*`), the template preview under `/dev` stays open and exists only in the `dev` and `local` profiles |
 | client | `apps/client/src/features/account` (account and privacy screen, route `/account`) |
-| HTTP shapes | `contracts/openapi/{bff,identity,filing,document,submission}.yaml`, path `/users/me/export` and `/api/v1/account/*` |
+| HTTP shapes | `contracts/openapi/{bff,identity,filing,document,submission,admin}.yaml`, path `/users/me/export` and `/api/v1/account/*` |
 | Tests | each service's `AccountExportTest` (`test_export.py` for document-service), `apps/bff/test/account.test.ts`, `apps/client/test/account.test.tsx`, `packages/e2e/tests/account.spec.ts` |
 
 ## Settings

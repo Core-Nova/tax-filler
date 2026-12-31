@@ -1,6 +1,7 @@
 package bg.taxfiller.identity.service
 
 import bg.taxfiller.identity.mapper.AccountantMapper
+import bg.taxfiller.identity.model.AcceptedDocument
 import bg.taxfiller.identity.model.AccountTier
 import bg.taxfiller.identity.model.AccountantApplication
 import bg.taxfiller.identity.model.AccountantDecisionReason
@@ -43,12 +44,13 @@ class AccountTierService(
         return TierSummary(tier, profiles.find(userId)?.let(mapper::toModel), blockOf(userId, tier))
     }
 
-    /** The upgrade request: the N01 profile submission (pending until staff decide). */
+    /** The upgrade request: the N01 profile submission (pending until staff decide), with the accountant terms accepted (V46). */
     fun requestUpgrade(
         userId: UUID,
         application: AccountantApplication,
+        accepted: List<AcceptedDocument>,
     ): TierSummary {
-        profileService.submit(userId, application)
+        profileService.submit(userId, application, accepted)
         log.info("account tier upgrade requested user={}", userId)
         return summary(userId)
     }

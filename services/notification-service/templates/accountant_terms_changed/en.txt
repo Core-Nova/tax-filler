@@ -1,0 +1,11 @@
+Hello,
+
+from {{date}} a new version of the Tax Filler terms for accountants and accounting firms or of the data processing addendum applies.
+
+Read the new text:
+
+{{link}}
+
+The new version has to be accepted. For a firm only a partner can accept it; an individual accountant accepts it in person. You can accept it before that day too.
+
+If you do not agree, you can end the agreement before the change applies. We refund prepaid fees for the time after it ends. Write to us at the contact address in section 1.1 of the terms.

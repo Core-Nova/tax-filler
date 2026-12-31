@@ -8,12 +8,8 @@ import bg.taxfiller.identity.model.PurgeOutcome
 import bg.taxfiller.identity.repository.AccountErasureRepository
 import bg.taxfiller.identity.repository.InactiveAccountRepository
 import bg.taxfiller.security.authz.DecisionRecorder
-import bg.taxfiller.web.ProblemException
 import org.slf4j.LoggerFactory
-import org.springframework.dao.DataAccessException
 import org.springframework.transaction.PlatformTransactionManager
-import org.springframework.transaction.TransactionException
-import org.springframework.transaction.support.TransactionTemplate
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
@@ -46,7 +42,7 @@ class InactiveAccountPurgeService(
     private val settings: InactivityPurgeSettings,
 ) {
     private val log = LoggerFactory.getLogger(InactiveAccountPurgeService::class.java)
-    private val tx = TransactionTemplate(transactions)
+    private val steps = PurgeSteps(ports.erasureRows, ports.erasure, ports.audit, transactions, PurgeAuditMapper.INACTIVITY)
 
     /** One pass; answers what it did. */
     fun run(): InactivityRun {
@@ -75,7 +71,7 @@ class InactiveAccountPurgeService(
         now: Instant,
     ): Boolean {
         val deleteAfter = settings.deleteAfter(now, account.lastActivity)
-        return attempt(account.userId) {
+        return steps.attempt(account.userId) {
             val claimed = ports.accounts.claimWarning(account.userId, now, deleteAfter)
             if (claimed) ports.notifier.warn(account.userId, account.email, deleteAfter.atZone(ZONE).toLocalDate())
             if (claimed) PurgeOutcome.WARNED else PurgeOutcome.SKIPPED
@@ -86,41 +82,7 @@ class InactiveAccountPurgeService(
     private fun delete(
         userId: UUID,
         now: Instant,
-    ): PurgeOutcome =
-        attempt(userId) {
-            if (!ports.accounts.lockDue(userId, now, settings.cutoff(now))) return@attempt PurgeOutcome.SKIPPED
-            val account = ports.erasureRows.find(userId) ?: return@attempt PurgeOutcome.SKIPPED
-            ports.erasure.erase(account, now)
-            ports.audit.record(PurgeAuditMapper.deletion(UUID.randomUUID(), userId, now))
-            PurgeOutcome.DELETED
-        }
-
-    /** Runs [block] in a transaction of its own; a refusal of the erasure is a skip, a failed write a failure. */
-    private fun attempt(
-        userId: UUID,
-        block: () -> PurgeOutcome,
-    ): PurgeOutcome =
-        try {
-            tx.execute { block() } ?: PurgeOutcome.FAILED
-        } catch (e: ProblemException) {
-            log.info("inactivity purge skipped user={} code={}", userId, e.code)
-            PurgeOutcome.SKIPPED
-        } catch (e: DataAccessException) {
-            failed(userId, e)
-        } catch (e: TransactionException) {
-            failed(userId, e)
-        } catch (e: IllegalStateException) {
-            // a decision record that could not be written (DecisionRecorder throws): nothing is deleted without its audit
-            failed(userId, e)
-        }
-
-    private fun failed(
-        userId: UUID,
-        e: Exception,
-    ): PurgeOutcome {
-        log.warn("inactivity purge step failed user={} error={}", userId, e.javaClass.simpleName)
-        return PurgeOutcome.FAILED
-    }
+    ): PurgeOutcome = steps.delete(userId, now) { ports.accounts.lockDue(userId, now, settings.cutoff(now)) }
 
     private companion object {
         val ZONE: ZoneId = ZoneId.of("Europe/Sofia")

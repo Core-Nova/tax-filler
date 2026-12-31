@@ -90,7 +90,23 @@ export interface paths {
         get: operations["getCase"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * The taxpayer deletes one own draft return for good (V49)
+         * @description Flag `privacy.draft_delete` (targeted on the taxpayer; off: 404 `not_found`). The taxpayer **in person** only: a
+         *     delegated token gets 403 `owner_in_person_required`, another person's or an unknown case is 404 `case_not_found`.
+         *     Allowed in `in_progress`, `ready_for_review`, `prepared`, `awaiting_client_approval` and `abandoned`; in
+         *     `approved`, `filing`, `filed`, `correcting` and `closed` 409 `case_not_deletable` with `detail` `status=<status>`. A
+         *     case a workspace holds is 409 `case_held_by_workspace`. A prepared return can be deleted because it was neither
+         *     approved nor marked filed; the app says first that the prepared copy goes too, and that a return already filed with
+         *     the NRA should be marked filed instead.
+         *
+         *     Removes the case with its answers, details, values, computations, history and document requests (open ones too),
+         *     and records `case.deleted` in the same transaction: document-service then deletes its documents, submission-service
+         *     the prepared copies. Grants are per person and tax year (identity-service) and stay. Nothing can be restored; the
+         *     year can be started again as a new case. Repeating the call is 404 `case_not_found` and announces nothing. The
+         *     decision record (`resourceType` `case.deletion`) is written with the deletion; ids only.
+         */
+        delete: operations["deleteCase"];
         options?: never;
         head?: never;
         patch?: never;
@@ -918,7 +934,9 @@ export interface paths {
         /**
          * Every case of the caller with what is stored for it, for "export my data" (M14)
          * @description Cases with answers, the details opened (decrypted) for the owner, the confirmed document values by
-         *     document, and the last stored computation. Personal values are in clear: it is the owner's own copy.
+         *     document, and the last stored computation; V49: the case history with the values before and after (who made a
+         *     change is a role, never an id), what a correction corrects, and the document requests as the person sees them in
+         *     the app. Grants are identity-service's. Personal values are in clear: it is the owner's own copy.
          *     The caller's token `sub` is the only filter. `Cache-Control: no-store`. Only counts are logged.
          */
         get: operations["exportMyCases"];
@@ -1225,7 +1243,45 @@ export interface components {
                         [key: string]: unknown;
                     };
                 } | null;
+                /** @description `original` or `corrective` (an open enum) */
+                kind: string;
+                /**
+                 * Format: uuid
+                 * @description The filed case a correction corrects
+                 */
+                originalCaseId?: string | null;
+                originalVersion?: number | null;
+                /** @description The note the person wrote when they sent the return back */
+                statusNote?: string | null;
+                /**
+                 * Format: date-time
+                 * @description When the questionnaire went to the firm
+                 */
+                submittedAt?: string | null;
+                /** Format: date-time */
+                filedAt?: string | null;
+                /** Format: date */
+                paidOn?: string | null;
+                /** @description Every change of the case, oldest first */
+                history: components["schemas"]["ExportHistoryEntry"][];
+                documentRequests: components["schemas"]["DocumentRequest"][];
             }[];
+        };
+        ExportHistoryEntry: {
+            seq: number;
+            /** @description As in the case timeline (`GET /v1/cases/{id}/history`) */
+            kind: string;
+            /** Format: date-time */
+            at: string;
+            caseVersion?: number | null;
+            /** @description What changed: a question key, `docType:documentId`, a request id */
+            subject?: string | null;
+            /** @description `owner`, `delegate`, `staff` or `system` (an open enum) */
+            actorRole: string;
+            /** @description The value before the change; null when there was none */
+            before?: unknown;
+            /** @description The value after the change; null when it was removed */
+            after?: unknown;
         };
         Problem: {
             type: string;
@@ -2274,6 +2330,42 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    deleteCase: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The case `version` the caller last saw, e.g. `"7"`. A mismatch is 409 `case_changed`. */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["CaseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
+            /** @description `case_changed` (the `If-Match` version is not the stored one, or is unreadable), `case_not_deletable` or `case_held_by_workspace` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             503: components["responses"]["AuditUnavailable"];
         };
     };

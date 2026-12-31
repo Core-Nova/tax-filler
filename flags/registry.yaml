@@ -130,7 +130,7 @@ flags:
     removeBy: '2027-09-30'
 
   email.terms_changed:
-    description: E-mail 14 days before any new version of the terms, or a material one of the privacy notice, applies (identity-service job, template terms_changed; V07)
+    description: E-mail 14 days before any new version of the terms, or a material one of the privacy notice, applies, and 30 days before a material one of the accountant terms or the data processing addendum (identity-service job, templates terms_changed and accountant_terms_changed; V07, V46)
     owner: identity
     type: boolean
     default: false
@@ -145,12 +145,28 @@ flags:
     client: false
     removeBy: '2027-12-31'
 
+  privacy.unconfirmed_purge:
+    description: Deletes accounts whose e-mail address was not confirmed within the configured period (unconfirmed-account.period-days) through the account deletion path, without a warning e-mail (identity-service job; V49); off until the owner sets the period
+    owner: identity
+    type: boolean
+    default: false
+    client: false
+    removeBy: '2027-12-31'
+
   privacy.draft_purge:
     description: Deletes a taxpayer's own unfinished returns not changed for the configured period (draft.period-days), after a warning e-mail (filing-service job, event case.draft_expiring, template draft_deletion_warning; V17); off until the owner sets the period, nothing is warned or deleted
     owner: filing
     type: boolean
     default: false
     client: false
+    removeBy: '2027-12-31'
+
+  privacy.draft_delete:
+    description: The person deletes one own return that is not approved, filed or closed, with its documents and prepared copies (filing-service DELETE /v1/cases/{id}, V49); off, the route is 404 and the app shows no such action
+    owner: filing
+    type: boolean
+    default: false
+    client: true
     removeBy: '2027-12-31'
 
   cookies.consent_banner:

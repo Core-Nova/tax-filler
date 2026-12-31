@@ -1,5 +1,6 @@
 package bg.taxfiller.identity
 
+import bg.taxfiller.security.Role
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldNotContain
 import org.junit.jupiter.api.Test
@@ -82,6 +83,73 @@ class AccountExportTest : IdentityTestBase() {
         val raw = export(id).andReturn().response.contentAsString
         raw.contains(email) shouldBe true
         raw shouldNotContain otherEmail
+    }
+
+    @Test
+    fun `V49 the export holds the linked Google account, the accountant profile, the access given and the acceptances`() {
+        val (id, _) = createUser(Role.ACCOUNTANT)
+        val (accountant, accountantEmail) = createUser(Role.ACCOUNTANT)
+        val subject = "sub-${UUID.randomUUID()}"
+        jdbc
+            .sql("insert into external_identity (user_id, provider, subject, linked_at) values (?, 'google', ?, now())")
+            .params(id, subject)
+            .update()
+        grant(client = id, accountant = accountant)
+        jdbc
+            .sql(
+                "insert into legal_acceptance (accepted_by, document, version, accepted_at) values (?, 'accountant-terms', 'draft', now())",
+            ).param(id)
+            .update()
+        val raw =
+            export(id)
+                .andExpect {
+                    status { isOk() }
+                    jsonPath("$.linkedAccounts[0].provider") { value("google") }
+                    jsonPath("$.linkedAccounts[0].accountId") { value(subject) }
+                    jsonPath("$.linkedAccounts[0].linkedAt") { exists() }
+                    jsonPath("$.accountantProfile.displayName") { value("Test accountant") }
+                    jsonPath("$.accountantProfile.status") { value("verified") }
+                    jsonPath("$.accountantProfile.decidedBy") { doesNotExist() }
+                    jsonPath("$.accessGiven.length()") { value(1) }
+                    jsonPath("$.accessGiven[0].accountantUserId") { value(accountant.toString()) }
+                    jsonPath("$.accessGiven[0].scopes[0]") { value("case:read") }
+                    jsonPath("$.accessGiven[0].taxYears[0]") { value(2025) }
+                    jsonPath("$.accessGiven[0].status") { value("active") }
+                    jsonPath("$.acceptances[0].document") { value("accountant-terms") }
+                    jsonPath("$.acceptances[0].firmId") { value(null) }
+                }.andReturn()
+                .response.contentAsString
+        raw shouldNotContain accountantEmail
+
+        // access somebody holds is the client's data, not theirs
+        export(accountant).andExpect {
+            jsonPath("$.accessGiven.length()") { value(0) }
+            jsonPath("$.linkedAccounts.length()") { value(0) }
+        }
+    }
+
+    @Test
+    fun `V49 a person without any of them gets empty parts`() {
+        val (id, _) = createUser()
+        export(id).andExpect {
+            status { isOk() }
+            jsonPath("$.linkedAccounts.length()") { value(0) }
+            jsonPath("$.accountantProfile") { value(null) }
+            jsonPath("$.accessGiven.length()") { value(0) }
+            jsonPath("$.acceptances.length()") { value(0) }
+        }
+    }
+
+    private fun grant(
+        client: UUID,
+        accountant: UUID,
+    ) {
+        jdbc
+            .sql(
+                "insert into delegation_grant (id, client_user_id, accountant_user_id, scopes, tax_years, expires_at, status, " +
+                    "created_at) values (?, ?, ?, array['case:read'], array[2025], now() + interval '30 days', 'active', now())",
+            ).params(UUID.randomUUID(), client, accountant)
+            .update()
     }
 
     @Test

@@ -12,7 +12,8 @@ import java.util.UUID
 
 /**
  * V17: the events of the draft purge, written to the outbox in the caller's transaction (a rolled-back claim or deletion
- * announces nothing): `case.draft_expiring` when the owner is warned, `case.deleted` when the return is deleted.
+ * announces nothing): `case.draft_expiring` when the owner is warned, `case.deleted` when the return is deleted
+ * (also by its owner, V49).
  */
 interface DraftEventRecorder {
     fun expiring(
@@ -37,7 +38,7 @@ class OutboxDraftEventRecorder(
         outbox.add(id, CaseEventSubjects.DRAFT_EXPIRING, json.writeValueAsString(payload), clock.instant())
     }
 
-    /** The usage payload, as `case.created` of a personal case (the purge never touches a workspace's case). */
+    /** The usage payload, as `case.created` of a personal case (neither the purge nor its owner deletes a workspace's case). */
     override fun deleted(draft: StaleDraft) {
         val id = UUID.randomUUID()
         val payload = CaseEvent(id, clock.instant(), draft.caseId, draft.taxYear)

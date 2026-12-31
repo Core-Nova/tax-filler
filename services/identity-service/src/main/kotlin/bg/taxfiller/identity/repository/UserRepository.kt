@@ -58,6 +58,27 @@ class UserRepository(
             .optional()
             .orElse(null)
 
+    /**
+     * As [findByEmail], the row locked until the transaction ends (V49): a sign-up with a known address and the deletion of
+     * accounts that were never confirmed wait for each other. When the deletion was first, the address is free: null.
+     */
+    fun findByEmailForUpdate(email: String): UserRecord? =
+        jdbc
+            .sql("select * from app_user where lower(email) = lower(?) and status <> 'deleted' for update")
+            .param(email)
+            .query(::map)
+            .optional()
+            .orElse(null)
+
+    /** Locks an account that still has to confirm its address; false when it is gone or confirmed meanwhile. */
+    fun lockUnconfirmed(id: UUID): Boolean =
+        jdbc
+            .sql("select id from app_user where id = ? and status <> 'deleted' and not email_verified for update")
+            .param(id)
+            .query(UUID::class.java)
+            .optional()
+            .isPresent
+
     fun findById(id: UUID): UserRecord? =
         jdbc
             .sql("select * from app_user where id = ? and status <> 'deleted'")
@@ -94,11 +115,12 @@ class UserRepository(
             .update()
     }
 
-    /** True when this call verified the address, false when it already was. */
+    /** True when this call verified the address, false when it already was, or the account is deleted. */
     fun markVerified(id: UUID): Boolean =
         jdbc
-            .sql("update app_user set email_verified = true, updated_at = now() where id = ? and not email_verified")
-            .param(id)
+            .sql(
+                "update app_user set email_verified = true, updated_at = now() where id = ? and not email_verified and status <> 'deleted'",
+            ).param(id)
             .update() == 1
 
     fun recordFailedLogin(

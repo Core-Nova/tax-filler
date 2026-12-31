@@ -27,6 +27,7 @@ class AccountAndReminderTemplatesTest {
             "return_unfinished" to listOf("link"),
             "deadline_reminder" to listOf("date", "link"),
             "terms_changed" to listOf("date", "link", "close_link"),
+            "accountant_terms_changed" to listOf("date", "link"),
             "account_inactivity_warning" to listOf("date", "link"),
             "draft_deletion_warning" to listOf("date", "link"),
         )
@@ -155,6 +156,26 @@ class AccountAndReminderTemplatesTest {
             it shouldNotContain "before the new version applies"
             it shouldContain "no sooner than one month after this message"
             it shouldNotContain "from that day we will ask"
+        }
+    }
+
+    @Test
+    fun `V46 the accountant notice is transactional, names both documents and the way out before the day, not the consumer's month`() {
+        RealTemplates.repository.find("accountant_terms_changed")!!.category shouldBe EmailCategory.TRANSACTIONAL
+        TemplateLocale.entries.forEach { render("accountant_terms_changed", it).text shouldContain "16.11.2026" }
+        render("accountant_terms_changed", TemplateLocale.BG).text.let {
+            it shouldContain "условията за счетоводители и счетоводни кантори"
+            it shouldContain "споразумението за обработване на данни"
+            it shouldContain "можете да прекратите договора, преди промяната да започне да се прилага"
+            it shouldContain "само съдружник"
+            it shouldNotContain "един месец"
+        }
+        render("accountant_terms_changed", TemplateLocale.EN).text.let {
+            it shouldContain "terms for accountants and accounting firms"
+            it shouldContain "data processing addendum"
+            it shouldContain "end the agreement before the change applies"
+            it shouldContain "only a partner"
+            it shouldNotContain "one month"
         }
     }
 

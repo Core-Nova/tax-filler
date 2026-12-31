@@ -89,6 +89,10 @@ check. Migration `V4__help_support.sql` (`help_article`, `support_request`, `sup
   data". A missing request is 404 `request_not_found` before the handler. Staff are stored as the token's audit actor.
 - Messages and replies are personal data: never logged (log lines hold ids, the category, the actor id and counts); they
   are not encrypted at rest (the service has no field encryption).
+- Export (M14, V49): `GET /v1/users/me/export` (`account.export`, in person; `AccountExportController`,
+  `SupportRequestService.export`) gives the caller's own requests with the answers in the shape of `/v1/support/requests`:
+  never a staff id. Not behind the flag, because stored messages are the person's either way; the log line holds the count.
+  Flow: [contracts/events/export.md](../../contracts/events/export.md). Test: `AccountExportTest.kt`.
 - Erasure (M14): the durable consumer `admin-service-user-deleted` on `user.deleted` (IDENTITY; `UserDeletedConsumer`,
   `ConsumerRunner` of libs/messaging, on while `taxfiller.admin.nats.enabled`) deletes the person's requests; the replies
   go with them (`on delete cascade`). Idempotent, acknowledged after the commit. In the same transaction the first

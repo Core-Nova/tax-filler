@@ -204,6 +204,40 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/AuditUnavailable' }
+    delete:
+      tags: [cases]
+      operationId: deleteCase
+      summary: The taxpayer deletes one own draft return for good (V49)
+      description: |
+        Flag `privacy.draft_delete` (targeted on the taxpayer; off: 404 `not_found`). The taxpayer **in person** only: a
+        delegated token gets 403 `owner_in_person_required`, another person's or an unknown case is 404 `case_not_found`.
+        Allowed in `in_progress`, `ready_for_review`, `prepared`, `awaiting_client_approval` and `abandoned`; in
+        `approved`, `filing`, `filed`, `correcting` and `closed` 409 `case_not_deletable` with `detail` `status=<status>`. A
+        case a workspace holds is 409 `case_held_by_workspace`. A prepared return can be deleted because it was neither
+        approved nor marked filed; the app says first that the prepared copy goes too, and that a return already filed with
+        the NRA should be marked filed instead.
+
+        Removes the case with its answers, details, values, computations, history and document requests (open ones too),
+        and records `case.deleted` in the same transaction: document-service then deletes its documents, submission-service
+        the prepared copies. Grants are per person and tax year (identity-service) and stay. Nothing can be restored; the
+        year can be started again as a new case. Repeating the call is 404 `case_not_found` and announces nothing. The
+        decision record (`resourceType` `case.deletion`) is written with the deletion; ids only.
+      x-permission: case.manage
+      x-permission-note: 'decided in the service: the taxpayer in person'
+      parameters:
+        - { $ref: '#/components/parameters/CaseId' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409':
+          description: "`case_changed` (the `If-Match` version is not the stored one, or is unreadable), `case_not_deletable` or `case_held_by_workspace`"
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /v1/cases/{id}/transitions:
     post:
       tags: [cases]
@@ -1317,7 +1351,9 @@ paths:
       summary: Every case of the caller with what is stored for it, for "export my data" (M14)
       description: |
         Cases with answers, the details opened (decrypted) for the owner, the confirmed document values by
-        document, and the last stored computation. Personal values are in clear: it is the owner's own copy.
+        document, and the last stored computation; V49: the case history with the values before and after (who made a
+        change is a role, never an id), what a correction corrects, and the document requests as the person sees them in
+        the app. Grants are identity-service's. Personal values are in clear: it is the owner's own copy.
         The caller's token `sub` is the only filter. `Cache-Control: no-store`. Only counts are logged.
       x-permission: account.export
       responses:
@@ -1642,7 +1678,7 @@ components:
           type: array
           items:
             type: object
-            required: [id, taxYear, currency, status, version, createdAt, updatedAt, answers, documents]
+            required: [id, taxYear, currency, status, version, createdAt, updatedAt, answers, documents, kind, history, documentRequests]
             properties:
               id: { type: string, format: uuid }
               taxYear: { type: integer }
@@ -1694,6 +1730,30 @@ components:
                   rulePackVersion: { type: string }
                   computedAt: { type: string, format: date-time }
                   result: { type: object, additionalProperties: true }
+              kind: { type: string, description: '`original` or `corrective` (an open enum)' }
+              originalCaseId: { type: [string, 'null'], format: uuid, description: The filed case a correction corrects }
+              originalVersion: { type: [integer, 'null'] }
+              statusNote: { type: [string, 'null'], description: The note the person wrote when they sent the return back }
+              submittedAt: { type: [string, 'null'], format: date-time, description: When the questionnaire went to the firm }
+              filedAt: { type: [string, 'null'], format: date-time }
+              paidOn: { type: [string, 'null'], format: date }
+              history:
+                type: array
+                description: Every change of the case, oldest first
+                items: { $ref: '#/components/schemas/ExportHistoryEntry' }
+              documentRequests: { type: array, items: { $ref: '#/components/schemas/DocumentRequest' } }
+    ExportHistoryEntry:
+      type: object
+      required: [seq, kind, at, actorRole]
+      properties:
+        seq: { type: integer }
+        kind: { type: string, description: 'As in the case timeline (`GET /v1/cases/{id}/history`)' }
+        at: { type: string, format: date-time }
+        caseVersion: { type: [integer, 'null'] }
+        subject: { type: [string, 'null'], description: 'What changed: a question key, `docType:documentId`, a request id' }
+        actorRole: { type: string, description: '`owner`, `delegate`, `staff` or `system` (an open enum)' }
+        before: { description: The value before the change; null when there was none }
+        after: { description: The value after the change; null when it was removed }
     Problem:
       type: object
       required: [type, title, status, code]

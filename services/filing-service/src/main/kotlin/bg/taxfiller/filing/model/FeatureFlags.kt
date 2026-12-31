@@ -42,6 +42,9 @@ interface FeatureFlags {
          */
         const val DRAFT_PURGE = "privacy.draft_purge"
 
+        /** V49: `DELETE /v1/cases/{id}`, the taxpayer deletes one draft. Targeting key: the taxpayer. Off (default): 404. */
+        const val DRAFT_DELETE = "privacy.draft_delete"
+
         /**
          * V40: a return moved to `prepared` is told to billing-service, which marks the taxpayer's paid plans that cover
          * it performed in full (after an early start that ends the right of withdrawal, ЗЗП чл. 57, т. 1 `[verify]`).

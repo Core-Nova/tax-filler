@@ -52,6 +52,8 @@ open KEK-rotation point: "Signing keys" in [SKILL.md](SKILL.md). Defaults are de
 Inactivity purge (V17, flag `privacy.inactivity_purge`, off): `IDENTITY_INACTIVE_ACCOUNT_PERIOD_DAYS` and
 `IDENTITY_INACTIVE_ACCOUNT_WARNING_DAYS` (proposals [730] and [30], not decided), `IDENTITY_INACTIVE_ACCOUNT_ENABLED` (the
 timer); see "Inactivity purge" in [SKILL.md](SKILL.md).
+Accounts never confirmed (V49, flag `privacy.unconfirmed_purge`, off): `IDENTITY_UNCONFIRMED_ACCOUNT_PERIOD_DAYS` (proposal
+[30], not decided), `IDENTITY_UNCONFIRMED_ACCOUNT_ENABLED` (the timer); see "Accounts never confirmed" in [SKILL.md](SKILL.md).
 
 ## Quality gates
 

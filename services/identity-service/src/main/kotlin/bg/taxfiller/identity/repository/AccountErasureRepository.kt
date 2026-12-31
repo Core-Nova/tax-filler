@@ -71,6 +71,8 @@ class AccountErasureRepository(
     fun deleteDependents(id: UUID) {
         jdbc.sql("delete from taxpayer where kind = 'self' and owner_user_id = ?").param(id).update()
         jdbc.sql("delete from workspace where kind = 'solo' and created_by = ?").param(id).update()
+        // V46: what the person accepted for themselves; an acceptance for a firm is the firm's contract and stays with it
+        jdbc.sql("delete from legal_acceptance where accepted_by = ? and firm_id is null").param(id).update()
         DEPENDENT_TABLES.forEach { table -> jdbc.sql("delete from $table where user_id = ?").param(id).update() }
     }
 

@@ -11,4 +11,5 @@ data class FirmCreate(
     val defaultLanguage: String? = null,
     val timezone: String? = null,
     val mailDomain: String? = null,
+    val acceptances: List<AcceptedDocument>,
 )

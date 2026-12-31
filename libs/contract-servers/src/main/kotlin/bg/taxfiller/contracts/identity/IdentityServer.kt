@@ -45,6 +45,14 @@ import java.util.UUID
 //   GET /actuator/health/liveness (healthLive): outside /v1 (framework or @Unversioned)
 //   GET /version (version): outside /v1 (framework or @Unversioned)
 
+/** `POST /v1/users/me/accountant-profile/acceptances` of identity-service (`acceptAsAccountant`). */
+interface AcceptAsAccountantEndpoint {
+    @PostMapping("/users/me/accountant-profile/acceptances")
+    fun acceptAsAccountant(
+        @RequestBody request: LegalAcceptanceRequest,
+    ): LegalAcceptances
+}
+
 /** `POST /v1/client-claims/accept` of identity-service (`acceptClientClaim`). */
 interface AcceptClientClaimEndpoint {
     @PostMapping("/client-claims/accept")
@@ -70,6 +78,14 @@ interface AcceptDelegationInvitationEndpoint {
     fun acceptDelegationInvitation(
         @RequestBody request: AcceptDelegationInvitationRequest,
     ): Grant
+}
+
+/** `POST /v1/firms/current/acceptances` of identity-service (`acceptForFirm`). */
+interface AcceptForFirmEndpoint {
+    @PostMapping("/firms/current/acceptances")
+    fun acceptForFirm(
+        @RequestBody request: LegalAcceptanceRequest,
+    ): LegalAcceptances
 }
 
 /** `POST /v1/invites/accept` of identity-service (`acceptInvite`). */
@@ -439,6 +455,12 @@ interface ListApprovalLinksEndpoint {
     ): ApprovalLinks
 }
 
+/** `GET /v1/firms/current/acceptances` of identity-service (`listFirmAcceptances`). */
+interface ListFirmAcceptancesEndpoint {
+    @GetMapping("/firms/current/acceptances")
+    fun listFirmAcceptances(): LegalAcceptances
+}
+
 /** `GET /v1/invites` of identity-service (`listInvites`). */
 interface ListInvitesEndpoint {
     @GetMapping("/invites")
@@ -463,6 +485,12 @@ interface ListManagedClientsEndpoint {
 interface ListMembersEndpoint {
     @GetMapping("/members")
     fun listMembers(): MemberPage
+}
+
+/** `GET /v1/users/me/accountant-profile/acceptances` of identity-service (`listMyAccountantAcceptances`). */
+interface ListMyAccountantAcceptancesEndpoint {
+    @GetMapping("/users/me/accountant-profile/acceptances")
+    fun listMyAccountantAcceptances(): LegalAcceptances
 }
 
 /** `GET /v1/admin/break-glass/mine` of identity-service (`listMyBreakGlass`). */

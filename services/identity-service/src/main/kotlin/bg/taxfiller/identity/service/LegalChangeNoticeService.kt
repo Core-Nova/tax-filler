@@ -1,8 +1,7 @@
 package bg.taxfiller.identity.service
 
 import bg.taxfiller.identity.entity.NoticeRecipientEntity
-import bg.taxfiller.identity.model.ConsentCatalogue
-import bg.taxfiller.identity.model.ConsentPurpose
+import bg.taxfiller.identity.model.LegalDocument
 import bg.taxfiller.identity.model.NoticePeriod
 import bg.taxfiller.identity.repository.LegalChangeNoticeRepository
 import org.slf4j.LoggerFactory
@@ -25,7 +24,9 @@ data class LegalNoticeSettings(
 /**
  * V07: tells every account by e-mail, [LegalNoticeSettings.leadDays] days before, that a new version of a
  * required legal document applies from its date: every version of the terms, a material one of the privacy notice
- * ([bg.taxfiller.identity.model.LegalDocument.announced]). Runs from the first day of that window up to the
+ * ([bg.taxfiller.identity.model.LegalDocument.announced]). V46: firms' partners and individual accountants are told the
+ * same way about a material version of their documents, 30 days before ([LegalDocument.noticeDays]); who is told about
+ * what is an [NoticeAudience]. Runs from the first day of that window up to the
  * day itself (a version published late is announced at once, and V16: then applies to the account 14 days after its
  * e-mail, the day the e-mail names, see [NoticePeriod]). Each account is told once per document and version: the
  * claim (`legal_change_notice`) and the publish share one transaction; a publish that fails rolls the claim back and ends
@@ -34,7 +35,7 @@ data class LegalNoticeSettings(
 @Service
 class LegalChangeNoticeService(
     private val notices: LegalChangeNoticeRepository,
-    private val catalogue: ConsentCatalogue,
+    private val audiences: List<NoticeAudience>,
     private val notifier: LegalChangeNotifier,
     transactions: PlatformTransactionManager,
     private val clock: Clock,
@@ -46,26 +47,27 @@ class LegalChangeNoticeService(
     /** Sends what is due today; answers how many accounts were told. */
     fun sendDue(): Int {
         val today = clock.instant().atZone(ZONE).toLocalDate()
-        return catalogue.purposes().filter { announced(it, today) }.sumOf { notifyAll(it) }
+        return audiences.sumOf { audience -> audience.documents().filter { announced(it, today) }.sumOf { notifyAll(audience, it) } }
     }
 
-    /** A required purpose whose document has a version to announce with a date, and today is in the notice window. */
+    /** A document with a version to announce and a date, and today is in the notice window. */
     private fun announced(
-        purpose: ConsentPurpose,
+        document: LegalDocument,
         today: LocalDate,
     ): Boolean {
-        val document = purpose.document ?: return false
         val effective = document.effective ?: return false
-        val opens = effective.minusDays(settings.leadDays)
-        return purpose.required && document.announced && !today.isBefore(opens) && !today.isAfter(effective)
+        val opens = effective.minusDays(maxOf(settings.leadDays, document.noticeDays))
+        return document.announced && !today.isBefore(opens) && !today.isAfter(effective)
     }
 
-    private fun notifyAll(purpose: ConsentPurpose): Int {
-        val document = purpose.document ?: return 0
+    private fun notifyAll(
+        audience: NoticeAudience,
+        document: LegalDocument,
+    ): Int {
         var told = 0
         while (true) {
-            val batch = notices.due(purpose.key, document.key, document.version, settings.batchSize)
-            val sent = batch.count { notifyOne(it, purpose) }
+            val batch = audience.due(document, settings.batchSize)
+            val sent = batch.count { notifyOne(it, document) }
             told += sent
             if (sent < batch.size || batch.size < settings.batchSize) break
         }
@@ -76,13 +78,12 @@ class LegalChangeNoticeService(
     /** Claims and publishes for one account in one transaction; false when it was claimed elsewhere or the publish failed. */
     private fun notifyOne(
         recipient: NoticeRecipientEntity,
-        purpose: ConsentPurpose,
+        document: LegalDocument,
     ): Boolean {
-        val document = purpose.document ?: return false
         val effective = document.effective ?: return false
         val now = clock.instant()
-        // V16: never less than 14 days' notice; an account told late is told (and asked) the later day
-        val appliesOn = NoticePeriod.appliesOn(effective, now.atZone(ZONE).toLocalDate())
+        // V16: never less than the document's notice (14 days, V46: 30); an account told late is told (and asked) the later day
+        val appliesOn = NoticePeriod.appliesOn(effective, now.atZone(ZONE).toLocalDate(), document.noticeDays)
         return try {
             tx.execute {
                 val claimed = notices.claim(recipient.userId, document.key, document.version, now)

@@ -110,7 +110,7 @@ class DraftPurgeRepository(
             .orElse(null)
 
     /**
-     * Deletes the return: answers, proposals, items, details, computations, history, requests and its warning go with it
+     * Deletes the return (the purge, or its owner, V49): answers, proposals, items, details, computations, history, requests and its warning go with it
      * (`on delete cascade`, as the account erasure relies on); its reminder claims too.
      */
     fun deleteCase(caseId: UUID): Boolean {

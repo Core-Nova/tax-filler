@@ -1,6 +1,7 @@
 package bg.taxfiller.identity.service
 
 import bg.taxfiller.identity.mapper.AccountantMapper
+import bg.taxfiller.identity.model.AcceptedDocument
 import bg.taxfiller.identity.model.AccountantApplication
 import bg.taxfiller.identity.model.AccountantDecisionReason
 import bg.taxfiller.identity.model.AccountantProfile
@@ -23,12 +24,14 @@ interface AccountantVerification {
  * A person's own accountant profile (N01): they submit a display name and an optional registration number, and change
  * them while the profile waits or after a rejection; each submission puts it back in the staff queue as pending. A
  * verified or suspended profile is decided by staff only (409 `accountant_profile_locked`), except one the person
- * suspended themselves by going back to a personal account (AC02): sending it again is a new upgrade request.
+ * suspended themselves by going back to a personal account (AC02): sending it again is a new upgrade request. The first
+ * submission needs the accountant terms accepted at the version in force (V46), recorded in the same transaction.
  */
 @Service
 class AccountantProfileService(
     private val profiles: AccountantProfileRepository,
     private val mapper: AccountantMapper,
+    private val acceptances: LegalAcceptanceService,
     private val clock: Clock,
 ) : AccountantVerification {
     private val log = LoggerFactory.getLogger(AccountantProfileService::class.java)
@@ -41,9 +44,11 @@ class AccountantProfileService(
     fun submit(
         userId: UUID,
         application: AccountantApplication,
+        accepted: List<AcceptedDocument>,
     ): AccountantProfile {
         val current = profiles.findForUpdate(userId)?.let(mapper::toModel)
         if (current != null && !editable(current)) throw ConflictException("accountant_profile_locked")
+        acceptances.acceptWithProfile(userId, accepted)
         profiles.submit(userId, application.displayName, application.registrationNumber, clock.instant())
         log.info("accountant profile submitted user={} resubmission={}", userId, current != null)
         return get(userId)

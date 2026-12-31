@@ -31,8 +31,16 @@ enum class CaseStatus(
      */
     val neverFiled: Boolean get() = this in NEVER_FILED
 
+    /**
+     * V49: the taxpayer may delete the return on their own. A prepared one too: nobody approved or filed it as far as the
+     * product knows, and the person decides about their own copy (the draft purge, which nobody asks for, leaves it alone).
+     */
+    val deletable: Boolean get() = this in DELETABLE
+
     companion object {
         private val NEVER_FILED = setOf(IN_PROGRESS, READY_FOR_REVIEW, PREPARED, AWAITING_CLIENT_APPROVAL, APPROVED, ABANDONED)
+
+        private val DELETABLE = setOf(IN_PROGRESS, READY_FOR_REVIEW, PREPARED, AWAITING_CLIENT_APPROVAL, ABANDONED)
 
         fun fromWire(value: String?): CaseStatus? = entries.firstOrNull { it.wire == value }
     }

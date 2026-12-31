@@ -64,6 +64,13 @@ class SupportRequestService(
         return mapper.toRequest(found, reader.replies(listOf(found.id)))
     }
 
+    /** M14: everything [own] lists, for the person's data export; the log line holds the count only. */
+    fun export(principal: Principal): List<SupportRequest> {
+        val requests = own(principal)
+        log.info("data exported user={} support requests={}", principal.subject, requests.size)
+        return requests
+    }
+
     companion object {
         /** A person may have this many requests that are not closed; one more is refused (409). */
         const val MAX_NOT_CLOSED = 5

@@ -419,7 +419,7 @@ the accountant may have the same case open.
 
 Consumes: `document.extracted`, `practice.portal.access_changed.v1` (AF57, durable `filing-practice-portal-access`), `filing.recorded` (planned), `identity.grant.revoked.v1` (PV11, see below),
 `user.deleted`, `user.consent_decided` (V13, "Health data consent" below).
-Publishes (outbox, I15): `case.created` (with `workspaceId` and `taxpayerId` for a workspace's case, AC06), `case.draft_expiring` and `case.deleted` (V17, the draft purge), `case.health_data_erased` ("Health data consent" below), `case.status_changed`, `case.data_accessed` (for audit; deprecated since PV08,
+Publishes (outbox, I15): `case.created` (with `workspaceId` and `taxpayerId` for a workspace's case, AC06), `case.draft_expiring` and `case.deleted` (V17, the draft purge; V49, its owner's deletion), `case.health_data_erased` ("Health data consent" below), `case.status_changed`, `case.data_accessed` (for audit; deprecated since PV08,
 still written), `user.erasure_completed`, and `audit.decision.v1` (PV08: every access decision, written by libs/web's
 `PermissionGuard` through `OutboxDecisionRecorder` on this outbox; a missing case is recorded as `not_found` by
 `CaseAccessService`; the relay's publisher also makes sure of the `AUDIT` stream; see
@@ -808,7 +808,9 @@ differs). Once-per-case events use the markers `first_answer_event_at` / `docume
 
 `GET /v1/users/me/export` returns every case of the caller: answers, the details **opened** (decrypted with the
 field cipher, for the owner), the confirmed document values by document and the last stored computation
-(`ComputationRepository.latest`). Owner in person only: a delegate is refused with 403
+(`ComputationRepository.latest`); V49 (`CaseTrail`): the case history with values before and after (the actor as a role,
+never an id), the link of a correction, the person's own notes and times, and the document requests as the app shows them
+(with `requestedBy`). Grants are identity-service's. Owner in person only: a delegate is refused with 403
 `owner_in_person_required`, whatever scopes the grant has. `no-store`; the log line holds counts only. Controller
 `AccountExportController`, service `AccountExportService`, mapper `ExportMapper`; test `AccountExportTest`.
 Flow and file: [contracts/events/export.md](../../contracts/events/export.md).
@@ -851,6 +853,23 @@ Test: `DraftPurgeTest` (own clock per run, in the year 2000, so other tests' cas
   prepared before the return was reopened or given up.
 - **Metrics**: counter `taxfiller.filing.draft.purge` (tag `outcome`: warned, cancelled, deleted, skipped, failed). Logs
   carry counts and ids only.
+
+### The owner deletes one draft (V49)
+
+`DELETE /v1/cases/{id}` (Art. 17(1) GDPR), flag `privacy.draft_delete` (default off: 404 `not_found`). `CaseDeletionController`
+calls `DraftDeletionService`, on the purge's path: `DraftPurgeRepository.deleteCase` and `case.deleted` in one transaction,
+so document-service and submission-service delete the documents and prepared copies. Tests: `DraftDeletionTest`.
+
+- **Who**: the taxpayer in person (`case.manage`); a delegate gets 403 `owner_in_person_required`, anybody else 404 as for
+  an unknown case. Decided in the service, inside the transaction, with the resource type `case.deletion`: the allow record
+  (`audit.decision.v1`, ids only) exists only when the deletion does. The case history goes with the case.
+- **What**: `CaseStatus.deletable`: `in_progress`, `ready_for_review`, `prepared`, `awaiting_client_approval`, `abandoned`;
+  anything else 409 `case_not_deletable`. `prepared` is included, unlike in the purge: there nobody asks, here the person
+  decides about their own copy (the client warns first). A workspace's case is 409 `case_held_by_workspace` (the firm's data).
+- **Concurrency**: the row is locked, `If-Match` compared (stale or unreadable: 409 `case_changed`), the status read again.
+  A second call is 404 and writes no event.
+- **Goes with it**: document requests, open ones too (the accountant then gets 404 for the case; no message is sent), and an
+  unsent `plan_performance_due` row. **Stays**: grants (per person and year), the filed return a deleted correction was for.
 
 ### Deadline reminders (O07)
 

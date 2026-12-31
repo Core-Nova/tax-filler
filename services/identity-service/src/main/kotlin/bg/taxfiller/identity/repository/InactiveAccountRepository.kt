@@ -134,14 +134,11 @@ class InactiveAccountRepository(
                 "(select max(s.last_seen_at) from authorization_session s " +
                 "join oauth2_authorization a on a.id = s.authorization_id where a.principal_name = u.id::text))"
 
-        const val STAFF =
-            "exists (select 1 from role_assignment r where r.user_id = u.id and r.role in ('SUPPORT', 'ADMIN', 'ANALYST'))"
+        const val STAFF = PurgeConditions.STAFF
 
         const val FIRM_MEMBER = "exists (select 1 from membership m where m.user_id = u.id and m.status = 'active')"
 
-        const val WORKSPACE_CLIENTS =
-            "exists (select 1 from taxpayer t join workspace_member wm on wm.workspace_id = t.workspace_id " +
-                "where wm.user_id = u.id and wm.role = 'owner' and t.kind = 'managed')"
+        const val WORKSPACE_CLIENTS = PurgeConditions.WORKSPACE_CLIENTS
 
         /** An account the purge may warn and delete. */
         const val ELIGIBLE =
