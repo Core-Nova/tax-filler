@@ -6,3 +6,5 @@ export { HealthConsentStep } from './components/HealthConsentStep';
 export { useHealthConsent } from './hooks/useHealthConsent';
 export { useConsentLagRetry } from './hooks/useConsentLagRetry';
 export { HEALTH_CONSENT_REQUIRED } from './model/healthConsent';
+// G17: the password again for a change that needs a recent sign-in
+export { REAUTHENTICATION_REQUIRED, useReauthentication } from './hooks/useReauthentication';

@@ -17,6 +17,8 @@ import { FirmLiveProvider } from '../hooks/FirmLive';
 import { FirmProvider, useFirm, useHttpFirmApi } from '../hooks/FirmProvider';
 import { useCopy } from '../../../i18n/useCopy';
 import { useFirmAccess } from '../hooks/useFirmAccess';
+import { useMembershipWatch } from '../hooks/useMembershipWatch';
+import { markWorkspaceGone } from '../../workspace';
 import { useUpdates } from '../hooks/useUpdates';
 import { FirmTermsNotice } from './FirmTermsNotice';
 import { RunningTimerBar } from './RunningTimerBar';
@@ -62,6 +64,7 @@ export const HIDDEN_TABS = [
   ['notifications', 'firm.notif.title'],
   ['access-log', 'firm.log.title'],
   ['offboarding', 'firm.off.title'],
+  ['erasure', 'firm.erasure.title.firm'],
   ['hand-back', 'firm.handBack.title'],
   ['availability', 'firm.avail.title'],
   ['workflows', 'firm.wf.title'],
@@ -174,6 +177,7 @@ function FirmBody() {
   const { width } = useWindowDimensions();
   const flagOn = useFlag('firm.workspace_frame');
   const framed = flagOn && showsSidebar(width, Platform.OS, breakpoints.desktop);
+  useMembershipWatch(pathname);
   const params = useGlobalSearchParams<{ record?: string; updates?: string; for?: string }>();
   // one tree at every width: turning a tablet keeps the open screens and what was typed in them
   return (
@@ -201,7 +205,12 @@ export function FirmShell() {
   const copyOf = useCopy();
   const api = useHttpFirmApi();
   const access = useFirmAccess(api);
-  if (access.status === 'none') return <Redirect href="/" />;
+  const none = access.status === 'none';
+  useEffect(() => {
+    // opened a firm address without a workspace (deleted, removed, or never a member): say so on the start page
+    if (none) markWorkspaceGone();
+  }, [none]);
+  if (none) return <Redirect href="/" />;
   if (access.status === 'error') {
     return (
       <Screen

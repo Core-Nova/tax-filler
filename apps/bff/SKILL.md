@@ -1203,3 +1203,15 @@ note is never a `pay` to-do. Refusals come back unchanged. Tests: `firmParts.tes
   configuration, so no number is written here or in the app). The relay keeps the body of any 4xx that has a string `code`,
   so nothing is stripped and no BFF rate-limit answer replaces it; no `Retry-After` header is added. Contract:
   `ReminderRateLimitedProblem` in `bff-firm.yaml`. Tests: `test/firmParts.test.ts` ("a refused invoice reminder").
+
+## Deletion of a firm or a client group (V48, flag `firm.data_erasure`)
+
+`routes/firmErasure.ts`, `schemas/firmErasure.ts`: `GET|POST /api/firm/v1/erasure-requests` and `POST
+.../{id}/confirmation|cancellation` pass to identity `/v1/firms/current/erasure-requests*` with the member's token,
+`no-store`; identity decides (flag, active partner, recent sign-in, second partner, waiting time) and its refusals come
+back unchanged (`reauthentication_required`, `partner_only`, `erasure_pending`, `second_partner_required`,
+`confirmation_too_early`, `erasure_state`, `erasure_not_found`). The recent sign-in is the account one (`POST
+/api/v1/account/reauthentication`). A session acting for a client is 403 `owner_in_person_required`
+(`ownerInPersonOnly`). No portal route or event stream carries any of it (test `test/firmErasure.test.ts`). Staff read
+only: `routes/adminFirmErasures.ts`, `GET /api/admin/firm-erasures?status=` and `/{id}` (area `erasures`, the holders of
+`admin.users.read`); test `test/adminFirmErasures.test.ts`.

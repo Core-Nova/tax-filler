@@ -73,6 +73,13 @@ export const SECTIONS: readonly Section[] = [
       'Paid-plan refunds owed after a withdrawal: see what waits, find an account by email, mark a refund paid.',
   },
   {
+    id: 'deletions',
+    path: '/firm-deletions',
+    label: 'Firm deletions',
+    roles: ['ADMIN', 'SUPPORT'],
+    summary: 'Deletions of firms and client groups: where each stands. Read only.',
+  },
+  {
     id: 'usage',
     path: '/usage',
     label: 'Usage',

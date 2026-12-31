@@ -21,7 +21,7 @@ const TRANSIENT = new Set([401, 408, 425, 429]);
 const RETRY_DELAYS_MS = [300, 900];
 
 /** `none` only for an answer that says this person is no member (403, 404, other 4xx); anything else may pass. */
-function isRefusal(e: unknown): boolean {
+export function isRefusal(e: unknown): boolean {
   return e instanceof ApiError && e.status !== 0 && e.status < 500 && !TRANSIENT.has(e.status);
 }
 

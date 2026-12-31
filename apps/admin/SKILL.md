@@ -30,7 +30,7 @@ static files, `nginx.conf` + `security-headers.conf`) and Deployment `deploy/k8s
 
 ## Rules
 
-- Roles: `ADMIN` (all, Refunds only for them), `SUPPORT` (Users, Accountants read only for decisions, Emergency access requests, Support inbox), `ANALYST` (Usage and Reports only). One table,
+- Roles: `ADMIN` (all, Refunds only for them), `SUPPORT` (Users, Accountants read only for decisions, Emergency access requests, Support inbox, Firm deletions read only), `ANALYST` (Usage and Reports only). One table,
   `src/features/session/model/access.ts`; a new section is a new entry there plus a page in `src/app/App.tsx`.
   The BFF (`src/services/adminAccess.ts`) and the upstream services enforce the same roles; the UI only hides.
 - Calls go to the BFF's `/api/admin/**` through `src/api/http.ts`: same origin, cookie `tf_admin`, header
@@ -137,3 +137,10 @@ reference. "Mark as paid" opens `ConfirmDialog` with a required payment referenc
 spaces; checked before sending) and reloads both lists after success. Plain words for 409 `no_refund_owed`, 404 (not this
 account's purchase, or `billing.withdrawal` off: the lists say the feature is switched off), 400 and an unreachable
 service. Ids, amounts, dates and statuses only; never tax data. Test `test/refunds.test.tsx`.
+
+## Firm deletions (V48)
+
+`src/features/firmDeletions` (route `/firm-deletions`, ADMIN and SUPPORT): the requests to delete a firm or a client
+group by status (`GET /api/admin/firm-erasures?status=`): times, ids, the export statement, each service's answer, what
+stands against it, rows deleted and what was kept. Read only: no button starts, confirms or cancels anything. Ids, codes
+and counts only. Test `test/firmDeletions.test.tsx`.

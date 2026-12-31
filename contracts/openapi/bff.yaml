@@ -6525,6 +6525,54 @@ paths:
         '503': { $ref: '#/components/responses/SessionRefreshBusy' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '502': { $ref: '#/components/responses/Problem' }
+  /api/admin/firm-erasures:
+    get:
+      tags: [admin-users]
+      operationId: adminListFirmErasures
+      summary: Deletions of firms and client groups, by status (V48, read only)
+      description: |
+        identity `GET /v1/admin/firm-erasures?status=` (SUPPORT and ADMIN; checked here and again upstream). Oldest
+        first, at most 200; ids, codes, counts and times only. Without `status`: the ones under way. Staff start and
+        cancel nothing.
+      x-permission: admin.users.read
+      security:
+        - adminCookie: []
+      parameters:
+        - { name: status, in: query, required: false, schema: { $ref: '#/components/schemas/FirmErasureStatus' } }
+      responses:
+        '200':
+          description: The requests
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmErasureList' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
+  /api/admin/firm-erasures/{id}:
+    get:
+      tags: [admin-users]
+      operationId: adminGetFirmErasure
+      summary: One deletion with where every service stands, also after the firm is gone (V48)
+      description: identity `GET /v1/admin/firm-erasures/{id}`; 404 `erasure_not_found`.
+      x-permission: admin.users.read
+      security:
+        - adminCookie: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The request
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FirmErasure' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/SessionRefreshBusy' }
   /api/admin/plan-refunds:
     get:
       tags: [admin-refunds]
@@ -6799,6 +6847,65 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
   schemas:
+    FirmErasureStatus:
+      type: string
+      description: |
+        `requested` waits for the second confirmation, `waiting` for the time and the services, `started` is under way and
+        cannot be stopped, `completed` when every service confirmed; `cancelled` and `expired` never started.
+      enum: [requested, waiting, started, completed, cancelled, expired]
+    FirmErasureRequestBody:
+      type: object
+      required: [handover]
+      properties:
+        clientId: { type: [string, 'null'], format: uuid, description: The client group; left out for the whole firm }
+        handover: { type: string, enum: [received, declined], description: 'The firm has its export, or wants none' }
+    FirmErasureList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/FirmErasure' } }
+    FirmErasure:
+      type: object
+      description: The deletion of a firm (`clientId` null) or of one client group (V48). Ids, codes, counts and times only.
+      required: [id, firmId, clientId, status, handover, requestedBy, requestedAt, confirmedAt, notBefore, startedAt, completedAt, cancellable, services]
+      properties:
+        id: { type: string, format: uuid }
+        firmId: { type: string, format: uuid }
+        clientId: { type: [string, 'null'], format: uuid }
+        status: { $ref: '#/components/schemas/FirmErasureStatus' }
+        handover: { type: string, enum: [received, declined] }
+        requestedBy: { type: string, format: uuid }
+        requestedAt: { type: string, format: date-time }
+        confirmedAt: { type: [string, 'null'], format: date-time }
+        notBefore: { type: [string, 'null'], format: date-time, description: The deletion does not start before this }
+        startedAt: { type: [string, 'null'], format: date-time }
+        completedAt: { type: [string, 'null'], format: date-time }
+        cancellable: { type: boolean }
+        services: { type: array, items: { $ref: '#/components/schemas/FirmErasureService' } }
+    FirmErasureService:
+      type: object
+      required: [service, state, reasons, confirmedAt, deleted, kept]
+      properties:
+        service: { type: string }
+        state:
+          type: string
+          enum: [missing, clear, blocked, confirmed]
+          description: '`missing`: no answer to the present round, or no confirmation of a deletion that started'
+        reasons:
+          type: array
+          description: What stands against it (`blocked`)
+          items: { type: string, enum: [retention_running, client_active, client_unknown, legal_hold, aml_retention_running, refund_owed, payment_in_progress] }
+        confirmedAt: { type: [string, 'null'], format: date-time }
+        deleted: { type: object, additionalProperties: { type: integer }, description: Rows deleted per table }
+        kept:
+          type: array
+          items:
+            type: object
+            required: [reason, count, until]
+            properties:
+              reason: { type: string, enum: [access_log, contract_evidence, platform_invoices, aml_retention] }
+              count: { type: integer }
+              until: { type: [string, 'null'], format: date }
     FirmTrader:
       type: object
       description: 'V47: who the firm is in law'

@@ -49,6 +49,7 @@ import type { AmlDocumentBody } from '../model/confidential';
 import type { AmlRetentionBody, AmlRound, HoldReason } from '../model/amlKeeping';
 import type { AccessLogFilters } from '../model/accessFilter';
 import type { FirmExport } from '../model/firmExport';
+import type { Erasure, ErasureRequestBody } from '../model/erasure';
 import type {
   AccountMapping,
   AccountMappingRow,
@@ -352,6 +353,12 @@ export interface FirmApi {
   /** AF28: a 15-minute download link of a ready export. */
   clientExportLink(exportId: string): Promise<{ url: string; expiresAt: string }>;
   /** The firm's last 20 exports of every client's files, newest first (AF27; 404 while the flag is off, 403 not a partner). */
+  /** V48: the firm's deletion requests (partners). 404 while `firm.data_erasure` is off. */
+  erasures(): Promise<{ items: Erasure[] }>;
+  requestErasure(body: ErasureRequestBody): Promise<Erasure>;
+  confirmErasure(id: string): Promise<Erasure>;
+  cancelErasure(id: string): Promise<Erasure>;
+
   firmExports(): Promise<{ items: FirmExport[] }>;
   /** Starts one; 409 `export_running` while another is queued or running. */
   startFirmExport(): Promise<FirmExport>;
@@ -1129,6 +1136,22 @@ export class HttpFirmApi implements FirmApi {
       'POST',
       `${BASE}/client-exports/${seg(exportId)}/link`,
     );
+  }
+
+  erasures() {
+    return this.read<{ items: Erasure[] }>('/erasure-requests');
+  }
+
+  requestErasure(body: ErasureRequestBody) {
+    return this.api.request<Erasure>('POST', `${BASE}/erasure-requests`, body);
+  }
+
+  confirmErasure(id: string) {
+    return this.api.request<Erasure>('POST', `${BASE}/erasure-requests/${seg(id)}/confirmation`);
+  }
+
+  cancelErasure(id: string) {
+    return this.api.request<Erasure>('POST', `${BASE}/erasure-requests/${seg(id)}/cancellation`);
   }
 
   firmExports() {

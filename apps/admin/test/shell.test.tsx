@@ -32,6 +32,7 @@ describe('navigation by role', () => {
       'Emergency access',
       'Support inbox',
       'Refunds',
+      'Firm deletions',
       'Usage',
       'Reports',
       'Email templates',
@@ -51,6 +52,7 @@ describe('navigation by role', () => {
       'Accountants',
       'Emergency access',
       'Support inbox',
+      'Firm deletions',
     ]);
   });
 

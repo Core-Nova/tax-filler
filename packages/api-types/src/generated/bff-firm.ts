@@ -2720,6 +2720,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/firm/v1/erasure-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The firm's requests to delete it or a client group, newest first (V48)
+         * @description identity `GET /v1/firms/current/erasure-requests`, relayed with the member's token; `no-store`. For an active
+         *     partner (403 `partner_only`). After a deletion of the whole firm started nobody is its member (404). A session
+         *     acting for a client is refused (403 `owner_in_person_required`). Never read by a portal route.
+         */
+        get: operations["firmErasures"];
+        put?: never;
+        /**
+         * Ask for the deletion of the whole firm or of one client group (V48)
+         * @description identity `POST /v1/firms/current/erasure-requests`. A partner in person with a recent sign-in of this session
+         *     (403 `reauthentication_required`: `POST /api/v1/account/reauthentication` first). `clientId` left out is the
+         *     whole firm; an unknown field is 400. Nothing is deleted on this.
+         */
+        post: operations["firmErasureRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/erasure-requests/{id}/confirmation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The second confirmation; the waiting time starts (V48)
+         * @description identity `.../confirmation`: another partner, or the only partner a day later; in person with a recent sign-in.
+         */
+        post: operations["firmErasureConfirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/firm/v1/erasure-requests/{id}/cancellation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep the data after all (V48)
+         * @description identity `.../cancellation`: any partner in person, until the deletion started; no recent sign-in needed.
+         */
+        post: operations["firmErasureCancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/firm/v1/clients/{id}/offboarding": {
         parameters: {
             query?: never;
@@ -6745,6 +6813,79 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * @description `requested` waits for the second confirmation, `waiting` for the time and the services, `started` is under way and
+         *     cannot be stopped, `completed` when every service confirmed; `cancelled` and `expired` never started.
+         * @enum {string}
+         */
+        FirmErasureStatus: "requested" | "waiting" | "started" | "completed" | "cancelled" | "expired";
+        FirmErasureRequestBody: {
+            /**
+             * Format: uuid
+             * @description The client group; left out for the whole firm
+             */
+            clientId?: string | null;
+            /**
+             * @description The firm has its export, or wants none
+             * @enum {string}
+             */
+            handover: "received" | "declined";
+        };
+        FirmErasureList: {
+            items: components["schemas"]["FirmErasure"][];
+        };
+        /** @description The deletion of a firm (`clientId` null) or of one client group (V48). Ids, codes, counts and times only. */
+        FirmErasure: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            firmId: string;
+            /** Format: uuid */
+            clientId: string | null;
+            status: components["schemas"]["FirmErasureStatus"];
+            /** @enum {string} */
+            handover: "received" | "declined";
+            /** Format: uuid */
+            requestedBy: string;
+            /** Format: date-time */
+            requestedAt: string;
+            /** Format: date-time */
+            confirmedAt: string | null;
+            /**
+             * Format: date-time
+             * @description The deletion does not start before this
+             */
+            notBefore: string | null;
+            /** Format: date-time */
+            startedAt: string | null;
+            /** Format: date-time */
+            completedAt: string | null;
+            cancellable: boolean;
+            services: components["schemas"]["FirmErasureService"][];
+        };
+        FirmErasureService: {
+            service: string;
+            /**
+             * @description `missing`: no answer to the present round, or no confirmation of a deletion that started
+             * @enum {string}
+             */
+            state: "missing" | "clear" | "blocked" | "confirmed";
+            /** @description What stands against it (`blocked`) */
+            reasons: ("retention_running" | "client_active" | "client_unknown" | "legal_hold" | "aml_retention_running" | "refund_owed" | "payment_in_progress")[];
+            /** Format: date-time */
+            confirmedAt: string | null;
+            /** @description Rows deleted per table */
+            deleted: {
+                [key: string]: number;
+            };
+            kept: {
+                /** @enum {string} */
+                reason: "access_log" | "contract_evidence" | "platform_invoices" | "aml_retention";
+                count: number;
+                /** Format: date */
+                until: string | null;
+            }[];
+        };
         /** @description V45: the full text of a power of attorney: parties, authority, each capability, term, right to withdraw */
         PoaText: {
             /** @description The version of the wording */
@@ -18720,6 +18861,192 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Problem"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    firmErasures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The requests */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmErasureList"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    firmErasureRequest: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FirmErasureRequestBody"];
+            };
+        };
+        responses: {
+            /** @description The request, waiting for its second confirmation */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmErasure"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            /** @description `reauthentication_required`, `partner_only`, `owner_in_person_required` or `csrf_token_invalid` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            /** @description `erasure_pending`: the deletion of the firm, or of this client group, was already asked for */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            502: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    firmErasureConfirm: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmErasure"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            /** @description `reauthentication_required`, `partner_only`, `owner_in_person_required` or `csrf_token_invalid` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found` (flag off, or no active firm) or `erasure_not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `second_partner_required`, `confirmation_too_early` or `erasure_state` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            502: components["responses"]["Problem"];
+            503: components["responses"]["AuditUnavailable"];
+        };
+    };
+    firmErasureCancel: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Required for a cookie session on non-safe methods (value from `GET /api/firm/v1/me`, field `csrfToken`);
+                 *     else 403 `csrf_token_invalid`. Not needed with a bearer token.
+                 */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                id: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmErasure"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            /** @description `not_found` (flag off, or no active firm) or `erasure_not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `erasure_state`: the deletion started, or the request ended before */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             502: components["responses"]["Problem"];
             503: components["responses"]["AuditUnavailable"];
         };

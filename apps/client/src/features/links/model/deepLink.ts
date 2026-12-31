@@ -96,6 +96,7 @@ function firmRoute(rest: string[], query: URLSearchParams): string | null {
     case 'time':
     case 'calendar':
     case 'registers':
+    case 'settings': // V48: the notices about a deletion of the firm's data lead to Settings
       return a === undefined ? `/firm/${area}` : null;
     case 'inbox':
     case 'threads':

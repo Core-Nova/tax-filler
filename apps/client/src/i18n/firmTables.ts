@@ -15,6 +15,7 @@ import { crmMessages } from './crmMessages';
 import { onboardingMessages } from './onboardingMessages';
 import { dataProtectionMessages } from './dataProtectionMessages';
 import { firmConsumerMessages } from './firmConsumerMessages';
+import { firmErasureMessages } from './firmErasureMessages';
 import { firmExportMessages } from './firmExportMessages';
 import { firmFileMessages } from './firmFileMessages';
 import { firmInboxMessages } from './firmInboxMessages';
@@ -50,6 +51,7 @@ export const firmTables = {
     ...firmPlannerMessages.bg,
     ...firmProposalMessages.bg,
     ...dataProtectionMessages.bg,
+    ...firmErasureMessages.bg,
     ...firmExportMessages.bg,
     ...templateLibraryMessages.bg,
     ...recurringWorkMessages.bg,
@@ -92,6 +94,7 @@ export const firmTables = {
     ...firmPlannerMessages.en,
     ...firmProposalMessages.en,
     ...dataProtectionMessages.en,
+    ...firmErasureMessages.en,
     ...firmExportMessages.en,
     ...templateLibraryMessages.en,
     ...recurringWorkMessages.en,

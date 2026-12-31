@@ -29,6 +29,8 @@ test('--e2e turns on the flags the specs need', () => {
     serviceEnv('identity', true).IDENTITY_FLAGS_ENABLED,
     /^identity\.phone_number,accountant\.slots/,
   );
+  assert.match(serviceEnv('identity', true).IDENTITY_FLAGS_ENABLED, /(^|,)firm\.data_erasure(,|$)/);
+  assert.equal(serviceEnv('identity', false).IDENTITY_FLAGS_ENABLED, undefined);
   assert.equal(serviceEnv('identity', true).TAXFILLER_IDENTITY_PASSWORDRESET_PERIPLIMIT, '1000');
   assert.equal(
     serviceEnv('identity', true).TAXFILLER_IDENTITY_SIGNUPLIMITS_PERIPLIMIT,

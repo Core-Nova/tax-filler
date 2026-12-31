@@ -118,6 +118,7 @@ describe('deep links to firm conversations, portal records and the own return', 
   it('opens the firm areas, the inbox and a conversation in it', () => {
     expect(resolveLink('taxfiller://firm/calendar')).toBe('/firm/calendar');
     expect(resolveLink('/firm/registers')).toBe('/firm/registers');
+    expect(resolveLink('/firm/settings')).toBe('/firm/settings');
     expect(resolveLink('/firm/inbox')).toBe('/firm/inbox');
     expect(resolveLink(`taxfiller://firm/threads/${ID}`)).toBe(`/firm/inbox?thread=${ID}`);
     expect(resolveLink(`/firm/inbox?client=${ID}&thread=${ID}`)).toBe(

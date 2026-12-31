@@ -58,6 +58,8 @@ import { HttpAdminAuditClient } from './clients/adminAudit.js';
 import { HttpAdminPacksClient } from './clients/adminPacks.js';
 import { HttpAdminTemplatesClient } from './clients/adminTemplates.js';
 import { HttpAdminRefundsClient } from './clients/adminRefunds.js';
+import { HttpAdminFirmErasuresClient } from './clients/adminFirmErasures.js';
+import { AdminFirmErasuresService } from './services/adminFirmErasures.js';
 import { HttpPlansClient } from './clients/plans.js';
 import { HttpAdminHelpSupportClient, HttpHelpSupportClient } from './clients/helpSupport.js';
 import { AdminHelpSupportService, HelpSupportService } from './services/helpSupport.js';
@@ -438,6 +440,9 @@ const app = await buildApp({
     ),
     accountants: new AdminAccountantService(
       new HttpAccountantClient(config.IDENTITY_ADMIN_URL ?? config.IDENTITY_INTERNAL_URL),
+    ),
+    erasures: new AdminFirmErasuresService(
+      new HttpAdminFirmErasuresClient(config.IDENTITY_ADMIN_URL ?? config.IDENTITY_INTERNAL_URL),
     ),
     breakGlass: new BreakGlassService(
       new HttpBreakGlassClient(config.IDENTITY_ADMIN_URL ?? config.IDENTITY_INTERNAL_URL),

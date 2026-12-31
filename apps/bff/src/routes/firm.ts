@@ -33,6 +33,7 @@ import { registerFirmPublicPageRoutes } from './firmPublicPage.js';
 import { registerFirmRequestLineRoutes } from './firmRequestLines.js';
 import { registerFirmCatalogueRoutes } from './firmCatalogue.js';
 import { registerFirmCorporateRoutes } from './firmCorporate.js';
+import { registerFirmErasureRoutes } from './firmErasure.js';
 import { registerFirmRecordRoutes } from './firmRecords.js';
 import { registerFirmRegistrationRoutes } from './firmRegistrations.js';
 import { registerFirmServiceRoutes } from './firmServices.js';
@@ -214,6 +215,7 @@ export function registerFirmRoutes(app: FastifyInstance, deps: FirmDeps): void {
   registerFirmVatRoutes(app, deps.records, deps.vatImports);
   registerFirmPayrollRoutes(app, deps.records);
   registerFirmCorporateRoutes(app, deps.records);
+  registerFirmErasureRoutes(app, deps.records);
   registerFirmBookRoutes(app, deps.records);
   registerFirmRecordRoutes(app, deps.records);
 }

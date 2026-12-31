@@ -19,6 +19,7 @@ import { ClientFile } from './ClientFile';
 import { ClientRail, useRailBeside } from './ClientRail';
 import { ChoiceRow } from './FileParts';
 import { ClientOverviewView } from './ClientOverviewView';
+import { ErasureEntry } from './ErasureEntry';
 import { FirmFrame, LoadGate } from './FirmParts';
 import { useOpenRecord } from '../hooks/useOpenRecord';
 import type { Load } from '../../../api/query/useLoad';
@@ -54,6 +55,7 @@ function DataProtectionLinks({ id }: Readonly<{ id: string }>) {
           router.push(toHref(`/firm/access-log?client=${client}`));
         }}
       />
+      <ErasureEntry clientId={id} />
     </View>
   );
 }

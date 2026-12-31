@@ -9,6 +9,7 @@ import { AuditPage } from '../pages/AuditPage';
 import { ComingSoonPage } from '../pages/ComingSoonPage';
 import { EmailTemplatesPage } from '../pages/EmailTemplatesPage';
 import { EmergencyAccessPage } from '../pages/EmergencyAccessPage';
+import { FirmDeletionsPage } from '../pages/FirmDeletionsPage';
 import { NoAccessPage } from '../pages/NoAccessPage';
 import { FlagsPage } from '../pages/FlagsPage';
 import { HelpArticlesPage } from '../pages/HelpArticlesPage';
@@ -37,6 +38,7 @@ const PAGES: Record<string, () => ReactElement> = {
   help: () => <HelpArticlesPage />,
   support: () => <SupportInboxPage />,
   refunds: () => <RefundsPage />,
+  deletions: () => <FirmDeletionsPage />,
 };
 
 function SectionPage({ section }: { section: Section }) {

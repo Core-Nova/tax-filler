@@ -14,6 +14,9 @@ export const workspaceMessages = {
     'workspace.open': 'Отвори',
     'workspace.signInAgain': 'Смяната е направена. Влез отново, за да се отвори другото място.',
     'workspace.signInButton': 'Влез отново',
+    'workspace.gone':
+      'Работното място на фирмата вече не е достъпно за теб. Намираш се в собствения си профил.',
+    'workspace.gone.close': 'Разбрах',
     'error.firm_not_found': 'Нямаш достъп до това място. Може да е спрян или премахнат.',
     'error.identity_unavailable':
       'Не успяхме да изпратим поканата сега. Нищо не е изпратено. Опитай отново след малко.',
@@ -82,6 +85,9 @@ export const workspaceMessages = {
     'workspace.open': 'Open',
     'workspace.signInAgain': 'The switch is done. Sign in again to open the other place.',
     'workspace.signInButton': 'Sign in again',
+    'workspace.gone':
+      'The firm workspace is no longer available to you. You are in your own account.',
+    'workspace.gone.close': 'Got it',
     'error.firm_not_found':
       'You do not have access to this place. It may be turned off or removed.',
     'error.identity_unavailable':

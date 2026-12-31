@@ -4321,6 +4321,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/firm-erasures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Deletions of firms and client groups, by status (V48, read only)
+         * @description identity `GET /v1/admin/firm-erasures?status=` (SUPPORT and ADMIN; checked here and again upstream). Oldest
+         *     first, at most 200; ids, codes, counts and times only. Without `status`: the ones under way. Staff start and
+         *     cancel nothing.
+         */
+        get: operations["adminListFirmErasures"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/firm-erasures/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One deletion with where every service stands, also after the firm is gone (V48)
+         * @description identity `GET /v1/admin/firm-erasures/{id}`; 404 `erasure_not_found`.
+         */
+        get: operations["adminGetFirmErasure"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/plan-refunds": {
         parameters: {
             query?: never;
@@ -4440,6 +4482,79 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * @description `requested` waits for the second confirmation, `waiting` for the time and the services, `started` is under way and
+         *     cannot be stopped, `completed` when every service confirmed; `cancelled` and `expired` never started.
+         * @enum {string}
+         */
+        FirmErasureStatus: "requested" | "waiting" | "started" | "completed" | "cancelled" | "expired";
+        FirmErasureRequestBody: {
+            /**
+             * Format: uuid
+             * @description The client group; left out for the whole firm
+             */
+            clientId?: string | null;
+            /**
+             * @description The firm has its export, or wants none
+             * @enum {string}
+             */
+            handover: "received" | "declined";
+        };
+        FirmErasureList: {
+            items: components["schemas"]["FirmErasure"][];
+        };
+        /** @description The deletion of a firm (`clientId` null) or of one client group (V48). Ids, codes, counts and times only. */
+        FirmErasure: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            firmId: string;
+            /** Format: uuid */
+            clientId: string | null;
+            status: components["schemas"]["FirmErasureStatus"];
+            /** @enum {string} */
+            handover: "received" | "declined";
+            /** Format: uuid */
+            requestedBy: string;
+            /** Format: date-time */
+            requestedAt: string;
+            /** Format: date-time */
+            confirmedAt: string | null;
+            /**
+             * Format: date-time
+             * @description The deletion does not start before this
+             */
+            notBefore: string | null;
+            /** Format: date-time */
+            startedAt: string | null;
+            /** Format: date-time */
+            completedAt: string | null;
+            cancellable: boolean;
+            services: components["schemas"]["FirmErasureService"][];
+        };
+        FirmErasureService: {
+            service: string;
+            /**
+             * @description `missing`: no answer to the present round, or no confirmation of a deletion that started
+             * @enum {string}
+             */
+            state: "missing" | "clear" | "blocked" | "confirmed";
+            /** @description What stands against it (`blocked`) */
+            reasons: ("retention_running" | "client_active" | "client_unknown" | "legal_hold" | "aml_retention_running" | "refund_owed" | "payment_in_progress")[];
+            /** Format: date-time */
+            confirmedAt: string | null;
+            /** @description Rows deleted per table */
+            deleted: {
+                [key: string]: number;
+            };
+            kept: {
+                /** @enum {string} */
+                reason: "access_log" | "contract_evidence" | "platform_invoices" | "aml_retention";
+                count: number;
+                /** Format: date */
+                until: string | null;
+            }[];
+        };
         /** @description V47: who the firm is in law */
         FirmTrader: {
             name: string;
@@ -14840,6 +14955,61 @@ export interface operations {
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             403: components["responses"]["Forbidden"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    adminListFirmErasures: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["FirmErasureStatus"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The requests */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmErasureList"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            502: components["responses"]["Problem"];
+            503: components["responses"]["SessionRefreshBusy"];
+        };
+    };
+    adminGetFirmErasure: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmErasure"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["Problem"];
             502: components["responses"]["Problem"];
             503: components["responses"]["SessionRefreshBusy"];
         };

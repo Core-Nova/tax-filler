@@ -72,7 +72,8 @@ const JOURNEY = {
 const E2E_FLAGS = {
   identity: [
     'IDENTITY_FLAGS_ENABLED',
-    ['identity.phone_number', ...ACCOUNTANT, ...JOURNEY.identity],
+    // firm.data_erasure (V48): tests/firm/firm-erasure.spec.ts asks for a deletion of its own new firm and cancels it
+    ['identity.phone_number', ...ACCOUNTANT, ...JOURNEY.identity, 'firm.data_erasure'],
   ],
   notification: [
     'NOTIFICATION_FLAGS_ENABLED',

@@ -34,6 +34,7 @@ const firmHandBack = keyFactory('firmHandBack');
 const firmBilling = keyFactory('firmBilling');
 const firmBranding = keyFactory('firmBranding');
 const firmExport = keyFactory('firmExport');
+const firmErasure = keyFactory('firmErasure');
 const templateLibrary = keyFactory('templateLibrary');
 const jobRequests = keyFactory('jobRequests');
 const firmInbox = keyFactory('firmInbox');
@@ -137,6 +138,8 @@ export const queryKeys = {
   firmBranding: { all: firmBranding.all, settings: () => firmBranding.of('settings') },
   /** AF27: the firm-wide export of every client's files (the last 20, newest first). */
   firmExport: { all: firmExport.all, list: () => firmExport.of('list') },
+  /** V48: the deletion requests of the firm and of its client groups. */
+  firmErasure: { all: firmErasure.all, list: () => firmErasure.of('list') },
   /** The firm's e-mail address and custom domain (AF14), and the mailboxes mail may land in. */
   firmMail: {
     all: firmMail.all,

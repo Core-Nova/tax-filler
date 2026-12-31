@@ -14,6 +14,8 @@ import { registerAdminBreakGlassRoutes } from './adminBreakGlass.js';
 import { registerAdminAuditRoutes, registerAdminTemplateRoutes } from './adminTemplates.js';
 import { registerAdminPackRoutes } from './adminPacks.js';
 import { registerAdminRefundRoutes } from './adminRefunds.js';
+import type { AdminFirmErasuresService } from '../services/adminFirmErasures.js';
+import { registerAdminFirmErasureRoutes } from './adminFirmErasures.js';
 import { adminAuthHook, registerAdminLogin, registerAdminSessionRoutes } from './adminAuth.js';
 import { registerAdminFlagRoutes } from './adminFlags.js';
 import { registerAdminGate } from './adminGate.js';
@@ -42,6 +44,8 @@ export interface AdminDeps {
   helpSupport?: AdminHelpSupportService;
   /** Paid-plan refunds paid back by hand (V40); when absent those routes do not exist. */
   refunds?: AdminRefundsService;
+  /** Firm and client group deletions, read only (V48); when absent those routes do not exist. */
+  erasures?: AdminFirmErasuresService;
 }
 
 /** Registers `/api/admin/**`: origin gate, sign-in, then the routes that need an admin session. */
@@ -66,5 +70,6 @@ export async function registerAdminRoutes(
     if (admin.audit) registerAdminAuditRoutes(scope, admin.audit);
     if (admin.helpSupport) registerAdminHelpSupportRoutes(scope, admin.helpSupport);
     if (admin.refunds) registerAdminRefundRoutes(scope, admin.refunds);
+    if (admin.erasures) registerAdminFirmErasureRoutes(scope, admin.erasures);
   });
 }

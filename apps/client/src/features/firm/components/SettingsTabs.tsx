@@ -15,6 +15,7 @@ import type { SettingsTab } from '../model/tabAreas';
 import { AreaPage } from './AreaTabs';
 import { AutomationSettings } from './AutomationSettings';
 import { CapacitySettings } from './CapacitySettings';
+import { ErasureEntry } from './ErasureEntry';
 import { FirmDefaults } from './FirmDefaults';
 import { FirmExportCard } from './FirmExportCard';
 import { FirmMailCard } from './FirmMailCard';
@@ -68,6 +69,7 @@ function Profile() {
       <StatementMatchingSetting />
       <FirmTermsCard />
       <LegalDetailsCard />
+      <ErasureEntry />
     </>
   );
 }
