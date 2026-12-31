@@ -28,7 +28,10 @@ class JdbcRecordRepository(
         jdbc
             .sql(
                 "select t.id, t.data -> 'total' ->> 'amount' as amount, t.data -> 'total' ->> 'currency' as currency, " +
-                    "t.data -> 'paid' ->> 'amount' as paid " +
+                    "t.data -> 'paid' ->> 'amount' as paid, " +
+                    // an invoice credited before `credited` was kept (V50) was credited in full
+                    "case when t.status = 'credited' then t.data -> 'total' ->> 'amount' " +
+                    "else t.data -> 'credited' ->> 'amount' end as credited " +
                     "from invoice t where t.firm_id = :firm and t.id in (:ids) and t.status <> 'draft' " +
                     "and t.data -> 'total' ->> 'amount' is not null and t.data -> 'total' ->> 'currency' is not null " +
                     "and (cast(:seeRestricted as boolean) or not exists (select 1 from client_access ca where ca.firm_id = t.firm_id " +
@@ -44,13 +47,16 @@ class JdbcRecordRepository(
     private fun total(
         rs: ResultSet,
         row: Int,
-    ): InvoiceTotal =
-        InvoiceTotal(
+    ): InvoiceTotal {
+        val credited = rs.getString("credited")?.let(::BigDecimal) ?: InvoiceTotal.NO_PAYMENT
+        return InvoiceTotal(
             rs.getObject("id", UUID::class.java),
-            BigDecimal(rs.getString("amount")),
+            BigDecimal(rs.getString("amount")) - credited,
             rs.getString("currency"),
             rs.getString("paid")?.let(::BigDecimal) ?: InvoiceTotal.NO_PAYMENT,
+            credited,
         )
+    }
 
     override fun find(
         table: String,

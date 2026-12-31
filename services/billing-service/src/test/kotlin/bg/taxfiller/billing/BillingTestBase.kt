@@ -69,6 +69,9 @@ abstract class BillingTestBase {
         @JvmStatic
         @DynamicPropertySource
         fun database(registry: DynamicPropertyRegistry) = databaseProperties(registry)
+
+        /** A made-up client as written on an invoice. */
+        val CLIENT = mapOf("name" to "Sample Client Ltd", "address" to "2 Sample Road, Sampletown", "identificationNumber" to "111111111")
     }
 
     @Autowired lateinit var mvc: MockMvc
@@ -97,7 +100,25 @@ abstract class BillingTestBase {
         return Member(sub, firm, tokens.member(sub, firm, roles.toList()))
     }
 
-    protected fun partner(firm: String) = member(firm, "partner")
+    /** A partner of a firm that has stated its own details for invoices and is registered for VAT (V50). */
+    protected fun partner(firm: String): Member {
+        stateIssuer(firm)
+        return member(firm, "partner")
+    }
+
+    /** The settings of [firm] with the defaults and made-up details of its own, unless it has some already. */
+    private fun stateIssuer(firm: String) {
+        inFirm(firm) {
+            jdbc
+                .sql(
+                    "insert into billing_settings (firm_id, payment_term_days, pause_on_overdue, overdue_days, first_invoice_number, " +
+                        "issuer_name, issuer_address, issuer_identification_number, issuer_vat_number, vat_registered, updated_by, " +
+                        "updated_at) values (?::uuid, 14, false, 0, 1, 'Example Accounting Ltd', '1 Example Street, Exampleville', " +
+                        "'000000000', 'BG000000000', true, 'test', now()) on conflict do nothing",
+                ).param(firm)
+                .update()
+        }
+    }
 
     protected fun accountant(firm: String) = member(firm, "accountant")
 
@@ -126,11 +147,23 @@ abstract class BillingTestBase {
     ): Answer =
         create("invoices", who, mapOf("clientId" to clientId, "period" to "2026-11", "lines" to lines)).also { it.status shouldBe 201 }
 
-    /** Issues [invoice] and answers it issued. */
+    /** Issues [invoice] with a tax event of today and a made-up client, and answers it issued. */
     protected fun issue(
         invoice: Answer,
         who: Member,
-    ): Answer = move("invoices/${invoice.id}", who, invoice.ifMatch(), "issued").also { it.status shouldBe 200 }
+    ): Answer = issueWith(invoice, who, issueInput()).also { it.status shouldBe 200 }
+
+    protected fun issueWith(
+        invoice: Answer,
+        who: Member,
+        input: Map<String, Any?>,
+    ): Answer = move("invoices/${invoice.id}", who, invoice.ifMatch(), "issued", input)
+
+    /** What a request to issue states: the day of the tax event (today) and the client's made-up details. */
+    protected fun issueInput(taxEventDate: LocalDate = sofiaToday()): Map<String, Any?> =
+        mapOf("taxEventDate" to taxEventDate.toString(), "recipient" to CLIENT)
+
+    protected fun sofiaToday(): LocalDate = LocalDate.now(ZoneId.of("Europe/Sofia"))
 
     protected fun read(response: MockHttpServletResponse): Answer {
         val text = response.getContentAsString(Charsets.UTF_8)

@@ -15,7 +15,7 @@ class InvoiceTest : BillingTestBase() {
     private fun today(): LocalDate = LocalDate.now(ZoneId.of("Europe/Sofia"))
 
     @Test
-    fun `a draft gets its lines priced, the currency of its period and the totals`() {
+    fun `a draft gets its lines priced, the currency of today and the totals`() {
         val partner = partner(newFirm())
         val lines =
             listOf(
@@ -42,10 +42,10 @@ class InvoiceTest : BillingTestBase() {
     }
 
     @Test
-    fun `a 2025 period is in leva, an unknown VAT rate or a line without price is refused`() {
+    fun `a 2025 period billed now is in euro (V50), an unknown VAT rate or a line without price is refused`() {
         val partner = partner(newFirm())
-        val bgn = create("invoices", partner, mapOf("clientId" to someone(), "period" to "2025-12", "lines" to emptyList<Any>()))
-        bgn.body!!["data"]["currency"].asText() shouldBe "BGN"
+        val euro = create("invoices", partner, mapOf("clientId" to someone(), "period" to "2025-12", "lines" to emptyList<Any>()))
+        euro.body!!["data"]["currency"].asText() shouldBe "EUR"
         val rate = mapOf("description" to "Example", "unitPrice" to "10", "vatRate" to "7")
         val badRate = create("invoices", partner, mapOf("clientId" to someone(), "period" to "2026-11", "lines" to listOf(rate)))
         badRate.code shouldBe "validation_failed"
@@ -85,7 +85,7 @@ class InvoiceTest : BillingTestBase() {
             )
         hidden.body!!["errors"][0]["code"].asText() shouldBe "not_found"
         val leva = engagements.add("150.00", currency = "BGN")
-        val wrong =
+        val converted =
             create(
                 "invoices",
                 partner,
@@ -95,7 +95,8 @@ class InvoiceTest : BillingTestBase() {
                     "lines" to listOf(mapOf("engagementId" to leva.toString())),
                 ),
             )
-        wrong.body!!["errors"][0]["code"].asText() shouldBe "wrong_currency"
+        converted.body!!["data"]["lines"][0]["unitPrice"].asText() shouldBe "76.69"
+        converted.body!!["data"]["currency"].asText() shouldBe "EUR"
     }
 
     @Test

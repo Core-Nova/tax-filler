@@ -32,6 +32,7 @@ class InvoiceTotalsController(
                         it.invoiceId,
                         MoneyData(it.amount.toPlainString(), it.currency),
                         MoneyData(it.paid.toPlainString(), it.currency),
+                        MoneyData(it.credited.toPlainString(), it.currency),
                     )
                 },
         )

@@ -1,7 +1,7 @@
 # billing-service
 
 The firm invoicing module (AX10): a firm's invoices to its client groups with lines from engagements' fees
-(practice-service) and from extra work, VAT per line, the firm's 10-digit number series, issue and lock, credit notes
+(practice-service) and from extra work, VAT per line, the firm's 10-digit number series, issue and lock, credit and debit notes
 instead of edits, extra work and write-offs, on the record pattern of [libs/records](../../libs/records/README.md);
 issuing tells work-service to move the billed filed jobs to `invoiced`. Payments recorded by hand or reported by the
 payment provider's signed webhook, the portal's invoices and checkout (a fake provider, or the in-process `sandbox`
@@ -78,6 +78,16 @@ and refund status; V9: the read-only policy and index of the staff list of waiti
 (V14, V31): `PlanPurchaseController`, `PlanCatalogueController`, `PlanPerformanceController`, `PlanRefundController`
 (V37, V40), `PlanPurchaseService`, `PlanRefundService`, `PlanRefundQueryService` (V40),
 `ConfiguredPlanCatalogue`, `JdbcPlanPurchaseRepository`, `WithdrawalMath`, `PlanEventRecorder`, `ManualRefundProvider`, `PlanCatalogueLoader`, `PlanPurchaseConfig`.
+
+## Issuing invoices and notes (V50)
+
+A firm issues nothing until a partner has stated its details in `PUT /v1/settings` (`issuer`, `vatRegistered`, and
+`noVatReason` for a firm outside VAT). Issuing copies both parties onto the document, asks for the tax event date once
+the billed month is over and puts the document in the currency of the issue date. Credit notes in full or in part and
+debit notes: `POST /v1/invoices/{id}/credit-notes` and `/debit-notes`. Rules, rounding and refusals in
+[SKILL.md](SKILL.md), "What an issued document holds". Settings of the service (`application.yml`, no environment
+variables): `taxfiller.billing.fixed-rates` (units of each former currency of `currency-since` for one of the next; the
+service does not start without one), `invoices.issue-within-days` (5) and `invoices.tax-event-months-before` (12).
 
 ## Invoice issued notice (AF61)
 

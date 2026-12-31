@@ -36,7 +36,7 @@ class RecordKindsTest : BillingTestBase() {
         invoice["statuses"].map { it["key"].asText() } shouldContainExactly
             listOf("draft", "issued", "partial", "paid", "overdue", "credited")
         invoice["statuses"].map { it["terminal"].asBoolean() } shouldContainExactly
-            listOf(false, false, false, true, false, true)
+            listOf(false, false, false, false, false, true)
         val automatic = invoice["transitions"].associate { it["key"].asText() to it["automatic"]?.asText() }
         automatic shouldBe
             mapOf(

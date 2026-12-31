@@ -20,28 +20,36 @@ info:
     (`extraWorkId`) or written by hand. Statuses: `draft` -> `issued` (`issue`); `issued` -> `partial` (a payment
     below the total), `issued`, `partial` or `overdue` -> `paid` (payments reach the total), `issued` or `partial` ->
     `overdue` (the daily sweep, the firm's `overdueDays` after the due date); these three moves are the system's only.
-    `issued`, `partial` or `overdue` -> `credited` (`credit`). Status keys are open enums: a client shows an unknown key
+    `issued`, `partial`, `overdue` or `paid` -> `credited` (`credit`, all that is not credited yet). Status keys are open enums: a client shows an unknown key
     with a generic text. Only a draft is edited or deleted. Issuing gives the
     invoice the firm's next number (10 digits, sequential, no gaps, allocated in the transaction of the issue so a
     failed issue leaves no hole `[verify]` against ЗДДС чл. 114; the series starts at the firm's `firstInvoiceNumber`),
-    sets `issueDate` (today, Europe/Sofia), `taxEventDate` (the issue date unless set) and `dueDate` (the issue date
+    sets `issueDate` (today, Europe/Sofia), `taxEventDate` and `dueDate` (the issue date
     plus the firm's `paymentTermDays`, 14 by default, unless set),
+    copies both parties' details onto it (`issuer` from the billing settings, `recipient` from the draft or the request),
     and locks it (409 `record_locked`, `lockReason` `invoice_issued`). An issued invoice is never edited: it is credited
-    with a credit note (`kind` `credit_note`, numbered in the same series `[verify]`, the same lines with negative
-    amounts `[verify]`, `creditOf` the invoice) and a new invoice is made. Issuing publishes
+    with a credit note (`kind` `credit_note`, numbered in the same series `[verify]`, the credited lines with negative
+    amounts `[verify]`, `creditOf` the invoice), in full or in part and also once paid, or increased with a debit note
+    (`kind` `debit_note`, `debitOf` the invoice), which is paid, overdue and credited on its own (ЗДДС чл. 115
+    `[verify]`). A note states its reason (`noteReason`) and the invoice's number and date (`invoiceRef`). Issuing publishes
     `billing.firm_invoice.issued.v1` (with the filed jobs its lines name, which work-service then moves to `invoiced`);
-    crediting publishes `billing.firm_invoice.credited.v1`.
+    crediting in full publishes `billing.firm_invoice.credited.v1`; a credit note in part publishes no event of its own
+    (`billing.firm_invoice.paid.v1` when it settles the invoice); a debit note publishes `billing.firm_invoice.issued.v1`.
 
     **Payments.** Recorded by hand (`POST /v1/invoices/{id}/payments`) or reported by the payment provider's signed
     webhook after a portal contact paid online (`checkout`); card data never reaches the service (the provider's
-    hosted page). `paid` on the invoice is the sum of its payments; reaching `total` makes it `paid` and publishes
+    hosted page). `paid` on the invoice is the sum of its payments; reaching `total` less `credited` makes it `paid` and publishes
     `billing.firm_invoice.paid.v1`. The overdue sweep makes an unpaid invoice `overdue` once, publishes
     `billing.firm_invoice.overdue.v1` (with `pauseWork` when the firm's `pauseOnOverdue` is on, so work-service marks the
     client's new jobs paused until the invoice is paid or credited) and asks notification-service to tell the client's
     portal contacts and the member who issued it (`notify.requested`, ids only).
 
-    **Money.** Amounts are decimal strings. The currency follows the year of the invoice's period: BGN up to 2025, EUR
-    from 2026 (`currency`, set by the service). Each line has a VAT rate from the service's configured rates (20 by
+    **Money.** Amounts are decimal strings. The currency follows the year of the issue date, never the billed period: BGN
+    up to 2025, EUR from 2026 (`currency`, set by the service; ЗДДС чл. 114, ал. 5). A draft is in the currency of the
+    day it was opened; one opened in the former currency is converted at the fixed rate when it is issued, and so is a
+    note to an invoice in the former currency, with the figures it had kept in `original`. Rounding: each line's `net` is
+    converted half up to cents, its `vat` is the rate of that net, the sums are the sums of the lines. A fee or extra work
+    in the former currency is converted when a line takes it. Each line has a VAT rate from the service's configured rates (20 by
     default `[verify]`); a line's `net` is quantity x unit price, its `vat` is `net` x rate / 100, both rounded half up
     to cents per line `[verify]`; the invoice's `net`, `vat` and `total` are the sums.
 
@@ -93,14 +101,14 @@ paths:
     get:
       tags: [invoices]
       operationId: listInvoices
-      summary: List invoices and credit notes
+      summary: List invoices, credit notes and debit notes
       description: |
         Invoices of the firm that the caller may see, newest first by default. `counts` holds invoices per status for the filter chips. `q` matches the start of an invoice number. `sort`: `createdAt`, `updatedAt`, `status`, `number`, `issueDate`, `dueDate`, `period`.
       x-permission: invoice.read
       parameters:
         - { name: status, in: query, required: false, schema: { type: string, enum: [draft, issued, partial, paid, overdue, credited] } }
         - { name: client, in: query, required: false, description: Client group id, schema: { type: string, format: uuid } }
-        - { name: kind, in: query, required: false, schema: { type: string, enum: [invoice, credit_note] } }
+        - { name: kind, in: query, required: false, schema: { type: string, enum: [invoice, credit_note, debit_note] } }
         - { name: period, in: query, required: false, schema: { type: string, pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$' } }
         - { $ref: '#/components/parameters/Query' }
         - { $ref: '#/components/parameters/Sort' }
@@ -218,7 +226,7 @@ paths:
       operationId: transitionInvoice
       summary: Issue or credit an invoice
       description: |
-        `to` is one of the invoice's `actions`: `issued` (`issue`: needs at least one line, else 422 `no_lines`; numbers, dates and locks the invoice; its extra work becomes `billed`; publishes `billing.firm_invoice.issued.v1`) or `credited` (`credit`, needs `invoice.credit` and `input.reason`: makes the credit note, numbered in the same series and issued at once, sets `creditedBy`, puts the invoice's extra work back to `open` and publishes `billing.firm_invoice.credited.v1`). A credit note itself is never credited (409 `transition_not_allowed`). A member without `invoice.credit` gets 403 `permission_missing` on `credit`.
+        `to` is one of the invoice's `actions`: `issued` (`issue`: needs at least one line, else 422 `no_lines`; `input.taxEventDate` (`YYYY-MM-DD`) and `input.recipient` (`InvoiceParty`) state what the draft does not; refusals: 422 `issuer_details_missing` or `recipient_details_missing` (`missing` names the fields), 422 `tax_event_date_required` (the billed period is over and no date is stated), 400 `in_future` or `too_early` (more than 12 months before the billed period) on `taxEventDate`, 422 `no_vat_reason_required` or `vat_not_registered` (`lines`: positions from 0); more than 5 days after the tax event the invoice is issued with `issued_late` in `warnings`; numbers, dates and locks the invoice; its extra work becomes `billed`; publishes `billing.firm_invoice.issued.v1`) or `credited` (`credit`, needs `invoice.credit` and `input.reason`; also from `paid`; `input.recipient` when the invoice carries none: makes the credit note of all that is not credited yet, numbered in the same series and issued at once, sets `creditedBy`, puts the invoice's extra work back to `open` and publishes `billing.firm_invoice.credited.v1`). A credit note itself is never credited (409 `transition_not_allowed`). A member without `invoice.credit` gets 403 `permission_missing` on `credit`.
       x-permission: invoice.issue
       x-permission-note: 'the service also checks per transition: credit needs invoice.credit'
       parameters:
@@ -232,6 +240,72 @@ paths:
       responses:
         '200':
           description: The invoice in its new status
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Invoice' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/invoices/{id}/credit-notes:
+    post:
+      tags: [invoices]
+      operationId: creditInvoice
+      summary: Issue a credit note, in full or in part
+      description: |
+        A credit note to an issued, part paid, overdue or paid invoice or debit note (anything else is 409 `transition_not_allowed`), numbered in the firm's series and issued at once; several per invoice. How much: `amount` with VAT (spread over the lines in their order; 400 `lines_required` when they have several VAT rates), or `lines` (each the net to credit, all that is left of the line when left out), or neither for all that is not credited yet; both are 400 `one_of`. Amounts are in the invoice's currency (400 `wrong_currency`); more than what is left is 422 `credit_too_high` (`creditable`, with VAT), also for requests sent at once. When nothing is left the invoice becomes `credited` as with the transition; else it keeps its status, or becomes `paid` when its payments cover the rest. What was paid above the rest can be refunded (`refunds`). Extra work of a line credited to its end by `lines` is `open` again. The note states `reason` and the invoice's number and date. 422 `issuer_details_missing`, `recipient_details_missing` as when issuing (state `recipient` for an invoice that carries none). Answers the note; a retry with the same `Idempotency-Key` answers the first one.
+      x-permission: invoice.credit
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreditNoteInput' }
+      responses:
+        '201':
+          description: The note
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Invoice' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
+  /v1/invoices/{id}/debit-notes:
+    post:
+      tags: [invoices]
+      operationId: debitInvoice
+      summary: Issue a debit note for an increase
+      description: |
+        A debit note to an issued, part paid, overdue or paid invoice (409 `transition_not_allowed` for anything else, a note included), numbered in the firm's series and issued at once. Its lines are written by hand (`engagementId`, `extraWorkId` and `jobId` are 400 `not_allowed`), in the invoice's currency, above zero together (400 `not_positive`), with the VAT rules of an invoice's lines. The note is owed on its own: it has its due date, payments, reminders and overdue state, and can be credited; the invoice only names it (`debitNoteIds`). Answers the note; a retry with the same `Idempotency-Key` answers the first one.
+      x-permission: invoice.issue
+      parameters:
+        - { $ref: '#/components/parameters/RecordId' }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DebitNoteInput' }
+      responses:
+        '201':
+          description: The note
           headers:
             ETag: { $ref: '#/components/headers/ETag' }
           content:
@@ -271,7 +345,7 @@ paths:
       operationId: recordInvoicePayment
       summary: Record a payment received outside the portal
       description: |
-        Records a bank transfer, cash or other payment of an issued, part paid or overdue invoice (anything else is 409 `transition_not_allowed`). `amount` is above zero, in the invoice's currency (400 `wrong_currency`) and at most what is still open (422 `overpayment`); `paidOn` is not in the future. `paid` grows by the amount; the invoice becomes `paid` when the payments reach its total (publishes `billing.firm_invoice.paid.v1`), else `partial` (an overdue invoice stays `overdue`). The history line names the payer's member and the field `paid`, never the amount. A retry with the same `Idempotency-Key` records nothing new and answers the invoice as it is now.
+        Records a bank transfer, cash or other payment of an issued, part paid or overdue invoice (anything else is 409 `transition_not_allowed`). `amount` is above zero, in the invoice's currency (400 `wrong_currency`) and at most what is still open after its credit notes (422 `overpayment`); `paidOn` is not in the future. `paid` grows by the amount; the invoice becomes `paid` when the payments reach its total (publishes `billing.firm_invoice.paid.v1`), else `partial` (an overdue invoice stays `overdue`). The history line names the payer's member and the field `paid`, never the amount. A retry with the same `Idempotency-Key` records nothing new and answers the invoice as it is now.
       x-permission: invoice.issue
       parameters:
         - { $ref: '#/components/parameters/RecordId' }
@@ -347,7 +421,7 @@ paths:
       operationId: refundInvoicePayment
       summary: Pay (part of) a provider payment back through the payment provider (AX10)
       description: |
-        A partner pays back money the invoice no longer needs, through the payment provider that took it, by the means the payer used: every payment of a credited invoice (for example one that arrived after the credit), else what the invoice's payments add up to above its total (a checkout paid after the invoice was paid). Per payment at most what it was less its earlier refunds (pending and succeeded ones count, failed ones do not); above either limit is 422 `refund_too_high` with `refundable`, the most that may go back. Only a payment the provider took (`source` `provider`); a payment recorded by hand is 422 `not_provider_payment` (pay it back by hand). `amount` is above zero, in the invoice's currency (400 `wrong_currency`); a payment of another invoice is 400 `not_found` on `paymentId`. The invoice's `paid` and status never change.
+        A partner pays back money the invoice no longer needs, through the payment provider that took it, by the means the payer used: every payment of a credited invoice (for example one that arrived after the credit), else what the invoice's payments add up to above its total less its credit notes (a checkout paid after the invoice was paid, or a credit note in part to a paid invoice). Per payment at most what it was less its earlier refunds (pending and succeeded ones count, failed ones do not); above either limit is 422 `refund_too_high` with `refundable`, the most that may go back. Only a payment the provider took (`source` `provider`); a payment recorded by hand is 422 `not_provider_payment` (pay it back by hand). `amount` is above zero, in the invoice's currency (400 `wrong_currency`); a payment of another invoice is 400 `not_found` on `paymentId`. The invoice's `paid` and status never change.
 
         The refund is recorded `pending`, the provider is asked with the `Idempotency-Key`, and the outcome is written (`succeeded`, or `failed` with the provider's code) with a `system` history line on the invoice (`refund`, or `refund_failed:<code>`). The provider unreachable fails it with `provider_unavailable` and answers 503. The same key again answers the first refund; another payment or amount under it is 409 `idempotency_key_reused`.
       x-permission: invoice.credit
@@ -401,7 +475,7 @@ paths:
       operationId: listInvoiceTotals
       summary: Totals of named invoices
       description: |
-        The total and currency of each named issued, part paid, paid, overdue or credited invoice or credit note, and what was paid on it so far (`paid`, same currency, zero until a payment is recorded), for insights-service's revenue and aging reports (it sends the caller's token, so this permission and the client restriction apply). An invoice that does not exist, is a draft or belongs to a restricted client the caller is not assigned to is left out. Totals keep their own currency, never converted or added. At most 200 ids (400 `too_many` on `ids`).
+        The total after its credit notes and the currency of each named issued, part paid, paid, overdue or credited invoice, credit note or debit note, and what was paid (`paid`) and credited (`credited`) on it so far (same currency, zero until there is a payment or a credit note), for insights-service's revenue and aging reports (it sends the caller's token, so this permission and the client restriction apply). An invoice that does not exist, is a draft or belongs to a restricted client the caller is not assigned to is left out. Totals keep their own currency, never converted or added. At most 200 ids (400 `too_many` on `ids`).
       x-permission: invoice.read
       parameters:
         - name: ids
@@ -713,7 +787,7 @@ paths:
       operationId: setBillingSettings
       summary: Change the firm's billing settings
       description: |
-        Fields left out keep their value; `seriesStarted` is ignored. `firstInvoiceNumber` changes only until the firm's first number was given (422 `series_started`) `[verify]`. A new `paymentTermDays` applies to invoices issued afterwards; `pauseOnOverdue` to invoices that become overdue afterwards.
+        Fields left out keep their value; `seriesStarted` is ignored. `firstInvoiceNumber` changes only until the firm's first number was given (422 `series_started`) `[verify]`. `issuer` replaces all the firm's details; an empty `noVatReason` clears it. Issued documents keep the details they were issued with. A new `paymentTermDays` applies to invoices issued afterwards; `pauseOnOverdue` to invoices that become overdue afterwards.
       x-permission: firm.manage
       requestBody:
         required: true
@@ -1739,7 +1813,7 @@ components:
         note: { type: string, maxLength: 500 }
     Money:
       type: object
-      description: A decimal amount as a string, with its currency (BGN for periods up to 2025, EUR from 2026)
+      description: "A decimal amount as a string, with its currency (an invoice: the one of its issue date, BGN up to 2025, EUR from 2026)"
       required: [amount, currency]
       properties:
         amount: { type: string, pattern: '^-?[0-9]+(\.[0-9]{1,2})?$', example: '120.00' }
@@ -1762,6 +1836,78 @@ components:
             properties:
               field: { type: string }
               code: { type: string }
+    InvoiceParty:
+      type: object
+      description: A party as written on a document (ЗДДС чл. 114, ал. 1, т. 4 and 5 `[verify]`); fixed once the document is issued. To issue, `name`, `address` and `identificationNumber` are needed (a private individual needs no number), and the firm's `vatNumber` when it is registered
+      properties:
+        name: { type: string, maxLength: 200 }
+        address: { type: string, maxLength: 300 }
+        identificationNumber: { type: string, pattern: '^[0-9A-Za-z][0-9A-Za-z -]{1,29}$', description: The company or other registration number }
+        vatNumber: { type: string, pattern: '^[A-Z]{2}[0-9A-Z]{2,13}$', description: With the country prefix }
+        individual: { type: boolean, description: 'The client is a private individual; has no meaning for the firm itself' }
+    LineOriginal:
+      type: object
+      description: The line's figures in the currency of `original.currency`, before the conversion
+      properties:
+        unitPrice: { type: string }
+        net: { type: string }
+        vat: { type: string }
+        total: { type: string }
+    InvoiceOriginal:
+      type: object
+      description: The document's figures before it was put in the currency of its issue date
+      properties:
+        currency: { type: string, description: The former currency, example: BGN }
+        rate: { type: string, description: 'Units of the former currency for one unit of the new one', example: '1.95583' }
+        net: { type: string }
+        vat: { type: string }
+        total: { type: string }
+    InvoiceReference:
+      type: object
+      description: The invoice a note changes (for a credit note to a debit note, the invoice the debit note changes)
+      properties:
+        invoiceId: { type: string, format: uuid }
+        number: { type: string }
+        issueDate: { type: string, format: date }
+    CreditedLine:
+      type: object
+      description: What credit notes took of one line so far, in the document's currency
+      properties:
+        lineId: { type: string, format: uuid }
+        net: { type: string }
+        vat: { type: string }
+    CreditLineInput:
+      type: object
+      required: [lineId]
+      properties:
+        lineId: { type: string, format: uuid, description: The invoice's line }
+        net: { type: string, pattern: '^-?[0-9]+(\.[0-9]{1,2})?$', description: 'How much of its net to credit, with the sign of the line; all that is left when left out' }
+    CreditNoteInput:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 1, maxLength: 500, description: Written on the note }
+        amount: { $ref: '#/components/schemas/Money', description: 'With VAT, in the invoice''s currency; not together with `lines`' }
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items: { $ref: '#/components/schemas/CreditLineInput' }
+        taxEventDate: { type: string, format: date, description: 'The day the change came about; today when left out, not before the invoice''s tax event' }
+        recipient: { $ref: '#/components/schemas/InvoiceParty', description: 'The client; the one on the invoice when left out' }
+    DebitNoteInput:
+      type: object
+      required: [reason, lines]
+      properties:
+        reason: { type: string, minLength: 1, maxLength: 500, description: Written on the note }
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items: { $ref: '#/components/schemas/InvoiceLine' }
+        dueDate: { type: string, format: date, description: The firm's payment term from today when left out }
+        taxEventDate: { type: string, format: date, description: 'The day the change came about; today when left out, not before the invoice''s tax event' }
+        recipient: { $ref: '#/components/schemas/InvoiceParty', description: 'The client; the one on the invoice when left out' }
     InvoiceLine:
       type: object
       description: |
@@ -1770,8 +1916,9 @@ components:
         id: { type: string, format: uuid }
         description: { type: string, maxLength: 200, example: 'VAT return, November' }
         quantity: { type: string, pattern: '^[0-9]{1,6}(\.[0-9]{1,3})?$', example: '1', description: 'Default 1' }
-        unitPrice: { type: string, pattern: '^-?[0-9]+(\.[0-9]{1,2})?$', example: '120.00' }
-        vatRate: { type: string, pattern: '^[0-9]{1,2}(\.[0-9]{1,2})?$', example: '20', description: 'Percent, one of the service''s configured rates; default the configured default `[verify]`' }
+        unitPrice: { type: string, pattern: '^-?[0-9]+(\.[0-9]{1,10})?$', example: '120.00', description: 'At most 2 decimals when sent; a line converted to the currency of the issue date may have more, so that quantity x unit price is still its `net`' }
+        vatRate: { type: string, pattern: '^[0-9]{1,2}(\.[0-9]{1,2})?$', example: '20', description: 'Percent, one of the service''s configured rates; default the configured default `[verify]`. A firm not registered for VAT: 0 by default, and any other rate is 400 `vat_not_registered`' }
+        noVatReason: { type: string, maxLength: 200, description: 'The ground for no VAT; needed on a line at 0 before the invoice is issued (the firm''s own from the settings when it is not registered), dropped from a line with VAT' }
         engagementId: { type: string, format: uuid, description: The engagement (practice-service) whose fee this line bills }
         extraWorkId: { type: string, format: uuid, description: The extra work this line bills }
         jobId: { type: string, format: uuid, description: The filed job (work-service) this line bills; work-service moves it to `invoiced` when the invoice is issued }
@@ -1779,28 +1926,31 @@ components:
         net: { type: string, description: Quantity x unit price }
         vat: { type: string }
         total: { type: string }
+        original: { $ref: '#/components/schemas/LineOriginal', description: Set by the service on a converted line }
+        creditedLineId: { type: string, format: uuid, description: 'On a credit note: the line it takes back; set by the service' }
     InvoiceCreate:
       type: object
       required: [clientId, period, lines]
       properties:
         clientId: { type: string, format: uuid, description: The client group }
         entityId: { type: string, format: uuid, description: The entity billed (practice-service) }
-        period: { type: string, pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$', example: '2026-11', description: The month billed; its year sets the currency }
+        period: { type: string, pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$', example: '2026-11', description: The month billed }
         lines:
           type: array
           maxItems: 100
           items: { $ref: '#/components/schemas/InvoiceLine' }
         dueDate: { type: string, format: date }
-        taxEventDate: { type: string, format: date, description: 'Date of the tax event `[verify]`; the issue date when left out' }
+        taxEventDate: { type: string, format: date, description: 'Date of the tax event `[verify]`; when left out, asked for on issue once the billed period is over, else the issue date' }
+        recipient: { $ref: '#/components/schemas/InvoiceParty' }
         note: { type: string, maxLength: 500 }
     InvoiceData:
       type: object
       properties:
-        kind: { type: string, enum: [invoice, credit_note], description: Set by the service }
+        kind: { type: string, enum: [invoice, credit_note, debit_note], description: Set by the service }
         clientId: { type: string, format: uuid, description: The client group (read only after creation) }
         entityId: { type: string, format: uuid }
         period: { type: string, pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$' }
-        currency: { type: string, enum: [BGN, EUR], description: 'Set by the service from the period''s year' }
+        currency: { type: string, enum: [BGN, EUR], description: 'Set by the service: the currency of the issue date''s year (a draft: of the day it was opened)' }
         lines:
           type: array
           maxItems: 100
@@ -1814,11 +1964,32 @@ components:
         dueDate: { type: string, format: date }
         issuedBy: { type: string, description: 'Member id, set on issue' }
         creditOf: { type: string, format: uuid, description: 'On a credit note: the invoice it credits' }
-        creditedBy: { type: string, format: uuid, description: 'On a credited invoice: its credit note' }
+        creditedBy: { type: string, format: uuid, description: 'On an invoice credited in full: the credit note that finished it' }
         creditReason: { type: string, maxLength: 500 }
         paid: { $ref: '#/components/schemas/Money', description: 'What its payments add up to; set by the service once issued' }
-        paidOn: { type: string, format: date, description: 'The date of the payment that made it `paid`; set by the service' }
+        paidOn: { type: string, format: date, description: 'The date of the payment (or credit note in part) that made it `paid`; set by the service' }
         note: { type: string, maxLength: 500 }
+        issuer: { $ref: '#/components/schemas/InvoiceParty', description: 'The firm as it was on the issue date; set by the service' }
+        recipient: { $ref: '#/components/schemas/InvoiceParty' }
+        original: { $ref: '#/components/schemas/InvoiceOriginal', description: Set by the service on a converted document }
+        warnings:
+          type: array
+          description: 'Set on issue, for the firm only: `issued_late` (more than 5 days after the tax event); an open list'
+          items: { type: string, example: issued_late }
+        credited: { $ref: '#/components/schemas/Money', description: 'What its credit notes add up to, in its own currency; set by the service. `total` less `credited` less `paid` is open' }
+        creditedLines:
+          type: array
+          description: For the firm only; set by the service
+          items: { $ref: '#/components/schemas/CreditedLine' }
+        creditNoteIds:
+          type: array
+          items: { type: string, format: uuid }
+        debitNoteIds:
+          type: array
+          items: { type: string, format: uuid }
+        debitOf: { type: string, format: uuid, description: 'On a debit note: the invoice it increases' }
+        invoiceRef: { $ref: '#/components/schemas/InvoiceReference', description: On a note }
+        noteReason: { type: string, maxLength: 500, description: 'On a note: why it was issued (a credit note has it in `creditReason` too)' }
     Invoice:
       allOf:
         - $ref: '#/components/schemas/RecordEnvelope'
@@ -1935,7 +2106,8 @@ components:
       required: [invoiceId, total]
       properties:
         invoiceId: { type: string, format: uuid }
-        total: { $ref: '#/components/schemas/Money' }
+        total: { $ref: '#/components/schemas/Money', description: The total after its credit notes; a debit note is asked for by its own id }
+        credited: { $ref: '#/components/schemas/Money', description: 'Credited so far, in the currency of the total; zero without a credit note' }
         paid: { $ref: '#/components/schemas/Money', description: 'Paid so far, in the currency of the total; zero until a payment is recorded' }
     CheckoutLink:
       type: object
@@ -2198,6 +2370,9 @@ components:
         firstInvoiceNumber: { type: integer, format: int64, minimum: 1, maximum: 9999999999, description: "The number the firm's first issued invoice gets (a firm moving from another system continues its series); fixed once a number was given `[verify]`" }
         seriesStarted: { type: boolean, readOnly: true, description: Whether the firm's series has given a number (set by the service) }
         debitNoticeDays: { type: integer, minimum: 1, maximum: 30, description: "AF40: days between a direct-debit collection's pre-notification and the collection; a collection is never sooner than this from the day it is scheduled `[verify]` (SEPA: 14 unless agreed otherwise)" }
+        issuer: { $ref: '#/components/schemas/InvoiceParty', description: The firm's own details for its invoices; nothing is issued until they are stated }
+        vatRegistered: { type: boolean, description: 'Whether the firm is registered for VAT; absent until stated, and nothing is issued before. Decides the default VAT rate and refuses VAT when false' }
+        noVatReason: { type: string, maxLength: 200, description: 'The ground written on lines without VAT of a firm that is not registered, when a line names none' }
     StatementMatchingSettings:
       type: object
       required: [ownClientId]

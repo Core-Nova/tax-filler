@@ -2,6 +2,7 @@ package bg.taxfiller.billing.repository
 
 import bg.taxfiller.billing.model.BillingSettings
 import bg.taxfiller.billing.model.Checkout
+import bg.taxfiller.billing.model.FirmDetails
 import bg.taxfiller.billing.model.Payment
 import bg.taxfiller.billing.model.PaymentQuery
 import bg.taxfiller.billing.model.SweptInvoice
@@ -192,7 +193,8 @@ class JdbcSettingsRepository(
     override fun find(firmId: UUID): BillingSettings? =
         jdbc
             .sql(
-                "select payment_term_days, pause_on_overdue, overdue_days, first_invoice_number, debit_notice_days " +
+                "select payment_term_days, pause_on_overdue, overdue_days, first_invoice_number, debit_notice_days, " +
+                    "issuer_name, issuer_address, issuer_identification_number, issuer_vat_number, vat_registered, no_vat_reason " +
                     "from billing_settings where firm_id = ?",
             ).param(firmId)
             .query { rs, _ ->
@@ -202,6 +204,15 @@ class JdbcSettingsRepository(
                     rs.getInt("overdue_days"),
                     rs.getLong("first_invoice_number"),
                     debitNoticeDays = rs.getInt("debit_notice_days"),
+                    issuer =
+                        FirmDetails(
+                            rs.getString("issuer_name"),
+                            rs.getString("issuer_address"),
+                            rs.getString("issuer_identification_number"),
+                            rs.getString("issuer_vat_number"),
+                        ),
+                    vatRegistered = rs.getObject("vat_registered") as Boolean?,
+                    noVatReason = rs.getString("no_vat_reason"),
                 )
             }.optional()
             .orElse(null)
@@ -215,10 +226,15 @@ class JdbcSettingsRepository(
         jdbc
             .sql(
                 "insert into billing_settings (firm_id, payment_term_days, pause_on_overdue, overdue_days, first_invoice_number, " +
-                    "debit_notice_days, updated_by, updated_at) values (?, ?, ?, ?, ?, ?, ?, ?) on conflict (firm_id) do update set " +
+                    "debit_notice_days, issuer_name, issuer_address, issuer_identification_number, issuer_vat_number, vat_registered, " +
+                    "no_vat_reason, updated_by, updated_at) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) " +
+                    "on conflict (firm_id) do update set " +
                     "payment_term_days = excluded.payment_term_days, pause_on_overdue = excluded.pause_on_overdue, " +
                     "overdue_days = excluded.overdue_days, first_invoice_number = excluded.first_invoice_number, " +
-                    "debit_notice_days = excluded.debit_notice_days, " +
+                    "debit_notice_days = excluded.debit_notice_days, issuer_name = excluded.issuer_name, " +
+                    "issuer_address = excluded.issuer_address, vat_registered = excluded.vat_registered, " +
+                    "issuer_identification_number = excluded.issuer_identification_number, " +
+                    "issuer_vat_number = excluded.issuer_vat_number, no_vat_reason = excluded.no_vat_reason, " +
                     "updated_by = excluded.updated_by, updated_at = excluded.updated_at",
             ).params(
                 firmId,
@@ -227,6 +243,12 @@ class JdbcSettingsRepository(
                 settings.overdueDays,
                 settings.firstInvoiceNumber,
                 settings.debitNoticeDays,
+                settings.issuer.name,
+                settings.issuer.address,
+                settings.issuer.identificationNumber,
+                settings.issuer.vatNumber,
+                settings.vatRegistered,
+                settings.noVatReason,
                 by,
                 Timestamp.from(at),
             ).update()
@@ -243,7 +265,8 @@ class JdbcSettingsRepository(
         return jdbc
             .sql(
                 "select i.firm_id, i.id from invoice i left join billing_settings s on s.firm_id = i.firm_id " +
-                    "where i.status in ('issued', 'partial') and i.data ->> 'kind' = 'invoice' and (i.data ->> 'dueDate') is not null " +
+                    "where i.status in ('issued', 'partial') and i.data ->> 'kind' in ('invoice', 'debit_note') " +
+                    "and (i.data ->> 'dueDate') is not null " +
                     "and cast(i.data ->> 'dueDate' as date) + coalesce(s.overdue_days, 0) < cast(:today as date) " +
                     "order by i.data ->> 'dueDate', i.id limit :limit",
             ).param("today", today.toString())

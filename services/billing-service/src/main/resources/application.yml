@@ -44,10 +44,15 @@ taxfiller:
       # the cached counter other services read for `slotAvailable`, and how long a confirmed membership is remembered
       counter-ttl-seconds: 30
       membership-ttl-seconds: 60
-    # the currency of a period's or work date's money, first year of each: written from the country's packs (CY06)
+    # the currency of an invoice's issue date or a work date, first year of each: written from the country's packs (CY06)
     currency-since:
       '1999': BGN
       '2026': EUR
+    # V50: how many units of a former currency are one unit of the currency after it in currency-since (the fixed rate of
+    # the changeover); every former currency needs one. Used when a draft opened in the former currency is issued, when
+    # an older fee or extra work is billed, and for notes to older invoices.
+    fixed-rates:
+      BGN: '1.95583'
     plans:
       # V14, V31 (flag billing.withdrawal): a person's paid plans, data until the platform's product catalogue exists,
       # listed by GET /v1/plans. Each plan, by key ([a-z0-9][a-z0-9_-]*): price (a decimal above 0, at most 2 places,
@@ -91,6 +96,10 @@ taxfiller:
       default-vat-rate: ${BILLING_DEFAULT_VAT_RATE:20}
       # days from the issue date to the due date when a draft names no due date (a product default, the demo's 14 days)
       payment-term-days: ${BILLING_PAYMENT_TERM_DAYS:14}
+      # ЗДДС чл. 113, ал. 4: days from the tax event to the issue; a later document is issued with the warning issued_late
+      issue-within-days: 5
+      # a tax event date more than this many months before the billed period is refused as a typing error
+      tax-event-months-before: 12
     payments:
       # The provider of the portal's checkouts, saved methods and charges: `fake` (no money moves, no card data anywhere;
       # outcomes only from notices a test posts) or `sandbox` (OP14: a provider's test mode inside the service, outcomes

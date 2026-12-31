@@ -57,6 +57,28 @@ interface CreateInvoiceEndpoint {
     ): ResponseEntity<Invoice>
 }
 
+/** `POST /v1/invoices/{id}/credit-notes` of billing-service (`creditInvoice`). */
+interface CreditInvoiceEndpoint {
+    @PostMapping("/invoices/{id}/credit-notes")
+    fun creditInvoice(
+        @PathVariable("id") id: UUID,
+        @RequestBody request: CreditNoteInput,
+        @RequestHeader("Idempotency-Key") idempotencyKey: UUID,
+        @RequestHeader("If-Match") ifMatch: String,
+    ): ResponseEntity<Invoice>
+}
+
+/** `POST /v1/invoices/{id}/debit-notes` of billing-service (`debitInvoice`). */
+interface DebitInvoiceEndpoint {
+    @PostMapping("/invoices/{id}/debit-notes")
+    fun debitInvoice(
+        @PathVariable("id") id: UUID,
+        @RequestBody request: DebitNoteInput,
+        @RequestHeader("Idempotency-Key") idempotencyKey: UUID,
+        @RequestHeader("If-Match") ifMatch: String,
+    ): ResponseEntity<Invoice>
+}
+
 /** `DELETE /v1/extra-work/{id}` of billing-service (`deleteExtraWork`). */
 interface DeleteExtraWorkEndpoint {
     @DeleteMapping("/extra-work/{id}")

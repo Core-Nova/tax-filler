@@ -9,6 +9,8 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.context.annotation.Import
 import java.time.Duration
+import java.time.LocalDate
+import java.time.ZoneId
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 
@@ -43,7 +45,8 @@ class ReminderLimitTest : BillingTestBase() {
         val partner = partner(firm)
         val client = someone()
         val contact = contact(firm, client)
-        return Triple(partner, issue(newInvoice(partner, client), partner), contact)
+        val today = LocalDate.ofInstant(clock.now, ZoneId.of("Europe/Sofia"))
+        return Triple(partner, issueWith(newInvoice(partner, client), partner, issueInput(today)).also { it.status shouldBe 200 }, contact)
     }
 
     @Test

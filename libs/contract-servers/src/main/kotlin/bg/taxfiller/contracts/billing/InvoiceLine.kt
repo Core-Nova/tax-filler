@@ -13,6 +13,7 @@ data class InvoiceLine(
     val quantity: String? = null,
     val unitPrice: String? = null,
     val vatRate: String? = null,
+    val noVatReason: String? = null,
     val engagementId: UUID? = null,
     val extraWorkId: UUID? = null,
     val jobId: UUID? = null,
@@ -20,4 +21,6 @@ data class InvoiceLine(
     val net: String? = null,
     val vat: String? = null,
     val total: String? = null,
+    val original: LineOriginal? = null,
+    val creditedLineId: UUID? = null,
 )

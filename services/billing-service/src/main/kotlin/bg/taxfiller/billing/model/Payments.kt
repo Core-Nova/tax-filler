@@ -303,6 +303,12 @@ data class BillingSettings(
     val seriesStarted: Boolean = false,
     /** `[verify]` Days between a direct-debit collection's pre-notification and the collection (AF40). */
     val debitNoticeDays: Int = DEFAULT_DEBIT_NOTICE_DAYS,
+    /** The firm's own details, copied onto each document it issues (V50). */
+    val issuer: FirmDetails = FirmDetails(),
+    /** Whether the firm is registered for VAT; null: not stated, and nothing is issued until it is. */
+    val vatRegistered: Boolean? = null,
+    /** The ground written on lines without VAT of a firm that is not registered, when a line names none. */
+    val noVatReason: String? = null,
 ) {
     companion object {
         /** `[verify]` The SEPA rulebook's 14 calendar days unless agreed otherwise. */
@@ -310,13 +316,24 @@ data class BillingSettings(
     }
 }
 
-/** A `PUT /v1/settings`: fields left null keep their value. */
+/** Who the firm is on its invoices: what ЗДДС чл. 114, ал. 1, т. 4 asks of the supplier; null: not stated yet. */
+data class FirmDetails(
+    val name: String? = null,
+    val address: String? = null,
+    val identificationNumber: String? = null,
+    val vatNumber: String? = null,
+)
+
+/** A `PUT /v1/settings`: fields left null keep their value; [issuer] replaces all its details; an empty [noVatReason] clears it. */
 data class SettingsChange(
     val paymentTermDays: Int? = null,
     val pauseOnOverdue: Boolean? = null,
     val overdueDays: Int? = null,
     val firstInvoiceNumber: Long? = null,
     val debitNoticeDays: Int? = null,
+    val issuer: FirmDetails? = null,
+    val vatRegistered: Boolean? = null,
+    val noVatReason: String? = null,
 )
 
 /** An unpaid invoice the overdue sweep found, by firm. */

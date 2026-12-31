@@ -13,4 +13,7 @@ data class BillingSettings(
     val firstInvoiceNumber: Long? = null,
     val seriesStarted: Boolean? = null,
     val debitNoticeDays: Int? = null,
+    val issuer: InvoiceParty? = null,
+    val vatRegistered: Boolean? = null,
+    val noVatReason: String? = null,
 )

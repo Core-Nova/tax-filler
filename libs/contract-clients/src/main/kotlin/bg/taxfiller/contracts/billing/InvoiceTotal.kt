@@ -10,5 +10,6 @@ import java.util.UUID
 data class InvoiceTotal(
     val invoiceId: UUID,
     val total: Money,
+    val credited: Money? = null,
     val paid: Money? = null,
 )

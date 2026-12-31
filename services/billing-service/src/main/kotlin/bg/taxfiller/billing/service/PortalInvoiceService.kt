@@ -154,12 +154,18 @@ class PortalInvoiceService(
     }
 
     private fun portalView(record: StoredRecord): RecordView {
-        val view = views.view(InvoiceKind, Caller.system(record.firmId), record)
+        val shown = record.copy(data = record.data.deepCopy().apply { remove(FIRM_ONLY) })
+        val view = views.view(InvoiceKind, Caller.system(record.firmId), shown)
         return view.copy(actions = emptyList())
     }
 
     private fun firmResource(caller: Caller): Resource =
         Resource(ResourceTypes.FIRM, caller.firmId.toString(), owner = null, firm = caller.firmId.toString())
+
+    private companion object {
+        /** What the firm sees of its own work on an invoice and a client does not. */
+        val FIRM_ONLY = listOf(InvoiceKind.WARNINGS, InvoiceKind.CREDITED_LINES)
+    }
 
     /** A checkout about to be made: the invoice, what is open on it, and an open checkout for that amount to hand out again. */
     private class CheckoutPlan(

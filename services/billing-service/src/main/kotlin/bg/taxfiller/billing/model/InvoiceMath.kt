@@ -13,7 +13,7 @@ data class LineAmounts(
 /**
  * The arithmetic of an invoice `[verify]` against ЗДДС and the accounting rules: a line's net is quantity x unit price
  * and its VAT is net x rate / 100, each rounded half up to cents on the line; the invoice's totals are the sums of its
- * lines. The currency is the one of the period's year (libs/common `CurrencyCalendar`, configured from the packs, CY06).
+ * lines. The currency is the one of the issue date's year (libs/common `CurrencyCalendar`, configured from the packs, CY06).
  */
 object InvoiceMath {
     private val HUNDRED = BigDecimal(100)
@@ -25,9 +25,15 @@ object InvoiceMath {
         vatRate: BigDecimal,
     ): LineAmounts {
         val net = quantity.multiply(unitPrice).setScale(CENTS, RoundingMode.HALF_UP)
-        val vat = net.multiply(vatRate).divide(HUNDRED).setScale(CENTS, RoundingMode.HALF_UP)
+        val vat = vatOf(net, vatRate)
         return LineAmounts(net, vat, net + vat)
     }
+
+    /** The VAT of [net] at [vatRate] percent, half up to cents. */
+    fun vatOf(
+        net: BigDecimal,
+        vatRate: BigDecimal,
+    ): BigDecimal = net.multiply(vatRate).divide(HUNDRED).setScale(CENTS, RoundingMode.HALF_UP)
 
     /** The sums of [lines]: zero when there are none. */
     fun total(lines: List<LineAmounts>): LineAmounts =

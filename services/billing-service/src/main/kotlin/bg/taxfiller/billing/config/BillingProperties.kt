@@ -28,6 +28,8 @@ data class BillingProperties(
     val flags: Flags = Flags(),
     /** First year of each currency of invoices and extra work, from the country's packs' `pack.yaml` (CY06). */
     val currencySince: Map<Int, String> = emptyMap(),
+    /** Units of each former currency for one unit of the currency after it in [currencySince] (V50), e.g. BGN per EUR. */
+    val fixedRates: Map<String, String> = emptyMap(),
     val plans: Plans = Plans(),
 ) {
     /**
@@ -136,6 +138,10 @@ data class BillingProperties(
         val vatRates: List<String> = listOf("20", "0"),
         val defaultVatRate: String = "20",
         val paymentTermDays: Long = 14,
+        /** ЗДДС чл. 113, ал. 4: days from the tax event to the issue before the warning `issued_late` (V50). */
+        val issueWithinDays: Long = 5,
+        /** How many months before the billed period a tax event date is still taken for one (a check against typing errors). */
+        val taxEventMonthsBefore: Long = 12,
     )
 
     data class Outbox(

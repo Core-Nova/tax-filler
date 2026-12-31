@@ -72,8 +72,10 @@ internal fun isSystem(context: TransitionContext): Boolean = context.caller.prin
  * Invoice or credit note of a client group (demo `LIFE.inv`): draft → issued (`issue`: numbered, dated, locked with
  * `invoice_issued`) → credited (`credit`, with a reason: a credit note is issued for it). Payments move it by the
  * system only: issued → partial (`pay_part`), issued, partial or overdue → paid (`pay`); the overdue sweep moves an
- * unpaid one issued or partial → overdue (`overdue`). A part paid or overdue invoice is credited the same way. Only a
- * draft changes; an issued invoice still moves. A credit note is made issued and never moves.
+ * unpaid one issued or partial → overdue (`overdue`). A part paid, paid or overdue invoice is credited the same way (V50:
+ * `credit` takes all that is not credited yet; a note in part leaves the status, or settles what is open). Only a draft
+ * changes; an issued invoice still moves. A credit note is made issued and never moves; a debit note is made issued and
+ * then moves like an invoice.
  */
 object InvoiceKind : RecordKind {
     const val DRAFT = "draft"
@@ -86,6 +88,10 @@ object InvoiceKind : RecordKind {
     const val KIND = "kind"
     const val KIND_INVOICE = "invoice"
     const val KIND_CREDIT_NOTE = "credit_note"
+
+    /** A debit note (V50): an increase of an issued invoice; paid, reminded of and overdue on its own like an invoice. */
+    const val KIND_DEBIT_NOTE = "debit_note"
+    const val ENTITY_ID = "entityId"
     const val CLIENT_ID = "clientId"
     const val PERIOD = "period"
     const val CURRENCY = "currency"
@@ -106,6 +112,24 @@ object InvoiceKind : RecordKind {
     const val NOTE = "note"
     const val REASON = "reason"
 
+    // V50: the parties and the figures frozen on issue, and an invoice's notes
+    const val ISSUER = "issuer"
+    const val RECIPIENT = "recipient"
+
+    /** The figures a document had before it was put in the currency of its issue date (also on each of its lines). */
+    const val ORIGINAL = "original"
+    const val WARNINGS = "warnings"
+
+    /** The warning on a document issued later after its tax event than the law allows. */
+    const val ISSUED_LATE = "issued_late"
+    const val CREDITED_AMOUNT = "credited"
+    const val CREDITED_LINES = "creditedLines"
+    const val CREDIT_NOTE_IDS = "creditNoteIds"
+    const val DEBIT_NOTE_IDS = "debitNoteIds"
+    const val DEBIT_OF = "debitOf"
+    const val INVOICE_REF = "invoiceRef"
+    const val NOTE_REASON = "noteReason"
+
     const val ISSUE = "issue"
     const val CREDIT = "credit"
     const val PAY_PART = "pay_part"
@@ -125,7 +149,9 @@ object InvoiceKind : RecordKind {
     override val writePermission = BillingPermissions.INVOICE_ISSUE
     override val movesWhenLocked = true
     override val readOnlyFields =
-        setOf(KIND, CURRENCY, NET, VAT, TOTAL, NUMBER, ISSUE_DATE, ISSUED_BY, CREDIT_OF, CREDITED_BY, CREDIT_REASON, PAID_AMOUNT, PAID_ON)
+        setOf(KIND, CURRENCY, NET, VAT, TOTAL, NUMBER, ISSUE_DATE, ISSUED_BY, CREDIT_OF, CREDITED_BY, CREDIT_REASON, PAID_AMOUNT, PAID_ON) +
+            setOf(ISSUER, ORIGINAL, WARNINGS, CREDITED_AMOUNT, CREDITED_LINES, CREDIT_NOTE_IDS, DEBIT_NOTE_IDS, DEBIT_OF, INVOICE_REF) +
+            NOTE_REASON
     override val sortKeys = setOf("createdAt", "updatedAt", "status", "number", "issueDate", "dueDate", "period")
 
     override val machine =
@@ -141,7 +167,7 @@ object InvoiceKind : RecordKind {
             ),
             listOf(
                 Transition(ISSUE, setOf(DRAFT), ISSUED, BillingPermissions.INVOICE_ISSUE),
-                Transition(CREDIT, setOf(ISSUED, PARTIAL, OVERDUE), CREDITED, BillingPermissions.INVOICE_CREDIT, listOf(REASON)),
+                Transition(CREDIT, PAYABLE + PAID, CREDITED, BillingPermissions.INVOICE_CREDIT, listOf(REASON)),
                 Transition(PAY_PART, setOf(ISSUED), PARTIAL, BillingPermissions.INVOICE_ISSUE, automatic = PAYMENT_RECORDED),
                 Transition(PAY, PAYABLE, PAID, BillingPermissions.INVOICE_ISSUE, automatic = PAYMENT_RECORDED),
                 Transition(MARK_OVERDUE, setOf(ISSUED, PARTIAL), OVERDUE, BillingPermissions.INVOICE_ISSUE, automatic = OVERDUE_SWEEP),
@@ -155,7 +181,7 @@ object InvoiceKind : RecordKind {
     /** Whether [record] is a credit note (it never moves). */
     fun isCreditNote(record: StoredRecord): Boolean = record.data.path(KIND).asText() == KIND_CREDIT_NOTE
 
-    /** Whether [record] is an invoice that takes payments now (issued, part paid or overdue; never a credit note). */
+    /** Whether [record] is an invoice that takes payments now or debit note that takes payments now (issued, part paid or overdue; never a credit note). */
     fun isPayable(record: StoredRecord): Boolean = record.status in PAYABLE && !isCreditNote(record)
 }
 

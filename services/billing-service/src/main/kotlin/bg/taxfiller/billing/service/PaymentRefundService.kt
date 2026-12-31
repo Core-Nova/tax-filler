@@ -27,7 +27,8 @@ import java.util.UUID
 /**
  * Refunds of payments the provider took for a firm's invoices (AX10 leftover), decided before the handler with
  * `invoice.credit` on the invoice (a partner right). Only money the invoice no longer needs goes back: every payment of
- * a credited invoice, else what its payments add up to above its total (a payment that arrived after it was paid). Per
+ * a credited invoice, else what its payments add up to above its total less its credit notes (a payment that arrived after
+ * it was paid, or a note in part to a paid invoice, V50). Per
  * payment at most what it was less its earlier refunds (pending and succeeded ones count, failed ones do not); above
  * either limit is 422 `refund_too_high` with the limit. A manual payment is 422 `not_provider_payment` (paid back by
  * hand). The invoice's `paid` and status never change.
@@ -130,7 +131,7 @@ class PaymentRefundService(
 
     /**
      * How much of [payment] may still go back: at most what it was less its refunds, and at most what the invoice no
-     * longer needs (every payment once credited, else what was paid above the total) less all its refunds.
+     * longer needs (every payment once credited, else what was paid above the total less its credit notes) less all its refunds.
      */
     private fun refundable(
         invoice: StoredRecord,
@@ -138,7 +139,7 @@ class PaymentRefundService(
         payment: Payment,
     ): BigDecimal {
         val active = refunds.ofInvoice(invoice.firmId, invoice.id).filter { it.status != PaymentRefund.FAILED }
-        val needed = if (invoice.status == InvoiceKind.CREDITED) BigDecimal.ZERO else settlement.totalOf(invoice)
+        val needed = if (invoice.status == InvoiceKind.CREDITED) BigDecimal.ZERO else owedIn(invoice.data)
         val ofInvoice = payments.sumOf { it.amount } - needed - active.sumOf { it.amount }
         val ofPayment = payment.amount - active.filter { it.paymentId == payment.id }.sumOf { it.amount }
         return ofInvoice.min(ofPayment).max(BigDecimal.ZERO).setScale(CENTS)

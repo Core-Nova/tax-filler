@@ -15,5 +15,6 @@ data class InvoiceCreate(
     val lines: List<InvoiceLine>,
     val dueDate: LocalDate? = null,
     val taxEventDate: LocalDate? = null,
+    val recipient: InvoiceParty? = null,
     val note: String? = null,
 )

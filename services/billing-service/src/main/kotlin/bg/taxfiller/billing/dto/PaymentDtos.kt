@@ -72,13 +72,17 @@ data class BillingSettingsData(
     @field:Min(1) @field:Max(9_999_999_999) val firstInvoiceNumber: Long? = null,
     val seriesStarted: Boolean? = null,
     @field:Min(1) @field:Max(30) val debitNoticeDays: Int? = null,
+    @field:Valid val issuer: PartyData? = null,
+    val vatRegistered: Boolean? = null,
+    @field:Size(max = 200) val noVatReason: String? = null,
 )
 
-/** `InvoiceTotal`: one invoice's total in its own currency and what was paid on it so far (same currency). */
+/** `InvoiceTotal`: one invoice's total after its credit notes in its own currency, and what was paid and credited on it so far. */
 data class InvoiceTotalData(
     val invoiceId: UUID,
     val total: MoneyData,
     val paid: MoneyData,
+    val credited: MoneyData,
 )
 
 /** `InvoiceTotalList`: the totals of the invoices asked for that the caller may see. */

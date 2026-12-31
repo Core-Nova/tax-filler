@@ -255,7 +255,8 @@ class JdbcSavedMethodRepository(
             .sql(
                 "select i.id from invoice i join payment_method m on m.firm_id = i.firm_id and m.client_id = i.client_id " +
                     "and m.kind = 'direct_debit' and m.status = 'active' " +
-                    "where i.firm_id = ? and i.status in ('issued', 'partial', 'overdue') and i.data ->> 'kind' = 'invoice' " +
+                    "where i.firm_id = ? and i.status in ('issued', 'partial', 'overdue') " +
+                    "and i.data ->> 'kind' in ('invoice', 'debit_note') " +
                     "and (i.data ->> 'dueDate') is not null and not exists (select 1 from payment_attempt a " +
                     "where a.firm_id = i.firm_id and a.invoice_id = i.id " +
                     "and ((a.kind = 'collection' and a.status <> 'cancelled') " +

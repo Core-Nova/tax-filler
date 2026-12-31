@@ -22,14 +22,16 @@ fields from the demo [docs/demo/firm-workspace.html](../../docs/demo/firm-worksp
 against ЗДДС (чл. 114 for the invoice's contents and numbering) and the accounting rules: the 10-digit sequential number
 per firm with no gaps, one series for invoices and credit notes, credit notes with negative amounts, the VAT rates
 (20 and 0, default 20, `taxfiller.billing.invoices.*`), rounding per line, the tax event date defaulting to the issue
-date, a firm continuing its series from another system (`firstInvoiceNumber`). skills/tax-law has no invoice topic yet;
+date, a firm continuing its series from another system (`firstInvoiceNumber`). V50 follows the legal review of
+30 December 2026 (L5-07, L5-18 to L5-20): currency by issue date (ЗДДС чл. 114, ал. 5), parties and the ground for no
+VAT (чл. 114, ал. 1; чл. 113, ал. 9), the tax event date and the 5 days (чл. 25; чл. 113, ал. 4), notes (чл. 115). skills/tax-law has no invoice topic yet;
 none of these names a legal basis in code.
 
 ## Firm invoicing (built, slices A and B)
 
 | Record (`type`, table)                  | Statuses and moves (action key)                                                                                                                                                                                                                                                                                                                                                                                                                        | Write permission |
 | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------- |
-| invoice (`invoice`, `invoice`)          | draft → issued `issue` (a line needed, else 422 `no_lines`); issued, partial, overdue → credited `credit` (`invoice.credit`, `input.reason`). The system only: issued → partial `pay_part`, issued/partial/overdue → paid `pay` (payments), issued/partial → overdue `overdue` (the sweep); a member gets 403 `permission_missing`. Not draft: locked `invoice_issued`, moves still go; only a draft is deleted (`not_draft`). Credit notes never move | `invoice.issue`  |
+| invoice (`invoice`, `invoice`)          | draft → issued `issue` (a line needed, else 422 `no_lines`); issued, partial, overdue, paid → credited `credit` (`invoice.credit`, `input.reason`). The system only: issued → partial `pay_part`, issued/partial/overdue → paid `pay` (payments), issued/partial → overdue `overdue` (the sweep); a member gets 403 `permission_missing`. Not draft: locked `invoice_issued`, moves still go; only a draft is deleted (`not_draft`). Credit notes never move; debit notes move like invoices | `invoice.issue`  |
 | extra work (`extra_work`, `extra_work`) | open → written_off `writeoff` (optional `input.reason`) → open `reopen`, both `invoice.credit`; open → billed `bill` and back `unbill` by the system only (a member gets 403 `permission_missing`); billed locks with `invoice_issued`; only open work no draft carries is deleted (`not_open`, `on_invoice`)                                                                                                                                          | `invoice.issue`  |
 
 Reads need `invoice.read` (partner, accountant, assistant, read-only); issue, credit, payments and reminders are
@@ -46,6 +48,51 @@ none here; portal contacts have only `/v1/portal/invoices` (`portal.read`, the c
 | `POST /v1/portal/invoices/{id}/checkout`                  | The provider's page for what is open (an open checkout of the same amount within 30 minutes is reused)                                                                                                                                                                                                                                                                                                                                                    | `portal.pay`                     |
 | `POST /v1/webhooks/payments/{provider}`                   | The provider's signed notice; no token                                                                                                                                                                                                                                                                                                                                                                                                                    | none (signature)                 |
 | `GET` / `PUT /v1/settings`                                | `paymentTermDays`, `pauseOnOverdue`, `overdueDays`, `firstInvoiceNumber` (`seriesStarted` read only), `debitNoticeDays` (AF40)                                                                                                                                                                                                                                                                                                                            | `invoice.read` / `firm.manage`   |
+
+## What an issued document holds (V50)
+
+Everything here sits behind the module's own flag `firm.billing`; the refusals are part of issuing and not switchable.
+Order of the checks: a line, the firm's details, the client's details, the tax event date, VAT; the number is taken last.
+
+- **Currency.** The one of the issue date's year (`CurrencyCalendar`), never of the billed period. A draft is in the
+  currency of the day it was opened and keeps it through its edits (its unit prices are in it); issuing converts it at
+  the fixed rate (`taxfiller.billing.fixed-rates`, units of the former currency; `FixedRates`, checked at start-up,
+  only forwards) and keeps the old figures in `original` (document: currency, rate, sums; each line: price, net, VAT,
+  total). Rounding (`InvoiceConversion`): net half up to cents, VAT = rate of that net, sums = sums of lines; the unit
+  price has as few decimals (2 to 10) as still give the net. A fee or extra work in the former currency is converted
+  when a line takes it; one in a later currency than the draft's is 400 `wrong_currency`.
+- **Parties** (`InvoiceParties`). The firm's own details are kept here: `issuer` {name, address, identificationNumber,
+  vatNumber}, `vatRegistered`, `noVatReason` in `PUT /v1/settings` (`firm.manage`; V14 columns of `billing_settings`).
+  The client's are stated on the draft (`recipient`) or in the issue (`input.recipient`); billing projects only ids and
+  access of clients, so there is no other source. Both are copied onto the document; later changes never touch it. 422
+  `issuer_details_missing` / `recipient_details_missing` with `missing`. A private person (`individual`) needs no number.
+- **VAT.** `vatRegistered` false: lines default to 0 and any other rate is 400 `vat_not_registered` on a draft, 422 on
+  issue. A line at 0 needs `noVatReason` by the issue (422 `no_vat_reason_required`, `lines`); the setting `noVatReason`
+  fills it only for a firm that is not registered.
+- **Tax event date** (`TaxEventDates`). `input.taxEventDate`, else the draft's, else the issue date while the billed
+  month still runs; after it 422 `tax_event_date_required`. Not in the future, not over 12 months before the billed
+  period (`tax-event-months-before`, a typing check, not law). Issued more than `issue-within-days` (5) after it: the
+  warning `issued_late` in `data.warnings` (not shown in the portal).
+- **Credit notes** (`InvoiceNoteService`, `CreditPlanner`, `InvoiceNotes`): `POST /v1/invoices/{id}/credit-notes`
+  (`invoice.credit`, `Idempotency-Key`, `If-Match`) with `amount` (with VAT, one VAT rate), `lines` (net per line) or
+  neither (the rest); several per document, also when paid, and to a debit note. In the document's own currency; the
+  note itself in today's. The invoice keeps `credited`, `creditedLines`, `creditNoteIds`; its row is locked, so notes at
+  once never exceed the rest (422 `credit_too_high`, `creditable`). Nothing left: the move `credit` with its event, as
+  from `/transitions` (which credits the rest). In part: no event of its own; the invoice becomes `paid` when its
+  payments cover the rest (with the paid event, so a pause ends), else keeps its status; extra work of a line credited to
+  its end by `lines` is open again. Open = total - credited - paid everywhere: payments, checkout, charges, debits,
+  statement matching, reminders, sweep. Refundable = paid above total - credited.
+- **Debit notes**: `POST /v1/invoices/{id}/debit-notes` (`invoice.issue`), hand-written lines above zero in the invoice's
+  currency. A document of its own (`kind` `debit_note`, `debitOf`): due, paid, reminded of, overdue, credited; publishes
+  `issued`. The invoice's status and balance do not change (`debitNoteIds` names it).
+- A note carries `noteReason` and `invoiceRef` (the invoice's id, number and date; for a credit note to a debit note
+  also the invoice). Its tax event date is the day of the change: today unless stated, not before the invoice's.
+- `GET /v1/invoice-totals` answers `total` net of the credit notes, and `credited`; insights needs no change.
+- Documents issued before V50 are not altered: a note to one needs `recipient` in the request.
+- Not built: the finished document (PDF), the BFF and client screens. A payment is still recorded
+  in the invoice's currency, so an unpaid invoice in leva takes payments in leva only.
+- Tests: `InvoiceIssueRulesTest`, `InvoiceNoteTest`, `ChangeoverTest` (moved clock), `InvoiceConversionTest`,
+  `CreditPlannerTest`.
 
 ## Saved methods and direct debit (AF40, flags `billing.saved_methods`, `billing.direct_debit`)
 
@@ -128,7 +175,7 @@ collection with its idempotency key, the provider's reference, the collection da
 
 `POST /v1/invoices/{id}/refunds` (`invoice.credit` on the invoice, `Idempotency-Key`, `{paymentId, amount: Money,
 reason?}`) pays part or all of a provider payment back through the provider that took it; `GET` lists the invoice's
-refunds. The refundable amount is what was paid beyond what is owed (the whole total once credited) and never more than
+refunds. The refundable amount is what was paid beyond what is owed (total less credit notes; everything once credited) and never more than
 the payment less its earlier refunds; failed refunds do not count. Refusals: 422 `not_provider_payment` (a payment
 recorded by hand: refund it outside the app), 422 `refund_too_high` (extension `refundable`), 400 `not_positive`,
 `invalid` (more than 2 decimals), `wrong_currency`, `paymentId not_found`; the same key with another body is 409. The
@@ -256,15 +303,15 @@ row-level security on the workspace (the setting `app.firm_id` bound to the work
   by hand (`description`, `unitPrice`). `jobId` names the filed job it bills. Quantity defaults to 1, `vatRate` to the
   configured default; `net`, `vat`, `total` per line and the invoice's totals are computed (`InvoiceMath`, half up to
   cents per line `[verify]`).
-- **Money.** Decimal strings; the currency follows the period's year (`CurrencyCalendar` from
-  `taxfiller.billing.currency-since`, written from the country's packs, CY06: BGN up to 2025, EUR from 2026 for BG); an engagement fee or extra work in another currency is 400 `wrong_currency`. Extra work's amount is in the
+- **Money.** Decimal strings; the currency follows the issue date's year (`CurrencyCalendar` from
+  `taxfiller.billing.currency-since`, written from the country's packs, CY06: BGN up to 2025, EUR from 2026 for BG; see "What an issued document holds"). Extra work's amount is in the
   currency of its work date's year.
 - **Numbering.** `invoice_number_series` per firm: issuing (and each credit note) takes the next number by an upsert
   with the row locked in the transaction of the issue, so concurrent issues queue and a rolled-back issue gives its
   number back; a unique index refuses a second use. Drafts have no number, so deleting one leaves no gap.
-- **Issue** sets `number`, `issueDate` (today, Europe/Sofia), `taxEventDate` and `dueDate` (+ `payment-term-days`, 14)
+- **Issue** sets `number`, `issueDate` (today, Europe/Sofia), `taxEventDate` (V50), both parties and `dueDate` (+ `payment-term-days`, 14)
   unless set, `issuedBy`; the extra work it carries becomes billed (`invoiceId`); `billing.firm_invoice.issued.v1` with
-  `jobIds` and (AX12, insights-service's aging report) `dueDate`; no amounts. **Credit** sets `creditedBy` and `creditReason`, issues the credit note (`kind` `credit_note`, `creditOf`,
+  `jobIds` and (AX12, insights-service's aging report) `dueDate`; no amounts. **Credit** (the rest, V50) sets `creditedBy` and `creditReason`, issues the credit note (`kind` `credit_note`, `creditOf`,
   the lines and totals negated, numbered and dated), puts its extra work back to open and publishes
   `billing.firm_invoice.credited.v1` with `creditNoteId`. A new invoice is then made by hand.
 - **Tenancy.** The firm is the token's `ws` (only with `ws_roles`: a `ws` alone is a solo workspace and behaves like no `ws` on the firm routes and for flag targeting, `FirmClaims`, `SoloWorkspaceTest`; the AC08 client slots are per workspace, solo ones included, by design). Every transaction starts with `FirmScope.bind` (`FirmTransactions`);
@@ -297,7 +344,7 @@ row-level security on the workspace (the setting `app.firm_id` bound to the work
   is 403); one invoice and the checkout are decided before the handler on the invoice's client group. Drafts and
   entities the access does not name are 404. Envelopes carry no actions and link to `/v1/portal/invoices/{id}`.
 - **Overdue sweep** (`OverdueSweepService`, hourly, `taxfiller.billing.sweep.*`): with no firm bound it reads through
-  the select-only policy on `app.overdue_sweep` the unpaid issued or partial invoices (never credit notes) whose due date
+  the select-only policy on `app.overdue_sweep` the unpaid issued or partial invoices (debit notes too, never credit notes) whose due date
   plus the firm's `overdueDays` lies before today (Europe/Sofia), then in each firm's transaction moves each to `overdue`
   once (`system`), publishes `billing.firm_invoice.overdue.v1` with `days` and `pauseWork` (the firm's `pauseOnOverdue`)
   and asks `notify.requested` `billing.invoice.overdue` for the client's portal contacts (those whose access covers the
@@ -470,7 +517,7 @@ purchases, the plan catalogue and withdrawal above).
 
 ## Tests
 
-`InvoiceTotalsTest` (paid so far after one, two and the last part payment), `InvoiceTest` (lines and totals, currency by period, VAT rates, engagement fees, retries, permissions, other firm and
+`InvoiceTotalsTest` (paid so far after one, two and the last part payment), `InvoiceTest` (lines and totals, currency, VAT rates, engagement fees, retries, permissions, other firm and
 restricted clients, edits and deletes of drafts, issue with numbers, dates, lock and event, credit notes, numbering with
 no gaps under concurrent issues, lists), `ExtraWorkTest` (currency, lists, write-off and take-back, one draft at a time,
 billed on issue and open again on credit, system-only moves), `IsolationAndEventsTest` (RLS on every table, member

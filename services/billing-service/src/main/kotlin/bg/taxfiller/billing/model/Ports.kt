@@ -85,6 +85,10 @@ data class InvoicePolicy(
     val vatRates: Set<BigDecimal>,
     val defaultVatRate: BigDecimal,
     val paymentTermDays: Long,
+    /** ЗДДС чл. 113, ал. 4: days from the tax event to the issue; a later document gets the warning `issued_late` (V50). */
+    val issueWithinDays: Long = 5,
+    /** How many months before the billed period a tax event may lie; earlier is taken for a mistyped date (not a rule of law). */
+    val taxEventMonthsBefore: Long = 12,
 ) {
     init {
         require(vatRates.any { it.compareTo(defaultVatRate) == 0 }) { "the default VAT rate must be one of the rates" }

@@ -116,4 +116,6 @@ data class RecordChange(
     val caller: Caller,
     val before: StoredRecord?,
     val after: StoredRecord?,
+    /** What the move's request stated (`input`), for documents made in the same transaction. */
+    val input: Map<String, Any?> = emptyMap(),
 )

@@ -30,7 +30,7 @@ class PaymentTest : BillingTestBase() {
         val rest = pay(part, partner, "100.00")
         rest.body!!["status"]["key"].asText() shouldBe "paid"
         rest.body!!["data"]["paidOn"].isTextual shouldBe true
-        rest.body!!["actions"].size() shouldBe 0
+        rest.body!!["actions"].map { it["key"].asText() } shouldContainExactly listOf("credit")
         historyMoves("invoices/${issued.id}", partner).take(2) shouldContainExactly listOf("paid", "partial")
         val lines = get("invoices/${issued.id}/history", partner).body!!["items"]
         lines[0]["changes"].map { it.asText() } shouldContainExactly listOf("paid", "paidOn")

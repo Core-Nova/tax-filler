@@ -32,12 +32,16 @@ class ExtraWorkBilling(
         }
     }
 
-    /** The pieces [invoice] billed go back to open, so a new invoice may bill them. */
+    /** The pieces [invoice] billed (only those of [lines], when given) go back to open, so a new invoice may bill them. */
     fun unbill(
         caller: Caller,
         invoice: StoredRecord,
+        lines: Set<UUID>? = null,
     ) {
-        workIds(invoice)
+        invoice.data
+            .path(InvoiceKind.LINES)
+            .filter { lines == null || uuidIn(it, InvoiceLines.ID) in lines }
+            .mapNotNull { uuidIn(it, InvoiceLines.EXTRA_WORK_ID) }
             .mapNotNull { locked(caller, it) }
             .filter { it.status == ExtraWorkKind.BILLED && uuidIn(it.data, ExtraWorkKind.INVOICE_ID) == invoice.id }
             .forEach { move(caller, it, ExtraWorkKind.OPEN, null) }

@@ -75,7 +75,7 @@ class RecordTransitionService(
                 note = typeRules.moveNote(context),
             )
         store.activity.add(RecordRef(caller.firmId, kind.type, current.id), line)
-        typeRules.saved(RecordChange(caller, current, updated))
+        typeRules.saved(RecordChange(caller, current, updated, command.input))
         return updated
     }
 }

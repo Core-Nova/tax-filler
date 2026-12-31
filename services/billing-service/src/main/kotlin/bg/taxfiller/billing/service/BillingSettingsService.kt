@@ -49,6 +49,9 @@ class BillingSettingsService(
                     overdueDays = change.overdueDays ?: current.overdueDays,
                     firstInvoiceNumber = first ?: current.firstInvoiceNumber,
                     debitNoticeDays = change.debitNoticeDays ?: current.debitNoticeDays,
+                    issuer = change.issuer ?: current.issuer,
+                    vatRegistered = change.vatRegistered ?: current.vatRegistered,
+                    noVatReason = if (change.noVatReason == null) current.noVatReason else change.noVatReason.ifBlank { null },
                 )
             store.save(firm, next, caller.actorId, clock.instant())
             next.copy(seriesStarted = series.started(firm))
