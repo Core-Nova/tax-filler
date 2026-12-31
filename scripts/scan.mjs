@@ -75,6 +75,8 @@ function gradleLockfiles() {
 function removeGradleLockfiles(model) {
   for (const project of [{ dir: 'buildSrc' }, ...model.kotlin])
     rmSync(join(root, project.dir, 'gradle.lockfile'), { force: true });
+  // Gradle also locks the version catalogue of settings.gradle.kts, in a file of its own at the root
+  rmSync(join(root, 'settings-gradle.lockfile'), { force: true });
 }
 
 function scanDeps(argv) {
