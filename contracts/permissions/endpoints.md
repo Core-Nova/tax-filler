@@ -831,6 +831,8 @@ handler), `@DecidedInService` (checked in the service, which needs the record fr
 | DELETE | `/v1/invoices/{id}` | `invoice.issue` | @Requires |
 | PATCH | `/v1/invoices/{id}` | `invoice.issue` | @Requires |
 | POST | `/v1/invoices/{id}/transitions` | `invoice.issue`; the service also checks per transition: credit needs invoice.credit | @Requires |
+| POST | `/v1/invoices/{id}/credit-notes` | `invoice.credit` | @Requires |
+| POST | `/v1/invoices/{id}/debit-notes` | `invoice.issue` | @Requires |
 | GET | `/v1/invoices/{id}/history` | `invoice.read` | @Requires |
 | POST | `/v1/invoices/{id}/payments` | `invoice.issue` | @Requires |
 | POST | `/v1/invoices/{id}/remind` | `invoice.issue` | @Requires |
