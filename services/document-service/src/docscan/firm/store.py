@@ -87,7 +87,8 @@ class StoreService:
         """V23, no tipping-off (ЗМИП чл. 80 [verify]): the file never reaches a portal contact and
         is left out of the client export; it is unshared too (unmarking does not share it again).
         ``aml_evidence`` outranks ``firm``: marking again may raise the reason, never lower it. It
-        also puts the file on hold (``docscan.firm.evidence``), anew each time it is asked for.
+        also puts the file on hold (``docscan.firm.evidence``), anew each time it is asked for, and
+        provisionally until compliance-service confirms the reference.
         Idempotent, so ``If-Match`` is optional (checked when given). Any state, bin and lock
         included: confidentiality changes no content."""
         row = self._member_row(principal, file_id, WRITE)
@@ -98,7 +99,8 @@ class StoreService:
             return self.files.view(principal, self._marked_again(row, reason))
         changes = {"confidential": True, "confidential_reason": wanted, "shared": False}
         if reason == AML_EVIDENCE:
-            changes |= {"aml_evidence_at": datetime.now(UTC), "aml_released_at": None}
+            now = datetime.now(UTC)
+            changes |= {"aml_evidence_at": now, "aml_released_at": None, "aml_unconfirmed": True}
         names = ("confidential", "shared") if row["shared"] else ("confidential",)
         line = Activity(principal.audit_actor, "edited", changes=names)
         saved = self.files.save(row, changes, [line])

@@ -1019,7 +1019,9 @@ paths:
         lowered back to `firm`). Idempotent: `If-Match` is optional and checked when given. Any status, the bin and a
         booked file included. `aml_evidence` also puts the file on hold (V43): neither the bin purge nor a deletion run
         deletes it until compliance-service releases it (`compliance.aml.evidence_released.v1`), which deletes it or, when
-        it was only taken off a draft, turns the mark into `firm`. Members only; a portal contact gets 404.
+        it was only taken off a draft, turns the mark into `firm`. The hold is provisional
+        until compliance-service confirms that an AML file references the file: asked an hour or more after the mark, and
+        until it answers the file stays held; without a reference only the hold ends. Members only; a portal contact gets 404.
       x-permission: job.write
       x-permission-note: 'Members only: a portal contact gets 404.'
       parameters:
@@ -1737,8 +1739,11 @@ paths:
         content type, times, and a pre-signed GET link to the stored original (valid
         `downloadExpiresInSeconds`, 15 minutes by default, bound to that one object, saved as an
         attachment). Documents that have no stored object (`awaiting_upload`, `rejected`) have `null` links.
-        The bytes are never inline, and no extracted value or OCR text is returned (confirmed values are in
-        filing-service's export). `Cache-Control: no-store`: the links are secrets until they expire.
+        The bytes are never inline. V49: with each document come the recognised text, a link to each stored page image
+        and every extraction kept, confirmed or not (what the person confirmed is in filing-service's export).
+        These three are filled in for about 8 seconds and up to 20 MB, in the order of upload; past that a document
+        names the parts it lacks in `leftOut` and `complete` is false. Every document and the link to its original
+        are always listed. `Cache-Control: no-store`: the links are secrets until they expire.
         Only a count is logged.
       x-permission: account.export
       responses:
@@ -2081,13 +2086,14 @@ components:
             code: { $ref: '#/components/schemas/DenyReason' }
     DocumentExport:
       type: object
-      required: [documents]
+      required: [documents, complete]
       properties:
+        complete: { type: boolean, description: 'False when a document has parts in `leftOut` (a very large account)' }
         documents:
           type: array
           items:
             type: object
-            required: [documentId, caseId, taxYear, status, contentType, size, createdAt, updatedAt]
+            required: [documentId, caseId, taxYear, status, contentType, size, createdAt, updatedAt, recognisedText, pages, extractedValues, leftOut]
             properties:
               documentId: { type: string, format: uuid }
               caseId: { type: string }
@@ -2103,6 +2109,42 @@ components:
                 type: [string, 'null']
                 description: 'Pre-signed GET link; it expires after downloadExpiresInSeconds'
               downloadExpiresInSeconds: { type: [integer, 'null'] }
+              recognisedText:
+                description: 'The text the scan read; null when none is kept (not scanned, a medical paper) or when left out'
+                oneOf: [{ $ref: '#/components/schemas/DocumentText' }, { type: 'null' }]
+              pages: { type: array, items: { $ref: '#/components/schemas/ExportedPage' }, description: 'The page images the scan kept (straightened photos); empty for a PDF with a text layer, whose pages are those of the original' }
+              extractedValues:
+                type: array
+                description: Every extraction kept, oldest first
+                items: { $ref: '#/components/schemas/ExportedExtraction' }
+              leftOut:
+                type: array
+                description: Parts that exist or may exist but did not fit; empty for a complete document
+                items: { type: string, enum: [recognisedText, pages, extractedValues] }
+    ExportedPage:
+      type: object
+      required: [page, imageUrl, downloadExpiresInSeconds]
+      properties:
+        page: { type: integer, minimum: 0, description: Zero-based }
+        imageUrl: { type: string, description: 'Pre-signed GET link to the page image (PNG), like `downloadUrl`' }
+        downloadExpiresInSeconds: { type: integer }
+    ExportedExtraction:
+      type: object
+      required: [version, current, docType, fields]
+      properties:
+        version: { type: integer, minimum: 1 }
+        current: { type: boolean, description: The extraction the app shows; the others are earlier ones }
+        docType: { type: [string, 'null'] }
+        fields:
+          type: array
+          items:
+            type: object
+            required: [key, value, confidence, page]
+            properties:
+              key: { type: string }
+              value: { description: As the scan read it; null when nothing was read }
+              confidence: { type: [number, 'null'] }
+              page: { type: [integer, 'null'] }
     Problem:
       type: object
       required: [type, title, status, code]

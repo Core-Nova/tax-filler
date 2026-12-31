@@ -41,7 +41,7 @@ async def test_a_stranger_gets_an_empty_list(client, token, sample):
     await upload(client, token("alice"), sample.pdf)
     r = await client.get("/v1/users/me/export", headers=auth(token("mallory")))
     assert r.status_code == 200
-    assert r.json() == {"documents": []}
+    assert r.json() == {"documents": [], "complete": True}
 
 
 async def test_rejected_and_waiting_uploads_have_no_link(client, comps, token):
@@ -62,6 +62,8 @@ async def test_rejected_and_waiting_uploads_have_no_link(client, comps, token):
     assert doc["status"] == "awaiting_upload"
     assert doc["downloadUrl"] is None
     assert doc["downloadExpiresInSeconds"] is None
+    assert (doc["recognisedText"], doc["pages"], doc["extractedValues"]) == (None, [], [])
+    assert doc["leftOut"] == []
 
 
 async def test_a_delegated_token_is_refused_and_so_is_no_token(client, rsa_key, token, sample):

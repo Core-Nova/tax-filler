@@ -124,12 +124,14 @@ class StoreRepository:
 
     # ---------------------------------------------------------------- evidence, L1-12
     def evidence_marked_again(self, firm_id: str, file_id: uuid.UUID) -> bool:
-        """Another AML file takes the file as evidence: the hold is as new, a release for deletion
-        no longer counts. No new version, since nothing a member sees changes. False: it is gone."""
+        """Another AML file takes the file as evidence: the hold is as new, to be confirmed again,
+        and a release for deletion no longer counts. No new version, since nothing a member sees
+        changes. False: it is gone."""
         with self.fdb.bound(firm_id) as c:
             return bool(
                 c.execute(
-                    "update firm_file set aml_evidence_at = %s, aml_released_at = null "
+                    "update firm_file set aml_evidence_at = %s, aml_released_at = null, "
+                    "aml_unconfirmed = true "
                     "where firm_id = %s and id = %s and erased_at is null",
                     (datetime.now(UTC), firm_id, file_id),
                 ).rowcount

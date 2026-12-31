@@ -103,6 +103,7 @@ events:
   compliance.aml.clearance_ended.v1: 1
   compliance.aml.rereview_due.v1: 1
   compliance.aml.evidence_released.v1: 1
+  compliance.aml.evidence_checked.v1: 1
   billing.firm_invoice.issued.v1: 1
   billing.firm_invoice.paid.v1: 1
   billing.firm_invoice.partly_paid.v1: 1
@@ -117,6 +118,7 @@ events:
   document.statement_imported: 1
   document.statement_refused: 1
   document.file_purged: 1
+  document.evidence_unconfirmed: 1
   notify.calendar_invite.requested: 1
   notify.requested: 1
   notify.sms.requested: 1

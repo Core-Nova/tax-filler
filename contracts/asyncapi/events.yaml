@@ -686,6 +686,12 @@ channels:
       AML files let go of evidence: the firm files named in `documentIds` are no longer referenced by any AML file of the firm. `reason` `retention_ended`: an AML file reached the end of its retention and was deleted by the sweep (never while a partner holds it or keeps it longer), so document-service deletes exactly those files. `detached`: the reference was taken off a draft, or the draft was deleted, so only the hold ends and nothing is deleted. A file another AML file still references is left out and is named when the last one lets go; no event without a file to name. Published by compliance-service through its outbox, in the transaction of the change. Firm workspace event; payload carries ids and codes only, never names, amounts or message text. Internal to the firm's services: never relayed to a client or shown in the portal. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/ComplianceAmlEvidenceReleased' }
+  complianceAmlEvidenceChecked:
+    address: compliance.aml.evidence_checked.v1
+    description: |
+      The answer to `document.evidence_unconfirmed`: for each firm file asked about, whether an AML file of the firm references it (`referenced`), with the `markedAt` of the question unchanged. document-service confirms the hold, or ends it (the file stays, confidential), only when the file's mark is still that very one; a file with no answer stays held. Published by compliance-service through its outbox. Firm workspace event; payload carries ids and codes only, never names, amounts or message text. Internal to the firm's services: never relayed to a client or shown in the portal. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/ComplianceAmlEvidenceChecked' }
   billingFirmInvoiceIssued:
     address: billing.firm_invoice.issued.v1
     description: |
@@ -758,6 +764,12 @@ channels:
       A bank statement file (camt.053 or MT940) uploaded to a firm's bank statements folder was read into a reconciled statement (AF41, flag `firm.bank_import`; opening balance plus the transactions equals the closing balance). Ids, the format name and counts only: never an account number, a name, an amount or a reference. Published by document-service straight to the bus (no outbox there: a failed publish is logged and never fails the upload). Nats-Msg-Id = eventId, derived from the file id. billing-service takes it for the firm's own statements (AF41c, `billing-document-statement-imported`, flag `billing.statement_matching`) and reads the lines over HTTP when a partner asks for matches. schemaVersion 1.
     messages:
       message: { $ref: '#/components/messages/DocumentStatementImported' }
+  documentEvidenceUnconfirmed:
+    address: document.evidence_unconfirmed
+    description: |
+      Firm files marked as evidence more than an hour ago whose reference nothing has confirmed yet (V43): the caller may have died between the mark and the reference, or compliance-service refused it. compliance-service answers with `compliance.aml.evidence_checked.v1`. Asked again every day until answered; the files stay held meanwhile. Published by document-service's worker straight to the bus. Ids and times only, for compliance-service alone. schemaVersion 1.
+    messages:
+      message: { $ref: '#/components/messages/DocumentEvidenceUnconfirmed' }
   documentStatementRefused:
     address: document.statement_refused
     description: |
@@ -2061,6 +2073,22 @@ operations:
     action: send
     channel: { $ref: '#/channels/documentStatementRefused' }
     title: document-service publishes document.statement_refused (AF41, stream DOCUMENT; when a statement file is refused, with the reason code)
+  document-service_publishDocumentEvidenceUnconfirmed:
+    action: send
+    channel: { $ref: '#/channels/documentEvidenceUnconfirmed' }
+    title: document-service publishes document.evidence_unconfirmed (V43, stream DOCUMENT; the worker's daily loop; Nats-Msg-Id = eventId)
+  compliance-service_receiveDocumentEvidenceUnconfirmed:
+    action: receive
+    channel: { $ref: '#/channels/documentEvidenceUnconfirmed' }
+    title: compliance-service consumes document.evidence_unconfirmed (V43, answers which files its AML files reference; durable `compliance-document-evidence-unconfirmed`)
+  compliance-service_publishComplianceAmlEvidenceChecked:
+    action: send
+    channel: { $ref: '#/channels/complianceAmlEvidenceChecked' }
+    title: compliance-service publishes compliance.aml.evidence_checked.v1 (V43, outbox; actorId null; Nats-Msg-Id = eventId)
+  document-service_receiveComplianceAmlEvidenceChecked:
+    action: receive
+    channel: { $ref: '#/channels/complianceAmlEvidenceChecked' }
+    title: document-service consumes compliance.aml.evidence_checked.v1 (V43, confirms or ends the hold of a provisional mark; durable `document-aml-evidence-checked`)
   document-service_publishDocumentFilePurged:
     action: send
     channel: { $ref: '#/channels/documentFilePurged' }
@@ -2743,6 +2771,16 @@ components:
       name: compliance.aml.evidence_released.v1
       summary: "No AML file of the firm references these firm files any more: to be deleted (`retention_ended`) or no longer held (`detached`). Published by compliance-service through its outbox (V43)."
       payload: { $ref: '#/components/schemas/ComplianceAmlEvidenceReleased' }
+    ComplianceAmlEvidenceChecked:
+      x-schema-version: 1
+      name: compliance.aml.evidence_checked.v1
+      summary: "Whether an AML file references each firm file document-service asked about. Published by compliance-service through its outbox (V43)."
+      payload: { $ref: '#/components/schemas/ComplianceAmlEvidenceChecked' }
+    DocumentEvidenceUnconfirmed:
+      x-schema-version: 1
+      name: document.evidence_unconfirmed
+      summary: "Firm files marked as evidence whose reference is not confirmed yet. Published by document-service's worker (V43)."
+      payload: { $ref: '#/components/schemas/DocumentEvidenceUnconfirmed' }
     BillingFirmInvoiceIssued:
       x-schema-version: 1
       name: billing.firm_invoice.issued.v1
@@ -4049,6 +4087,46 @@ components:
         amlFileId: { type: string, format: uuid }
         clientId: { type: string, format: uuid }
         rating: { type: string, enum: [low, medium, high], description: Risk rating code }
+    ComplianceAmlEvidenceChecked:
+      type: object
+      description: "The answer to `document.evidence_unconfirmed` (V43). Ids, times and yes or no only."
+      required: [eventId, occurredAt, firmId, items]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        actorId: { type: [string, 'null'], description: 'Always null (a service answers)' }
+        items:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [documentId, markedAt, referenced]
+            properties:
+              documentId: { type: string, format: uuid }
+              markedAt: { type: string, format: date-time, description: As asked; the answer is about this mark only }
+              referenced: { type: boolean, description: An AML file of the firm references the file }
+    DocumentEvidenceUnconfirmed:
+      type: object
+      description: "Firm files marked as evidence whose reference is not confirmed yet (V43). Ids and times only."
+      required: [eventId, occurredAt, firmId, items]
+      properties:
+        schemaVersion: { type: integer, minimum: 1, description: 'Payload schema version (PV15, contracts/events/versions.yaml); absent means 1' }
+        eventId: { type: string, format: uuid, description: Also the `Nats-Msg-Id` header }
+        occurredAt: { type: string, format: date-time }
+        firmId: { type: string, format: uuid }
+        actorId: { type: [string, 'null'], description: 'Always null (the scheduler)' }
+        items:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items:
+            type: object
+            required: [documentId, markedAt]
+            properties:
+              documentId: { type: string, format: uuid }
+              markedAt: { type: string, format: date-time, description: When the file was last marked }
     ComplianceAmlEvidenceReleased:
       type: object
       description: "Firm files that no AML file of the firm references any more. Published by compliance-service through its outbox (V43). Ids and a code only."

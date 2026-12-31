@@ -489,9 +489,15 @@ compliance-service lets go of it: everything collected is kept as long as the AM
   also retried by the daily loop. A file not marked yet is looked at 6 times, then left alone: an unmarked file is never deleted here. A file
   marked again later than 10 minutes before the release belongs to another AML file and stays. An unreadable payload or unknown reason is
   terminated and deletes nothing. Logs: ids and counts, never what the hold was for.
-- **Known limit.** A mark whose reference compliance-service then refused keeps its hold: nothing releases it, since no AML file ever
-  had it. The BFF would have to undo the mark.
-- Tests: `tests/service/test_evidence_hold.py`, `tests/service/test_migrations.py` (0018).
+- **A mark is provisional until confirmed** (migration `0019_provisional_evidence.py`, `aml_unconfirmed`, false for every file
+  marked before it): the BFF may die between the mark and the reference, or compliance-service may refuse the reference. The daily loop
+  (`Worker.ask_about_marks`) asks about marks older than an hour: `document.evidence_unconfirmed` (document id and `markedAt`, at most 200
+  a message). compliance-service answers `compliance.aml.evidence_checked.v1` (durable `document-aml-evidence-checked`):
+  referenced confirms the mark for good, not referenced ends the hold like `detached`. The file and its confidentiality stay either way.
+  Only an answer ends a hold, never time alone: unanswered, the file stays held and is asked about again the next day. An answer counts
+  for the very `markedAt` it names, so one that is late, repeated, overtaken by a release or by a new mark changes nothing. A `detached`
+  release within 10 minutes of the mark also only makes the mark provisional.
+- Tests: `tests/service/test_evidence_hold.py`, `tests/service/test_evidence_confirm.py`, `tests/service/test_migrations.py` (0018, 0019).
 
 ## Client export (AF28, flag `firm.data_protection`)
 
@@ -857,7 +863,7 @@ serves old versions over HTTP yet.
 ## Events
 
 Publishes `document.uploaded`, `document.extracted`, `document.failed`,
-`document.deleted`; for firm files (AX11, AF12) `document.received`, `document.sorted`, `document.to_sort`. Consumes `user.deleted`, `case.deleted` (V33), `case.health_data_erased`, `case.closed` (retention clock), `compliance.aml.evidence_released.v1` (L1-12, "Held evidence").
+`document.deleted`; for firm files (AX11, AF12) `document.received`, `document.sorted`, `document.to_sort`. Consumes `user.deleted`, `case.deleted` (V33), `case.health_data_erased`, `case.closed` (retention clock), `compliance.aml.evidence_released.v1` and `compliance.aml.evidence_checked.v1` (L1-12, "Held evidence"; it asks with `document.evidence_unconfirmed`).
 On `user.deleted {userId}` the worker deletes the user's originals and page images in S3 (and anything left under
 `taxpayers/<userId>/`), then the rows (extractions cascade), shreds the taxpayer's data key (AC09), then publishes `user.erasure_completed {eventId, occurredAt, userId,
 service: "document-service"}` (`Nats-Msg-Id` `erasure:document-service:<userId>`) and acknowledges.
@@ -1007,10 +1013,15 @@ numbers (regression guard), with Q11a's own floors for degraded images, `sb_45_1
 `GET /v1/users/me/export` (`docscan/api/export.py`) lists the caller's documents: ids, case, year, status, type,
 pages, size, content type, times and a **pre-signed GET link** to the stored original (`Storage.presign_get`,
 `export_url_ttl` 900 s, one object, saved as an attachment). Rows without a stored object (`awaiting_upload`,
-`rejected`) have `null` links. No bytes inline, no extracted value, no OCR text. Owner in person only
+`rejected`) have `null` links. No bytes inline. V49 (`services/export_parts.py`): each document also has `recognisedText`
+(`DocumentText`, or null when none is kept; whatever the flag of the text screen says), `pages` (a signed link per stored page image, a
+plain copy for a sealed one; a PDF with a text layer has none, its pages are the original's) and `extractedValues` (every extraction kept). **Limits:** one answer has to be ready while the BFF waits
+(15 s), so the parts are filled in for `export_parts_seconds` (8) and up to `export_parts_max_bytes` (20 MB), oldest document first. Past
+that a document names what it lacks in `leftOut` and `complete` is false; every document with the link to its original is always
+there. Only the caller's `document` rows are read, never `firm_file`. Owner in person only
 (403 `owner_in_person_required`), `no-store`, one log line with a count. This is the one place an original is
 reachable by a signed URL; the other rule (originals only through this service's authorization check) holds
-everywhere else. Test `tests/service/test_export.py`. Flow and file: [contracts/events/export.md](../../contracts/events/export.md).
+everywhere else. Tests `tests/service/test_export.py`, `tests/service/test_export_parts.py`. Flow and file: [contracts/events/export.md](../../contracts/events/export.md).
 
 ## Taxpayer (AC01)
 

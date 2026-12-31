@@ -21,12 +21,13 @@ from docscan.repositories.db import Database, one
 from .model import Activity, FileQuery, Viewer
 
 FILE_TYPE = "file"
+EVIDENCE_COLUMNS = ("aml_evidence_at", "aml_released_at", "aml_unconfirmed")
 EDITABLE_COLUMNS = frozenset(
     {"client_id", "entity_id", "year", "kind", "period", "name", "note", "shared", "status",
      "locked_at", "deleted_at", "page_count", "failure_reason", "size", "doc_type", "sort_by",
      "sort_doc_type", "sort_confidence", "sort_reason", "sort_rules_version", "sort_fields",
-     "doc_status", "archived_at", "revision", "revision_by", "revision_at", "storage_key",
-     "content_type", "confidential", "confidential_reason", "aml_evidence_at", "aml_released_at"}
+     "doc_status", "archived_at", "revision", "revision_by", "revision_at", "content_type",
+     "storage_key", "confidential", "confidential_reason", *EVIDENCE_COLUMNS}
 )  # fmt: skip
 # what a new row may carry besides firm_id: the editable columns and the ones set only at creation
 INSERT_COLUMNS = EDITABLE_COLUMNS | {"id", "source", "uploaded_by", "request_id", "request_item_id"}

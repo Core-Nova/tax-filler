@@ -127,6 +127,10 @@ Plus the parts, each a change of the file at the version read (`If-Match`, a his
   alerts and its history lines. Its evidence is released (below). The status and its event time are kept
   in `client_status` (V4, older or repeated events change nothing), so a file created for a client already former gets
   the same `keepUntil` on create, whichever of event and file came first (clients that became former before V4 are unknown).
+- **Lost prospects and the end of a clearance** (V47): the status `lost` starts the period for every file without an end date
+  `[verify]`, `prospect` (reopened) clears it except for a rejected file, and an unknown status changes nothing.
+  `compliance.aml.clearance_ended.v1` (ids only) is published when a file is rejected or an approved file is deleted;
+  practice-service then starts no new work for the group.
 - **People who never became clients** (L1-23): a file rejected while the group is a `prospect`, or while practice-service never
   reported a status of it, gets `keepUntil` from the rejection date (ЗМИП чл. 67 does not name the start for this case
   `[verify]`). Becoming a client removes it; the end of the relationship then sets the ordinary one. Not covered: an approved
@@ -139,6 +143,10 @@ Plus the parts, each a change of the file at the version read (`If-Match`, a his
   included, are left out and go with the last one; a lock per firm keeps two deletions at once from both leaving them out. A held or
   prolonged file is never swept, so its evidence is not released either. No event when there is nothing to name. The BFF does not relay
   the subject. Test `EvidenceReleaseTest`.
+- **Evidence nobody confirmed** (V43, `EvidenceChecks`): document-service holds a file from the mark on, before the reference exists. It asks
+  about marks older than an hour (`document.evidence_unconfirmed`, durable `compliance-document-evidence-unconfirmed`); the answer
+  `compliance.aml.evidence_checked.v1` says per file whether an AML file of the firm references it (superseded references count) and
+  repeats the question's `markedAt`. Reads only; the same question may be answered twice. Test `EvidenceCheckTest`.
 - **Sweeps across firms.** Like work-service's automation sweep: each names itself for the transaction
   (`app.review_sweep`, `app.retention_sweep`), which opens a read-only `for select` policy (`aml_file_review_sweep`,
   `aml_review_reminder_review_sweep`, `aml_file_retention_sweep`) on just the rows it looks for; every change then

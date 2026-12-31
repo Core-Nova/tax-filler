@@ -125,6 +125,13 @@ keys:
       binding: env,
       reader: docscan/config.py,
     }
+  EVIDENCE_CHECKED_SUBJECT:
+    {
+      type: string,
+      default: 'compliance.aml.evidence_checked.v1',
+      binding: env,
+      reader: docscan/config.py,
+    }
   PRACTICE_SUBJECT_PREFIX:
     { type: string, default: 'practice', binding: env, reader: docscan/config.py }
   DOCUMENT_DATA_KEKS:

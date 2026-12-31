@@ -1,12 +1,14 @@
 package bg.taxfiller.compliance.event
 
 import bg.taxfiller.compliance.service.AccessEventsService
+import bg.taxfiller.compliance.service.EvidenceChecks
 import bg.taxfiller.compliance.service.MemberStatusService
 import bg.taxfiller.compliance.service.RetentionService
 import bg.taxfiller.messaging.ClientAccessChanged
 import bg.taxfiller.messaging.ClientStatusChanged
 import bg.taxfiller.messaging.ConsumerRunner
 import bg.taxfiller.messaging.Event
+import bg.taxfiller.messaging.EvidenceUnconfirmed
 import bg.taxfiller.messaging.MemberDeactivated
 import bg.taxfiller.messaging.MemberJoined
 import bg.taxfiller.messaging.PortalAccessChanged
@@ -52,6 +54,16 @@ class PracticeEventsListener(
 
     fun onPortalAccessChanged(event: Event) {
         access.portalAccessChanged(json.readValue(event.data, PortalAccessChanged::class.java))
+    }
+}
+
+/** document-service's `document.evidence_unconfirmed`: which firm files AML files reference. */
+class DocumentEventsListener(
+    private val checks: EvidenceChecks,
+    private val json: ObjectMapper,
+) {
+    fun onEvidenceUnconfirmed(event: Event) {
+        checks.answer(json.readValue(event.data, EvidenceUnconfirmed::class.java))
     }
 }
 

@@ -625,7 +625,9 @@ export interface paths {
          *     lowered back to `firm`). Idempotent: `If-Match` is optional and checked when given. Any status, the bin and a
          *     booked file included. `aml_evidence` also puts the file on hold (V43): neither the bin purge nor a deletion run
          *     deletes it until compliance-service releases it (`compliance.aml.evidence_released.v1`), which deletes it or, when
-         *     it was only taken off a draft, turns the mark into `firm`. Members only; a portal contact gets 404.
+         *     it was only taken off a draft, turns the mark into `firm`. The hold is provisional
+         *     until compliance-service confirms that an AML file references the file: asked an hour or more after the mark, and
+         *     until it answers the file stays held; without a reference only the hold ends. Members only; a portal contact gets 404.
          */
         post: operations["markFileConfidential"];
         /**
@@ -1125,8 +1127,11 @@ export interface paths {
          *     content type, times, and a pre-signed GET link to the stored original (valid
          *     `downloadExpiresInSeconds`, 15 minutes by default, bound to that one object, saved as an
          *     attachment). Documents that have no stored object (`awaiting_upload`, `rejected`) have `null` links.
-         *     The bytes are never inline, and no extracted value or OCR text is returned (confirmed values are in
-         *     filing-service's export). `Cache-Control: no-store`: the links are secrets until they expire.
+         *     The bytes are never inline. V49: with each document come the recognised text, a link to each stored page image
+         *     and every extraction kept, confirmed or not (what the person confirmed is in filing-service's export).
+         *     These three are filled in for about 8 seconds and up to 20 MB, in the order of upload; past that a document
+         *     names the parts it lacks in `leftOut` and `complete` is false. Every document and the link to its original
+         *     are always listed. `Cache-Control: no-store`: the links are secrets until they expire.
          *     Only a count is logged.
          */
         get: operations["exportMyDocuments"];
@@ -1360,6 +1365,8 @@ export interface components {
             code?: components["schemas"]["DenyReason"];
         };
         DocumentExport: {
+            /** @description False when a document has parts in `leftOut` (a very large account) */
+            complete: boolean;
             documents: {
                 /** Format: uuid */
                 documentId: string;
@@ -1375,6 +1382,34 @@ export interface components {
                 /** @description Pre-signed GET link; it expires after downloadExpiresInSeconds */
                 downloadUrl?: string | null;
                 downloadExpiresInSeconds?: number | null;
+                /** @description The text the scan read; null when none is kept (not scanned, a medical paper) or when left out */
+                recognisedText: components["schemas"]["DocumentText"] | null;
+                /** @description The page images the scan kept (straightened photos); empty for a PDF with a text layer, whose pages are those of the original */
+                pages: components["schemas"]["ExportedPage"][];
+                /** @description Every extraction kept, oldest first */
+                extractedValues: components["schemas"]["ExportedExtraction"][];
+                /** @description Parts that exist or may exist but did not fit; empty for a complete document */
+                leftOut: ("recognisedText" | "pages" | "extractedValues")[];
+            }[];
+        };
+        ExportedPage: {
+            /** @description Zero-based */
+            page: number;
+            /** @description Pre-signed GET link to the page image (PNG), like `downloadUrl` */
+            imageUrl: string;
+            downloadExpiresInSeconds: number;
+        };
+        ExportedExtraction: {
+            version: number;
+            /** @description The extraction the app shows; the others are earlier ones */
+            current: boolean;
+            docType: string | null;
+            fields: {
+                key: string;
+                /** @description As the scan read it; null when nothing was read */
+                value: unknown;
+                confidence: number | null;
+                page: number | null;
             }[];
         };
         Problem: {

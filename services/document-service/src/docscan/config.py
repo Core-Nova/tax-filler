@@ -87,6 +87,10 @@ class Settings:
     upload_url_ttl: int = 600
     # download links in the data export (M14): short-lived, one object, GET only
     export_url_ttl: int = 900
+    # V49: how long the export fills in text, page links and values (the BFF waits 15 s for the
+    # whole answer) and how much of them it holds; past either they are named in `leftOut`
+    export_parts_seconds: float = 8.0
+    export_parts_max_bytes: int = 20 * MB
     max_bytes: int = field(default_factory=lambda: int(_env("UPLOAD_MAX_BYTES", str(20 * MB))))
     max_pages: int = 30
     # P08: ClamAV's clamd (INSTREAM over TCP), used while the flag document.malware_scan is on.
@@ -203,6 +207,11 @@ class Settings:
     evidence_released_subject: str = field(
         default_factory=lambda: _env(
             "EVIDENCE_RELEASED_SUBJECT", "compliance.aml.evidence_released.v1"
+        )
+    )
+    evidence_checked_subject: str = field(
+        default_factory=lambda: _env(
+            "EVIDENCE_CHECKED_SUBJECT", "compliance.aml.evidence_checked.v1"
         )
     )
 

@@ -17,7 +17,7 @@ import java.util.UUID
  * with the last one. Runs in the transaction of the change, after the change is stored.
  */
 class EvidenceReleases(
-    private val references: EvidenceReferences,
+    val references: EvidenceReferences,
     val events: ComplianceEventRecorder,
 ) {
     /** The retention sweep deleted [file]. */

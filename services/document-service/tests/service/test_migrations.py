@@ -137,13 +137,13 @@ def test_upgrade_on_an_empty_schema_creates_the_tables(conninfo, schema):
     assert {"debit_account", "debit_target", "amount", "counterparty_eik"} <= _columns(
         conninfo, schema, "journal_import_line"
     )
-    assert _version(conninfo, schema) == ["0018"]
+    assert _version(conninfo, schema) == ["0019"]
 
 
 def test_upgrade_twice_changes_nothing(conninfo, schema):
     upgrade(conninfo, schema)
     upgrade(conninfo, schema)
-    assert _version(conninfo, schema) == ["0018"]
+    assert _version(conninfo, schema) == ["0019"]
 
 
 def _downgrade(conninfo: str, schema: str, revision: str) -> None:
@@ -164,7 +164,7 @@ def test_0012_downgrades_to_0011_and_upgrades_again(conninfo, schema):
     assert _columns(conninfo, schema, "firm_export") == set()
     assert _columns(conninfo, schema, "firm_export_client") == set()
     upgrade(conninfo, schema)
-    assert _version(conninfo, schema) == ["0018"]
+    assert _version(conninfo, schema) == ["0019"]
     assert "lease_token" in _columns(conninfo, schema, "firm_export")
 
 
@@ -174,7 +174,7 @@ def test_0013_downgrades_to_0012_and_upgrades_again(conninfo, schema):
     assert _version(conninfo, schema) == ["0012"]
     assert not {"confidential", "confidential_reason"} & _columns(conninfo, schema, "firm_file")
     upgrade(conninfo, schema)
-    assert _version(conninfo, schema) == ["0018"]
+    assert _version(conninfo, schema) == ["0019"]
     assert "confidential" in _columns(conninfo, schema, "firm_file")
 
 
@@ -197,7 +197,7 @@ def test_0014_widens_the_statement_format_check_and_downgrades(conninfo, schema)
         ).fetchone()[0]
     assert "camt.052" not in check
     upgrade(conninfo, schema)
-    assert _version(conninfo, schema) == ["0018"]
+    assert _version(conninfo, schema) == ["0019"]
 
 
 def _numeric_columns(conninfo: str, schema: str) -> dict[tuple[str, str], str]:
@@ -243,7 +243,7 @@ def test_0015_keeps_money_as_numeric_forces_row_security_and_downgrades(conninfo
     ):
         assert _columns(conninfo, schema, table) == set(), table
     upgrade(conninfo, schema)
-    assert _version(conninfo, schema) == ["0018"]
+    assert _version(conninfo, schema) == ["0019"]
     assert "sha256" in _columns(conninfo, schema, "journal_import")
 
 
@@ -254,6 +254,20 @@ def test_0018_downgrades_to_0017_and_upgrades_again(conninfo, schema):
     assert not {"aml_evidence_at", "aml_released_at"} & _columns(conninfo, schema, "firm_file")
     upgrade(conninfo, schema)
     assert "aml_released_at" in _columns(conninfo, schema, "firm_file")
+
+
+def test_0019_leaves_existing_evidence_confirmed_and_downgrades(conninfo, schema):
+    upgrade(conninfo, schema)
+    _downgrade(conninfo, schema, "0018")
+    assert "aml_unconfirmed" not in _columns(conninfo, schema, "firm_file")
+    upgrade(conninfo, schema)
+    with psycopg.connect(conninfo) as c:
+        default = c.execute(
+            "select column_default from information_schema.columns where table_schema=%s "
+            "and table_name='firm_file' and column_name='aml_unconfirmed'",
+            (schema,),
+        ).fetchone()
+    assert default[0] == "false"  # a row from before the migration is not provisional
 
 
 def test_a_database_made_by_the_former_runner_is_stamped_not_recreated(conninfo, schema):
@@ -267,7 +281,7 @@ def test_a_database_made_by_the_former_runner_is_stamped_not_recreated(conninfo,
             "'image/png', 'a')"
         )
     upgrade(conninfo, schema)  # would fail with "relation already exists" if it recreated them
-    assert _version(conninfo, schema) == ["0018"]
+    assert _version(conninfo, schema) == ["0019"]
     with psycopg.connect(conninfo) as c:
         assert c.execute(_count(schema, "document")).fetchone()[0] == 1
         assert c.execute(_count(schema, "schema_migrations")).fetchone()[0] == 2

@@ -103,6 +103,7 @@ def settings() -> Settings:
         compliance_stream=f"COMP_{u}",
         compliance_stream_subjects=f"t{u}.compliance.>",
         evidence_released_subject=f"t{u}.compliance.aml.evidence_released.v1",
+        evidence_checked_subject=f"t{u}.compliance.aml.evidence_checked.v1",
         issuer=ISSUER,
         audience=AUDIENCE,
     )

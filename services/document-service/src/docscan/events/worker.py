@@ -16,6 +16,7 @@ Durable JetStream consumers:
     of firm files (docscan.firm.consumer).
   * ``compliance.aml.evidence_released.v1`` (L1-12) - end the hold on firm files and delete those
     whose retention ended (docscan.firm.evidence_consumer).
+  * ``compliance.aml.evidence_checked.v1`` (V43) - confirm or end the hold of a provisional mark.
 plus a periodic cleanup of ``awaiting_upload`` rows older than one hour.
 
 Every scan runs in a child process with a time and a memory limit (pipeline.sandbox, K24). A file
@@ -69,7 +70,7 @@ from docscan.firm.config import (
     build_journal_sweep,
 )
 from docscan.firm.consumer import AccessConsumer
-from docscan.firm.evidence_consumer import EvidenceReleasedConsumer
+from docscan.firm.evidence_consumer import EvidenceCheckedConsumer, EvidenceReleasedConsumer
 from docscan.firm.model import KINDS
 from docscan.flags import (
     BARCODES,
@@ -246,11 +247,15 @@ class Worker:
         releases = EvidenceReleasedConsumer(self.s, self.bus, evidence)
         await releases.setup()
         released = asyncio.create_task(self._loop(releases.poll))
+        checks = EvidenceCheckedConsumer(self.s, self.bus, evidence)
+        await checks.setup()
+        checked = asyncio.create_task(self._loop(checks.poll))
         try:
             await self._loop(self.poll_scan)
         finally:
             firm_access.cancel()
             released.cancel()
+            checked.cancel()
             case_deleted.cancel()
             health_erased.cancel()
             sweeper.cancel()
@@ -315,6 +320,13 @@ class Worker:
         await evidence.publish(outcome.gone)
         return len(outcome.gone)
 
+    async def ask_about_marks(self) -> int:
+        """V43: asks compliance-service about provisional marks; returns the questions sent."""
+        evidence = build_evidence_service(self.s, self.db, self.storage, self.bus)
+        questions = await to_thread.run_sync(evidence.questions)
+        await evidence.ask(questions)
+        return len(questions)
+
     async def _bin_loop(self) -> None:
         await asyncio.sleep(60)  # not while the worker is still starting
         while not self._stop.is_set():
@@ -325,6 +337,7 @@ class Worker:
                 report_error(exc, _job("bin_purge"))
             try:
                 await self.delete_released()
+                await self.ask_about_marks()
             except Exception as exc:
                 log.warning("release sweep failed", extra=ctx(error=type(exc).__name__))
                 report_error(exc, _job("file_release"))

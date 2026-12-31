@@ -5,6 +5,7 @@ import bg.taxfiller.compliance.event.EvidenceRelease
 import bg.taxfiller.compliance.event.NotifyCommand
 import bg.taxfiller.compliance.event.OutboxComplianceEventRecorder
 import bg.taxfiller.messaging.ComplianceEvents
+import bg.taxfiller.messaging.EvidenceAnswer
 import bg.taxfiller.messaging.EvidenceReleaseReasons
 import bg.taxfiller.messaging.OutboxWriter
 import com.fasterxml.jackson.databind.ObjectMapper
@@ -67,6 +68,12 @@ class EventContractTest {
             .asSequence()
             .toSet() shouldBe
             setOf("eventId", "occurredAt", "firmId", "actorId", "amlFileId", "documentIds", "reason")
+    }
+
+    @Test
+    fun `the answer about evidence matches the catalogue`() {
+        recorder.evidenceChecked(firm, listOf(EvidenceAnswer(id(), now, true), EvidenceAnswer(id(), now, false)))
+        assertAllValid(ComplianceEvents.AML_EVIDENCE_CHECKED)
     }
 
     @Test

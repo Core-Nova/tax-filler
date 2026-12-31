@@ -1,8 +1,10 @@
 package bg.taxfiller.compliance.event
 
+import bg.taxfiller.messaging.AmlEvidenceChecked
 import bg.taxfiller.messaging.AmlEvidenceReleased
 import bg.taxfiller.messaging.AmlFileEvent
 import bg.taxfiller.messaging.ComplianceEvents
+import bg.taxfiller.messaging.EvidenceAnswer
 import bg.taxfiller.messaging.NotifyContract
 import bg.taxfiller.messaging.NotifyRequested
 import bg.taxfiller.messaging.OutboxWriter
@@ -62,6 +64,12 @@ interface ComplianceEventRecorder {
         actorId: String?,
         release: EvidenceRelease,
     )
+
+    /** `compliance.aml.evidence_checked.v1`: which of the files document-service asked about are referenced. */
+    fun evidenceChecked(
+        firmId: UUID,
+        answers: List<EvidenceAnswer>,
+    )
 }
 
 class OutboxComplianceEventRecorder(
@@ -107,5 +115,14 @@ class OutboxComplianceEventRecorder(
         val payload =
             AmlEvidenceReleased(id, now, release.firmId, actorId, release.amlFileId, release.documentIds, release.reason)
         outbox.add(id, ComplianceEvents.AML_EVIDENCE_RELEASED, json.writeValueAsString(payload), now)
+    }
+
+    override fun evidenceChecked(
+        firmId: UUID,
+        answers: List<EvidenceAnswer>,
+    ) {
+        val id = UUID.randomUUID()
+        val now = clock.instant()
+        outbox.add(id, ComplianceEvents.AML_EVIDENCE_CHECKED, json.writeValueAsString(AmlEvidenceChecked(id, now, firmId, answers)), now)
     }
 }

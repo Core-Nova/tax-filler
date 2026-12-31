@@ -146,7 +146,9 @@ async def test_the_export_links_a_plain_copy_of_a_sealed_original(client, comps,
 
     # test-quality: allow-clock cleanup compares with the real upload time of the stored copy
     later = datetime.now(UTC) + timedelta(hours=1)
-    assert cleanup_export_copies(comps.storage, comps.settings.export_url_ttl, now=later) == 1
+    # the original and its one page image (V49)
+    assert len(r.json()["documents"][0]["pages"]) == 1
+    assert cleanup_export_copies(comps.storage, comps.settings.export_url_ttl, now=later) == 2
 
 
 async def test_kek_rotation_rewraps_the_keys(client, comps, worker, token):

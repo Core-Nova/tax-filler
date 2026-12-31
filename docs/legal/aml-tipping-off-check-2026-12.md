@@ -83,6 +83,14 @@ file's `note`, in a firm file's `note`, in a task, a triage item, an internal co
    compliance-service releases it (`compliance.aml.evidence_released.v1`, ids and a neutral reason, between services only; the BFF does
    not relay it). What a member sees says only `hold`; a portal contact already gets 404 for the file, so deleting it changes
    nothing they can see. When the evidence only left a draft, it stays confidential until a member unmarks it.
+   The question about unconfirmed marks and its answer (`document.evidence_unconfirmed`, `compliance.aml.evidence_checked.v1`) hold ids and
+   times only and are not relayed either.
+
+6. **The AML gate** (V47, L1-16): with `firm.aml_required` on, practice-service sends no proposal and starts no work for a client that is
+   not cleared. The refusal (`clearance_required`) and the notice `practice.proposal.start_held` go to members only. A client whose
+   signed proposal waits sees it as signed, with no word on a hold: the portal's `started` is worked out from the date.
+   compliance-service says `compliance.aml.clearance_ended.v1` with ids only, no rating and no reason, between services only; the BFF does
+   not relay it.
 
 ## Tests
 

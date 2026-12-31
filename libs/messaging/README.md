@@ -39,7 +39,8 @@ client once filed, channel) and `conversation.feedback.rated.v1` (`FeedbackRated
 member, score 1 to 5; never the comment); ids and channel codes only, never an address, a subject or text.
 `ComplianceEvents` (AX09): stream `COMPLIANCE` (`compliance.>`, 30 days), `compliance.aml.submitted.v1`,
 `.high_risk.v1`, `.approved.v1` and `.rereview_due.v1` (`AmlFileEvent`: file, client group, rating); ids and the
-rating code only, never an answer or an owner; and `.evidence_released.v1` (`AmlEvidenceReleased`: AML file, firm files, reason).
+rating code only, never an answer or an owner; and `.evidence_released.v1` (`AmlEvidenceReleased`: AML file, firm files, reason);
+`.evidence_checked.v1` (`AmlEvidenceChecked`) answers `document.evidence_unconfirmed` (`EvidenceUnconfirmed`, `DocumentEvents`).
 `AccountingEvents` (TX09): stream `ACCOUNTING` (`accounting.>`, 30 days), `accounting.profile.changed.v1` and
 `accounting.vat_period.status_changed.v1`, `accounting.payroll_run.status_changed.v1` (TX12); ids, codes and the month only, never a partner or an amount.
 `SearchEvents` (AX12): stream `SEARCH` (`search.>`, 30 days), `search.doc.upserted.v1` / `.removed.v1`

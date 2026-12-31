@@ -1,4 +1,10 @@
-"""The durable consumer of ``compliance.aml.evidence_released.v1`` (compliance-service, stream
+"""The two durable consumers of compliance-service's evidence events, run by the worker.
+
+``EvidenceCheckedConsumer`` (``compliance.aml.evidence_checked.v1``, durable
+``<prefix>-aml-evidence-checked``): the answers about provisional marks. A failure naks; a payload
+that cannot be read is terminated, and the files it was about stay held and are asked about again.
+
+``EvidenceReleasedConsumer``: ``compliance.aml.evidence_released.v1`` (compliance-service, stream
 COMPLIANCE; durable ``<prefix>-aml-evidence``), run by the worker: ``docscan.firm.evidence``.
 
 A redelivery finds nothing left to do and acknowledges. A database failure or an object that could
@@ -23,7 +29,7 @@ from docscan.errortracking import ErrorContext, report_error
 from docscan.logs import ctx
 from docscan.schemas.events import decode
 
-from .evidence import REASONS, RETENTION_ENDED, EvidenceService, Outcome, Release
+from .evidence import REASONS, RETENTION_ENDED, Checked, EvidenceService, Outcome, Release
 
 log = logging.getLogger("docscan.firm.evidence_consumer")
 MONTH = 30 * 24 * 3600
@@ -62,7 +68,33 @@ def _delay(deliveries: int) -> int:
     return min(FIRST_RETRY * 2 ** min(deliveries - 1, 10), LAST_RETRY)
 
 
-class EvidenceReleasedConsumer:
+def _moment(value: object) -> datetime:
+    at = datetime.fromisoformat(str(value))
+    if at.tzinfo is None:
+        raise ValueError
+    return at
+
+
+def _answers_of(msg: Any) -> tuple[str, tuple[Checked, ...]] | None:
+    """The firm and the answers of a message; None when unusable."""
+    try:
+        body = decode(getattr(msg, "subject", ""), msg.data)
+        firm = str(uuid.UUID(str(body["firmId"])))
+        return firm, tuple(_checked(item) for item in body["items"])
+    except (ValueError, TypeError, AttributeError, KeyError):
+        return None
+
+
+def _checked(item: dict[str, Any]) -> Checked:
+    if not isinstance(item["referenced"], bool):
+        raise TypeError
+    return Checked(uuid.UUID(str(item["documentId"])), _moment(item["markedAt"]),
+                   item["referenced"])  # fmt: skip
+
+
+class _ComplianceConsumer:
+    """What both share: the stream, one durable, the poll."""
+
     def __init__(self, settings: Settings, bus: Bus, service: EvidenceService):
         self.s, self.bus, self.service = settings, bus, service
         self._sub: Any = None
@@ -76,9 +108,15 @@ class EvidenceReleasedConsumer:
         )
         self._sub = await self.bus.pull_consumer(
             self.s.compliance_stream,
-            self.s.evidence_released_subject,
-            f"{self.s.consumer_prefix}-aml-evidence",
+            *self.source(),
         )
+
+    def source(self) -> tuple[str, str]:
+        """The subject and the durable consumer on it."""
+        raise NotImplementedError
+
+    async def handle(self, msg: Any) -> None:
+        raise NotImplementedError
 
     async def poll(self, timeout: float = 1.0, batch: int = 10) -> int:
         try:
@@ -88,6 +126,31 @@ class EvidenceReleasedConsumer:
         for msg in msgs:
             await self.handle(msg)
         return len(msgs)
+
+
+class EvidenceCheckedConsumer(_ComplianceConsumer):
+    def source(self) -> tuple[str, str]:
+        return self.s.evidence_checked_subject, f"{self.s.consumer_prefix}-aml-evidence-checked"
+
+    async def handle(self, msg: Any) -> None:
+        answers = _answers_of(msg)
+        if answers is None:
+            log.error("malformed answer event")
+            await msg.term()
+            return
+        try:
+            await to_thread.run_sync(self.service.answered, *answers)
+        except Exception as exc:
+            log.warning("answer failed", extra=ctx(error=type(exc).__name__))
+            report_error(exc, ErrorContext(kind="job", job="file_hold_answer", extra={}))
+            await msg.nak(delay=_delay(_deliveries(msg)))
+            return
+        await msg.ack()
+
+
+class EvidenceReleasedConsumer(_ComplianceConsumer):
+    def source(self) -> tuple[str, str]:
+        return self.s.evidence_released_subject, f"{self.s.consumer_prefix}-aml-evidence"
 
     async def handle(self, msg: Any) -> None:
         release = _release_of(msg)

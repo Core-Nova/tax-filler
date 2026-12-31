@@ -1,14 +1,18 @@
 package bg.taxfiller.compliance.config
 
 import bg.taxfiller.compliance.event.ComplianceEventConsumers
+import bg.taxfiller.compliance.event.DocumentEventsListener
 import bg.taxfiller.compliance.event.MemberEventsListener
 import bg.taxfiller.compliance.event.PracticeEventsListener
 import bg.taxfiller.compliance.service.AccessEventsService
+import bg.taxfiller.compliance.service.EvidenceChecks
+import bg.taxfiller.compliance.service.EvidenceReleases
 import bg.taxfiller.compliance.service.FirmTransactions
 import bg.taxfiller.compliance.service.MemberStatusService
 import bg.taxfiller.compliance.service.RetentionService
 import bg.taxfiller.messaging.ConsumerRunner
 import bg.taxfiller.messaging.ConsumerSettings
+import bg.taxfiller.messaging.DocumentEvents
 import bg.taxfiller.messaging.Event
 import bg.taxfiller.messaging.FirmEvents
 import bg.taxfiller.messaging.PracticeEvents
@@ -36,6 +40,13 @@ class EventListenersConfig {
         retention: RetentionService,
         json: ObjectMapper,
     ): PracticeEventsListener = PracticeEventsListener(AccessEventsService(projection, transactions), retention, json)
+
+    @Bean
+    fun documentEventsListener(
+        evidence: EvidenceReleases,
+        transactions: FirmTransactions,
+        json: ObjectMapper,
+    ): DocumentEventsListener = DocumentEventsListener(EvidenceChecks(evidence.references, evidence.events, transactions), json)
 }
 
 /**
@@ -50,6 +61,7 @@ class EventConsumerConfig {
         props: ComplianceProperties,
         members: MemberEventsListener,
         practice: PracticeEventsListener,
+        documents: DocumentEventsListener,
     ): ComplianceEventConsumers {
         val identity = FirmEvents.streamSpec
         val practiceStream = PracticeEvents.streamSpec
@@ -77,6 +89,13 @@ class EventConsumerConfig {
                     "compliance-practice-portal-access-changed",
                     PracticeEvents.PORTAL_ACCESS_CHANGED,
                     practice::onPortalAccessChanged,
+                ),
+                runner(
+                    props,
+                    DocumentEvents.streamSpec,
+                    "compliance-document-evidence-unconfirmed",
+                    DocumentEvents.EVIDENCE_UNCONFIRMED,
+                    documents::onEvidenceUnconfirmed,
                 ),
             ),
         )

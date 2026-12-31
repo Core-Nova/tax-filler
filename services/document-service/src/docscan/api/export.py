@@ -1,4 +1,5 @@
-"""``GET /v1/users/me/export``: the caller's documents with a pre-signed link to each original
+"""``GET /v1/users/me/export``: the caller's documents with a pre-signed link to each original,
+the recognised text, page images and extracted values
 (the use case is :class:`docscan.services.export.ExportService`)."""
 
 from __future__ import annotations
@@ -12,6 +13,7 @@ from docscan.logs import actor_var
 from docscan.models.principal import Principal
 from docscan.schemas.problems import unauthenticated
 from docscan.services.export import ExportService
+from docscan.services.export_parts import ExportLimits
 
 
 def _principal(request: Request) -> Principal:
@@ -38,5 +40,6 @@ def export_my_data(
 ) -> dict[str, Any]:
     c = request.app.state.c
     response.headers["Cache-Control"] = "no-store"
-    objects = c.service.objects
-    return ExportService(c.db, c.storage, c.settings.export_url_ttl, c.audit, objects).export(who)
+    s = c.settings
+    limits = ExportLimits(s.export_url_ttl, s.export_parts_seconds, s.export_parts_max_bytes)
+    return ExportService(c.db, c.service.objects, limits, c.audit).export(who)

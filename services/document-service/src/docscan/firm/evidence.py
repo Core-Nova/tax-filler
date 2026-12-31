@@ -11,6 +11,12 @@ none references it any more (``compliance.aml.evidence_released.v1``, ids only):
   invoice). ``other`` and a file without a kind follow the AML period alone.
 * ``detached``: it only left a draft: the hold ends, the file stays confidential, nothing goes.
 
+A mark is provisional until compliance-service confirms the reference, because whoever marked the
+file may have died before making it, or the reference was refused. The worker asks about marks older
+than ``CONFIRM_AFTER`` (``document.evidence_unconfirmed``) every day until there is an answer
+(``compliance.aml.evidence_checked.v1``). "Referenced" confirms the mark, "not referenced" ends the
+hold and nothing else, each for the very mark asked about. No answer: the file stays held.
+
 A file marked again since is another AML file's evidence and stays. A file that is not marked is
 never deleted here. No flag: a deletion that follows another service's is not switchable
 (``firm.compliance`` guards the feature). Logs carry ids and counts and never
@@ -46,6 +52,17 @@ EVENT_NAMESPACE = uuid.UUID("5b1f0c1e-7a7d-4a53-9a0e-3f6f5f0f8a43")
 # The file is marked just before the reference is added, so a release decided in between can name a
 # file whose newest mark is a moment older: a mark this fresh keeps the file from being deleted.
 FRESH_MARK = timedelta(minutes=10)
+CONFIRM_AFTER = timedelta(hours=1)  # far longer than the two calls of one attachment take
+QUESTION_ITEMS = 200
+
+
+@dataclass(frozen=True)
+class Checked:
+    """compliance-service's answer about one mark."""
+
+    file_id: uuid.UUID
+    marked_at: datetime
+    referenced: bool
 
 
 @dataclass(frozen=True)
@@ -101,13 +118,53 @@ class EvidenceService:
             if row["confidential_reason"] != AML_EVIDENCE:
                 outcome.unmarked += 1
             elif release.reason == DETACHED:
-                self.repo.end_hold(release.firm_id, file_id, release.at, SYSTEM_ACTOR)
+                self._detach(release, file_id)
             elif self.repo.release(release.firm_id, file_id, release.at - FRESH_MARK):
                 self._delete(row, moment, outcome)
             else:
                 outcome.kept += 1
         self._log(outcome)
         return outcome
+
+    def _detach(self, release: Release, file_id: uuid.UUID) -> None:
+        """A mark about as old as the release may belong to a reference being made: ask first."""
+        firm, marked_by = release.firm_id, release.at - FRESH_MARK
+        if not self.repo.end_hold(firm, file_id, marked_by, SYSTEM_ACTOR):
+            self.repo.doubt(firm, file_id)
+
+    def answered(self, firm_id: str, answers: tuple[Checked, ...]) -> int:
+        """Confirms or ends provisional holds; returns how many ended. Safe to repeat: an answer
+        about a mark that was renewed, released or already settled changes nothing."""
+        ended = 0
+        for a in answers:
+            if a.referenced:
+                self.repo.confirm(firm_id, a.file_id, a.marked_at)
+            elif self.repo.end_provisional_hold(firm_id, a.file_id, a.marked_at, SYSTEM_ACTOR):
+                ended += 1
+        if ended:
+            log.info("provisional holds ended", extra=ctx(count=ended))
+        return ended
+
+    def questions(self, now: datetime | None = None) -> list[dict[str, Any]]:
+        """``document.evidence_unconfirmed`` payloads for every firm's marks old enough to ask."""
+        moment = now or datetime.now(UTC)
+        out: list[dict[str, Any]] = []
+        for firm in self.repo.firms_with_unconfirmed():
+            rows = self.repo.unconfirmed(firm, moment - CONFIRM_AFTER)
+            out += [
+                _question(firm, rows[i : i + QUESTION_ITEMS], moment)
+                for i in range(0, len(rows), QUESTION_ITEMS)
+            ]
+        return out
+
+    async def ask(self, questions: list[dict[str, Any]]) -> None:
+        """A question that could not be sent is asked again by the next pass."""
+        if self.bus is None:
+            return
+        for payload in questions:
+            await self.bus.publish(
+                self.s.event_subject("evidence_unconfirmed"), payload, msg_id=payload["eventId"]
+            )
 
     def sweep(self, now: datetime | None = None) -> Outcome:
         """Released files of every firm that were kept or could not be deleted before."""
@@ -155,6 +212,22 @@ class EvidenceService:
                 )
             except Exception:
                 log.warning("could not publish the search feed", extra=ctx(fileId=str(row["id"])))
+
+
+def _stamp(moment: datetime) -> str:
+    return moment.astimezone(UTC).isoformat().replace("+00:00", "Z")
+
+
+def _question(firm: str, rows: list[dict[str, Any]], now: datetime) -> dict[str, Any]:
+    return {
+        "eventId": str(uuid.uuid4()),
+        "occurredAt": _stamp(now),
+        "firmId": firm,
+        "actorId": None,
+        "items": [
+            {"documentId": str(r["id"]), "markedAt": _stamp(r["aml_evidence_at"])} for r in rows
+        ],
+    }
 
 
 def removed_from_search(row: dict[str, Any]) -> dict[str, Any]:
