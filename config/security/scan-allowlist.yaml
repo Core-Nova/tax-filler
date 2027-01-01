@@ -54,26 +54,6 @@ entries:
     expires: 2027-04-30
   # JavaScript: development tooling and transitive packages (pnpm-lock.yaml and the bff image, which keeps tsx and its tools)
   - id: '*'
-    scanner: [deps, image]
-    package: 'vite'
-    reason: 'Test and dev-server tooling (vitest 2, vite 5), not reachable from the network in production; moves to vitest 3.2.6/4 and vite 6.4.6+ with a tooling upgrade that touches every TypeScript package.'
-    expires: 2027-02-28
-  - id: '*'
-    scanner: [deps, image]
-    package: 'vitest'
-    reason: 'Test and dev-server tooling (vitest 2, vite 5), not reachable from the network in production; moves to vitest 3.2.6/4 and vite 6.4.6+ with a tooling upgrade that touches every TypeScript package.'
-    expires: 2027-02-28
-  - id: '*'
-    scanner: [deps, image]
-    package: 'tinypool'
-    reason: 'Test and dev-server tooling (vitest 2, vite 5), not reachable from the network in production; moves to vitest 3.2.6/4 and vite 6.4.6+ with a tooling upgrade that touches every TypeScript package.'
-    expires: 2027-02-28
-  - id: '*'
-    scanner: [deps, image]
-    package: 'cross-spawn'
-    reason: 'Transitive of the tooling; the fixed 7.1.x needs a pnpm override or the tooling upgrade.'
-    expires: 2027-02-28
-  - id: '*'
     scanner: deps
     package: 'react-router'
     reason: 'Transitive of expo-router in the client (6.x to 7 is a major change); the client web build is static files behind the gateway.'
@@ -83,16 +63,6 @@ entries:
     package: 'zod'
     reason: 'zod 3.25.76 to 4 is a major change; fix is 4.6.6.'
     expires: 2027-03-31
-  - id: 'GHSA-qxc2-j82w-r537'
-    scanner: deps
-    package: '@faker-js/faker'
-    reason: 'Development tool: comes with @redocly/cli 1.x (contracts:lint), never shipped; the template it evaluates is ours. Goes with the move to @redocly/cli 2.'
-    expires: 2027-03-31
-  - id: 'GHSA-wp8c-jm64-5g84'
-    scanner: deps
-    package: 'parse5'
-    reason: 'Test tool: comes with jsdom 25, never shipped. Goes with the vitest and jsdom upgrade.'
-    expires: 2027-02-28
   - id: 'GHSA-42h4-gpjh-8xhf'
     scanner: deps
     package: 'domutils'

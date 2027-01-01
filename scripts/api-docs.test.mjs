@@ -4,11 +4,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
+  buildArgs,
   channelRows,
   discoverContracts,
   escapeHtml,
   isDesignOnly,
-  localiseScript,
+  loadsFromOutside,
   renderEvents,
   renderIndex,
   summarise,
@@ -62,12 +63,15 @@ test('channel rows and the events page', () => {
   assert.equal(html.match(/<tr>/g).length, 3);
 });
 
-test('the CDN script is replaced by the local copy and text is escaped', () => {
-  const page =
-    '<head><script src="https://cdn.redocly.com/redoc/v2.5.3/bundles/redoc.standalone.js"></script></head>';
+test('pages carry the Redoc script, outside loads are found and text is escaped', () => {
+  assert.ok(buildArgs('a').includes('--inlineBundle'));
+  const url = 'https://cdn.redocly.com/redoc/v3.4.2/bundles/redoc.standalone.js';
+  assert.equal(loadsFromOutside(`<link rel="modulepreload" href="${url}" />`), true);
+  assert.equal(loadsFromOutside(`<script type="module">import { hydrate } from "${url}";`), true);
+  assert.equal(loadsFromOutside(`<script src="${url}"></script>`), true);
   assert.equal(
-    localiseScript(page),
-    '<head><script src="assets/redoc.standalone.js"></script></head>',
+    loadsFromOutside('<script>run()</script><a href="https://redocly.com/redoc/">Redoc</a>'),
+    false,
   );
   assert.equal(escapeHtml('<a href="x">&'), '&lt;a href=&quot;x&quot;&gt;&amp;');
 });

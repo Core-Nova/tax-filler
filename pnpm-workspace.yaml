@@ -8,10 +8,15 @@ nodeLinker: hoisted
 # Packages allowed to run install scripts. Everything else is blocked.
 allowBuilds:
   esbuild: true
-  # Pulled in by @redocly/cli; its postinstall only prints a donation notice.
-  core-js: false
 
 # Security fixes of packages that others bring in, within the range those accept (docs/security/scanning.md).
 overrides:
   # Expo's command line (code signing); GHSA-9qhm-wq3j-j774, GHSA-q5xr-2c22-5qfr
   node-forge: ^1.5.0
+  # vitest accepts vite 6, 7 and 8; one vite, the one the admin app builds with.
+  vite: ^6.4.6
+  # ESLint and the scripts' tools accept ^7.0.6, which the lock file had; command injection fixes (GHSA-ghv9-86vm-4v8m and others).
+  cross-spawn: ^7.1.1
+  # Outside the range vitest 3 asks for (^1.1.1), on purpose: the fixes of GHSA-5gmw-xhrv-c9v3 and GHSA-85c8-ppgw-ccpr are only
+  # in 2.x, whose one breaking change is dropping Node 18. Goes with the move to vitest 4.
+  tinypool: 2.1.2

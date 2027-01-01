@@ -1,5 +1,5 @@
 import { defineConfig } from 'vitest/config';
-import base from './vitest.config';
+import base from './vitest.shared';
 
 /** Only the pure money tests: Stryker re-runs them once per mutant, the full suite would take hours. */
 export default defineConfig({

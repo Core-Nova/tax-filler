@@ -1,6 +1,6 @@
 // API documentation portal (OP09): one self-contained page per OpenAPI contract, an events page from the AsyncAPI
-// file and an index, written to build/api-docs/ (git-ignored). Works offline: the Redoc script that Redocly links from
-// its CDN is copied from node_modules into assets/ and the pages point at that copy.
+// file and an index, written to build/api-docs/ (git-ignored). Works offline, also opened as a file: every page carries
+// the Redoc script itself (`--inlineBundle`), and the build fails if a page would load anything from outside.
 //
 //   pnpm docs:api
 //
@@ -16,8 +16,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OPENAPI_DIR = 'contracts/openapi';
 const EVENTS_FILE = 'contracts/asyncapi/events.yaml';
 const OUT_DIR = 'build/api-docs';
-const CDN_SCRIPT =
-  /<script src="https:\/\/cdn\.redocly\.com\/redoc\/v[^"/]+\/bundles\/redoc\.standalone\.js"><\/script>/;
+// A script or stylesheet tag with a web address, or a module import of one.
+const OUTSIDE_LOAD = /<(?:script|link)\b[^>]*\s(?:src|href)="https?:|\bfrom\s*["']https?:/;
 const DESIGN_ONLY = /design contract|design only|not built yet/i;
 const CONCURRENCY = 4;
 
@@ -117,42 +117,38 @@ export function renderEvents(rows) {
   );
 }
 
-/** Points the Redoc script of a Redocly page at the local copy (`assets/redoc.standalone.js`). */
-export function localiseScript(html) {
-  return html.replace(CDN_SCRIPT, '<script src="assets/redoc.standalone.js"></script>');
+/** True when a page would fetch a script or stylesheet from the network. */
+export function loadsFromOutside(html) {
+  return OUTSIDE_LOAD.test(html);
 }
 
-function redocPaths() {
+function redoclyBin() {
   const req = createRequire(path.join(ROOT, 'package.json'));
-  const cli = path.dirname(req.resolve('@redocly/cli/package.json'));
-  const bin = path.join(cli, 'bin', 'cli.js');
-  const redoc = path.join(
-    path.dirname(createRequire(path.join(cli, 'package.json')).resolve('redoc/package.json')),
-    'bundles',
-    'redoc.standalone.js',
-  );
-  return { bin, redoc };
+  return path.join(path.dirname(req.resolve('@redocly/cli/package.json')), 'bin', 'cli.js');
 }
 
-function buildOne(bin, name) {
-  const out = path.join(OUT_DIR, `${name}.html`);
-  const args = [
-    bin,
+/** The Redocly arguments that build the self-contained page of one contract. */
+export function buildArgs(name) {
+  return [
     'build-docs',
     `${OPENAPI_DIR}/${name}.yaml`,
     '-o',
-    out,
-    '--disableGoogleFont',
+    path.join(OUT_DIR, `${name}.html`),
+    '--inlineBundle',
     '--config',
     'contracts/redocly.yaml',
   ];
+}
+
+function buildOne(bin, name) {
+  const args = [bin, ...buildArgs(name)];
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, args, { cwd: ROOT, stdio: ['ignore', 'ignore', 'pipe'] });
     let err = '';
     child.stderr.on('data', (d) => (err += d));
 
     child.on('close', (code) =>
-      code === 0 ? resolve(out) : reject(new Error(`${name}: redocly exited ${code}\n${err}`)),
+      code === 0 ? resolve() : reject(new Error(`${name}: redocly exited ${code}\n${err}`)),
     );
   });
 }
@@ -172,22 +168,21 @@ function readYaml(file) {
   return parse(fs.readFileSync(path.join(ROOT, file), 'utf8'));
 }
 
-function localisePages(names) {
+function assertOffline(names) {
   for (const name of names) {
-    const file = path.join(ROOT, OUT_DIR, `${name}.html`);
-    fs.writeFileSync(file, localiseScript(fs.readFileSync(file, 'utf8')));
+    const html = fs.readFileSync(path.join(ROOT, OUT_DIR, `${name}.html`), 'utf8');
+    if (loadsFromOutside(html)) throw new Error(`${name}.html loads a script from outside`);
   }
 }
 
 export async function main() {
   process.chdir(ROOT);
   const names = discoverContracts(path.join(ROOT, OPENAPI_DIR));
-  const { bin, redoc } = redocPaths();
+  const bin = redoclyBin();
   fs.rmSync(path.join(ROOT, OUT_DIR), { recursive: true, force: true });
-  fs.mkdirSync(path.join(ROOT, OUT_DIR, 'assets'), { recursive: true });
+  fs.mkdirSync(path.join(ROOT, OUT_DIR), { recursive: true });
   await buildAll(bin, names);
-  localisePages(names);
-  fs.copyFileSync(redoc, path.join(ROOT, OUT_DIR, 'assets', 'redoc.standalone.js'));
+  assertOffline(names);
   const contracts = names.map((n) => summarise(n, readYaml(`${OPENAPI_DIR}/${n}.yaml`)));
   fs.writeFileSync(path.join(ROOT, OUT_DIR, 'index.html'), renderIndex(contracts));
   fs.writeFileSync(

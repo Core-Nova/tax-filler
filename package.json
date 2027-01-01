@@ -106,7 +106,7 @@
     "authz:gen": "node scripts/authz-gen.mjs",
     "authz:check": "node scripts/authz-gen.mjs --check && node --test scripts/firm-audit-coverage.test.mjs scripts/audit-coverage.test.mjs",
     "contracts:diff": "node --test scripts/contracts-diff.test.mjs && node scripts/contracts-diff.mjs",
-    "contracts:lint": "redocly lint --config contracts/redocly.yaml \"contracts/openapi/*.yaml\" && pnpm --package=@asyncapi/cli@2 dlx asyncapi validate contracts/asyncapi/events.yaml",
+    "contracts:lint": "node scripts/lint-contracts.mjs && pnpm --package=@asyncapi/cli@2 dlx asyncapi validate contracts/asyncapi/events.yaml",
     "scan:deps": "node scripts/scan.mjs deps",
     "scan:secrets": "node scripts/scan.mjs secrets",
     "scan:image": "node scripts/scan.mjs image",
@@ -142,7 +142,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.12.0",
-    "@redocly/cli": "^1.34.25",
+    "@redocly/cli": "^2.99.0",
     "eslint": "^9.12.0",
     "eslint-import-resolver-typescript": "4.4.6",
     "eslint-plugin-import-x": "4.19.0",

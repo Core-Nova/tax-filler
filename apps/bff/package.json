@@ -38,7 +38,7 @@
     "ajv-formats": "^3.0.1",
     "dependency-cruiser": "^18.7.2",
     "typescript": "^5.6.3",
-    "vitest": "^2.1.4",
+    "vitest": "^3.2.7",
     "yaml": "^2.6.0"
   }
 }

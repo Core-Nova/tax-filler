@@ -212,9 +212,9 @@ builds `build/api-docs/` (git-ignored; open `index.html`): one self-contained Re
 "design contract", "design only" or "not built yet" in the first 600 characters of its description) gets a
 "design only, not served" badge on the index; today that is `submission.yaml`. New contracts are picked up by name.
 
-Offline: Redocly links the Redoc script from its CDN; the script copies the same version from `node_modules`
-into `assets/` and points the pages there. The pages make no requests. What is left in the output is the
-"API docs by Redocly" link (only a link) and the `example.com` addresses of the contracts' own examples.
+Offline: every page carries the Redoc script itself (`--inlineBundle`, about 2.5 MB a page), so it also works when
+opened as a file, and the build fails if a page would load a script or stylesheet from outside. What is left in the
+output is the "API docs by Redocly" link (only a link) and the `example.com` addresses of the contracts' own examples.
 
 **Internal only.** The contracts describe admin and internal routes (admin, audit, service calls). Do not publish
 the folder or serve it from a public host. No contract carries an `x-internal` marker yet, so there is no `--public`
