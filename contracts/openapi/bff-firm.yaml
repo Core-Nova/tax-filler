@@ -11372,7 +11372,7 @@ components:
         effectiveDate: { type: [string, 'null'], format: date }
         appliesOn: { type: [string, 'null'], format: date }
         material: { type: boolean }
-        changes: { type: object, additionalProperties: { type: string }, description: What changed, per language }
+        changes: { type: object, additionalProperties: { type: string }, description: 'What changed, per language' }
         acceptedVersion: { type: [string, 'null'] }
         acceptedAt: { type: [string, 'null'], format: date-time }
         acceptedBy: { type: [string, 'null'], description: Account id of the person who accepted }
