@@ -49,7 +49,7 @@ declared there first. A blank value counts as unset.
   bridge and the OTLP exporter (versions from the Spring Boot BOM). `libs/web` holds the rest:
   `tracing/TracingEnvironment` (an `EnvironmentPostProcessor`) maps the variables above onto Spring Boot's properties as
   the lowest-priority source; without an endpoint it sets `management.tracing.enabled=false` (no exporter) and
-  excludes Spring Boot's tracer auto-configurations (`OpenTelemetryAutoConfiguration`,
+  excludes Spring Boot's tracer auto-configurations (`OpenTelemetryTracingAutoConfiguration`,
   `MicrometerTracingAutoConfiguration`, `NoopTracerAutoConfiguration`), so there is no `Tracer` bean and observations
   feed metrics only, as before C20;
   `tracing/TracingAutoConfiguration` wraps every `SpanExporter` bean in `RedactingSpanExporter`. Incoming requests,

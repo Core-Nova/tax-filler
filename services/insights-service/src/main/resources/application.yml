@@ -1,5 +1,7 @@
 server:
   port: 8095
+  # as before Spring Boot 3.4, which waits up to 30 s for open requests (the pod's whole grace period) unless told not to
+  shutdown: immediate
 
 spring:
   application:

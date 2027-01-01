@@ -146,6 +146,7 @@ class DailyDigestTest {
             .sql("select last_day from notification_digest where account_id = ?")
             .param(account)
             .query { rs, _ -> rs.getDate(1)?.toLocalDate() }
+            .list()
             .single()
 
     @Test

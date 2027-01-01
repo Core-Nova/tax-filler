@@ -37,7 +37,7 @@ class TracingEnvironment : EnvironmentPostProcessor {
         /** Spring Boot's tracer set-up (OpenTelemetry bridge, Micrometer handlers): left out while tracing is off. */
         val TRACER_AUTO_CONFIGURATIONS =
             listOf(
-                "org.springframework.boot.actuate.autoconfigure.tracing.OpenTelemetryAutoConfiguration",
+                "org.springframework.boot.actuate.autoconfigure.tracing.OpenTelemetryTracingAutoConfiguration",
                 "org.springframework.boot.actuate.autoconfigure.tracing.MicrometerTracingAutoConfiguration",
                 // with no Tracer bean at all, observations feed metrics only (a no-op tracer would still make Spring Boot
                 // wrap the metrics handler in a tracing-aware one that needs the excluded tracing handler)

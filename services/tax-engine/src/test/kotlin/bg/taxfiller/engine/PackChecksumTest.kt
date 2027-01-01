@@ -189,7 +189,7 @@ class PackChecksumTest {
         val manifest =
             checkNotNull(javaClass.getResourceAsStream("/rulepacks/BG/2026/history/manifest.json")) { "missing history manifest" }
                 .use { ObjectMapper().readTree(it) }
-        manifest["versions"].fields().asSequence().toList().forEach { (version, recorded) ->
+        manifest["versions"].properties().asSequence().toList().forEach { (version, recorded) ->
             val prefix = "rulepacks/BG/2026/history/$version/"
             val files =
                 org.springframework.core.io.support

@@ -19,7 +19,7 @@ dependencies {
     testImplementation(testFixtures(project(":libs:messaging")))
     implementation("org.flywaydb:flyway-core")
     implementation("org.flywaydb:flyway-database-postgresql")
-    implementation("org.bouncycastle:bcprov-jdk18on:1.78.1")
+    implementation("org.bouncycastle:bcprov-jdk18on:1.87")
     runtimeOnly("org.postgresql:postgresql")
 
     testImplementation("org.springframework.security:spring-security-test")

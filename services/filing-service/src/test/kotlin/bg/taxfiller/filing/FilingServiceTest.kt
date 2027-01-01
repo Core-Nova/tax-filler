@@ -505,6 +505,7 @@ class FilingServiceTest {
             .sql("select rule_pack_version from tax_case where id = ?::uuid")
             .param(id)
             .query(String::class.java)
+            .list()
             .single()
         try {
             engine.packVersion = "2031.0.1"

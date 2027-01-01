@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Include from a service's logback-spring.xml: <include resource="taxfiller-logback.xml"/> -->
 <included>
-  <conversionRule conversionWord="rmsg" converterClass="bg.taxfiller.web.RedactingMessageConverter"/>
+  <conversionRule conversionWord="rmsg" class="bg.taxfiller.web.RedactingMessageConverter"/>
   <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
     <encoder>
       <pattern>%d{ISO8601} %-5level [%X{requestId:-}] [%X{traceId:-},%X{spanId:-}] [%X{actor:-}] %logger{30} - %rmsg%n%ex{short}</pattern>

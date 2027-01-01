@@ -53,9 +53,13 @@ class SecurityConfig(
     ): SecurityFilterChain {
         // built here, not a bean: a lone AuthenticationProvider bean would take over the sign-in form's authentication
         val exchangeProvider = DelegationExchangeProvider(exchangeTools, props)
-        OAuth2AuthorizationServerConfiguration.applyDefaultSecurity(http)
+        val endpoints = OAuth2AuthorizationServerConfigurer.authorizationServer()
+        // this chain answers the protocol endpoints only; the configurer leaves them out of the CSRF check
         http
-            .getConfigurer(OAuth2AuthorizationServerConfigurer::class.java)
+            .securityMatcher(endpoints.endpointsMatcher)
+            .with(endpoints, Customizer.withDefaults())
+            .authorizeHttpRequests { it.anyRequest().authenticated() }
+        endpoints
             .oidc(Customizer.withDefaults())
             // the delegation token exchange (RFC 8693, PV10): our converter and provider come before the built-in ones
             .tokenEndpoint { it.accessTokenRequestConverter(DelegationExchangeConverter()).authenticationProvider(exchangeProvider) }
@@ -177,8 +181,8 @@ class SecurityConfig(
         accounts: DatabaseUserDetailsService,
         encoder: PasswordEncoder,
     ): DaoAuthenticationProvider =
-        DaoAuthenticationProvider(encoder).apply {
-            setUserDetailsService(accounts)
+        DaoAuthenticationProvider(accounts).apply {
+            setPasswordEncoder(encoder)
             setPreAuthenticationChecks(NO_CHECKS_BEFORE_PASSWORD)
             setPostAuthenticationChecks(AccountStateAfterPassword())
         }

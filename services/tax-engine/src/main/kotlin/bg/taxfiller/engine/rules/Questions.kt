@@ -217,7 +217,7 @@ object Conditions {
         answers: Map<String, Any?>,
     ): Boolean {
         require(cond.isObject && cond.size() == 1) { "a condition has exactly one operator: $cond" }
-        val (op, arg) = cond.fields().next().let { it.key to it.value }
+        val (op, arg) = cond.properties().first().let { it.key to it.value }
         return when (op) {
             "eq" -> answers[arg[0].asText()]?.toString() == arg[1].asText()
             "in" -> answers[arg[0].asText()]?.toString()?.let { v -> arg[1].any { it.asText() == v } } ?: false
@@ -242,7 +242,7 @@ object Conditions {
         }
 
     fun referencedKeys(cond: JsonNode): Set<String> {
-        val (op, arg) = cond.fields().next().let { it.key to it.value }
+        val (op, arg) = cond.properties().first().let { it.key to it.value }
         return when (op) {
             "eq", "in", "includes" -> setOf(arg[0].asText())
             "answered" -> setOf(arg.asText())

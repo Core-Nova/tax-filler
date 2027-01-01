@@ -111,7 +111,7 @@ class HttpFilingClient(
                 .builder()
                 .findAndAddModules()
                 .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
-                .serializationInclusion(JsonInclude.Include.NON_NULL)
+                .defaultPropertyInclusion(JsonInclude.Value.construct(JsonInclude.Include.NON_NULL, JsonInclude.Include.NON_NULL))
                 .build()
         val MAP_TYPE = object : TypeReference<Map<String, Any?>>() {}
     }

@@ -49,7 +49,7 @@ object ContractShape {
         val named = schema.path("properties")
         if (named.isMissingNode) return missing
         return missing +
-            value.fields().asSequence().flatMap { (key, item) ->
+            value.properties().asSequence().flatMap { (key, item) ->
                 if (named.has(key)) check("$path.$key", named.path(key), item) else listOf("$path.$key is not in the contract")
             }
     }

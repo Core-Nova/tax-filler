@@ -17,7 +17,8 @@ fun timedRestClient(
     timeout: Duration,
     json: ObjectMapper,
 ): RestClient {
-    val sent = json.copy().setSerializationInclusion(JsonInclude.Include.NON_NULL)
+    val withoutNulls = JsonInclude.Value.construct(JsonInclude.Include.NON_NULL, JsonInclude.Include.NON_NULL)
+    val sent = json.copy().setDefaultPropertyInclusion(withoutNulls)
     return RestClient
         .builder()
         .baseUrl(baseUrl.trimEnd('/'))

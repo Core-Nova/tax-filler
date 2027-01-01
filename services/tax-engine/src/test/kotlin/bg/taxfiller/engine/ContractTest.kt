@@ -115,7 +115,7 @@ class ContractTest {
     private fun contractOperations(): Set<String> =
         contract
             .path("paths")
-            .fields()
+            .properties()
             .asSequence()
             .filter { it.key.startsWith("/v1/") }
             .flatMap { (path, item) ->

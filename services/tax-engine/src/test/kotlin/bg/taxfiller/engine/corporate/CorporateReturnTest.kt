@@ -50,7 +50,7 @@ class CorporateReturnTest {
         computed.findings.map { it.code } shouldBe case.path("findings").map { it.textValue() }
     }
 
-    private fun texts(node: JsonNode): Map<String, String> = node.fields().asSequence().associate { it.key to it.value.textValue() }
+    private fun texts(node: JsonNode): Map<String, String> = node.properties().asSequence().associate { it.key to it.value.textValue() }
 
     private fun summary(s: CorporateSummary): Map<String, String> =
         mapOf(

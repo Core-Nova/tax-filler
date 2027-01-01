@@ -32,14 +32,14 @@ class PayrollGoldenTest {
         computed.contributions.associate { it.kind to listOf("${it.base}", "${it.employer}", "${it.employee}") } shouldBe
             case
                 .path("contributions")
-                .fields()
+                .properties()
                 .asSequence()
                 .associate { (kind, row) -> kind to row.map { it.textValue() } }
         totals(computed.totals) shouldBe texts(case.path("totals"))
         computed.findings.map { it.code } shouldBe case.path("findings").map { it.textValue() }
     }
 
-    private fun texts(node: JsonNode): Map<String, String> = node.fields().asSequence().associate { it.key to it.value.textValue() }
+    private fun texts(node: JsonNode): Map<String, String> = node.properties().asSequence().associate { it.key to it.value.textValue() }
 
     private fun totals(t: PayrollTotals): Map<String, String> =
         mapOf(

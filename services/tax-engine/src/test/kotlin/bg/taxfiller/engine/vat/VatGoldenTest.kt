@@ -36,7 +36,7 @@ class VatGoldenTest {
             val tree = file.inputStream.use { yaml.readTree(it) }
             val input = tree.path("input") as ObjectNode
             val registrant = yaml.valueToTree<ObjectNode>(VatFixtures.registrant)
-            input.path("registrant").fields().forEach { (k, v) -> registrant.set<JsonNode>(k, v) }
+            input.path("registrant").properties().forEach { (k, v) -> registrant.set<JsonNode>(k, v) }
             input.set<JsonNode>("registrant", registrant)
             Case(file.filename!!.removeSuffix(".yaml"), yaml.treeToValue(input, VatReturnInput::class.java), tree.path("expected"))
         }
@@ -77,7 +77,7 @@ class VatGoldenTest {
         files.mapValues { VatFixtures.lines(it.value).size } shouldBe
             case.expected
                 .path("records")
-                .fields()
+                .properties()
                 .asSequence()
                 .associate { it.key to it.value.intValue() }
         files.forEach { (name, bytes) -> checkRecords(name, bytes) }

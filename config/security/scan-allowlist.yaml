@@ -1,104 +1,57 @@
 # Accepted findings of the security scans (P03). Policy and format: docs/security/scanning.md.
 # Every entry has a reason and an expiry date (at most 180 days ahead); when it expires the build fails again.
 entries:
-  # Gradle runtime dependencies from the Spring Boot BOM, in the lock files of every service and in the images
-  - id: '*'
-    scanner: [deps, image]
-    package: 'org.springframework.boot:spring-boot'
-    reason: 'Spring Boot 3.3 BOM (Boot, Spring Framework, Tomcat, Jackson, Micrometer, json-smart); 3.3 is out of open-source support. Planned: move to Spring Boot 3.5.x in gradle/libs.versions.toml with every service tested; a shared catalog change that touches all services at once, so it waits for a quiet moment.'
+  # Spring Framework 6.2.19, the last one of Spring Boot 3.5: fixed only in 7.0.9 (Spring Boot 4). Checked 2027-01-01: no service uses the affected feature.
+  - id: 'GHSA-53cv-4frm-9p27'
+    scanner: deps
+    package: 'org.springframework:spring-web'
+    reason: 'The Jetty reactive adapter drops SameSite from cookies. The services run on Tomcat with Spring MVC; Jetty and WebFlux are not used. Fixed only in Spring Framework 7.'
     expires: 2027-04-30
-  - id: '*'
-    scanner: [deps, image]
-    package: 'org.springframework.boot:spring-boot-starter-actuator'
-    reason: 'Spring Boot 3.3 BOM (Boot, Spring Framework, Tomcat, Jackson, Micrometer, json-smart); 3.3 is out of open-source support. Planned: move to Spring Boot 3.5.x in gradle/libs.versions.toml with every service tested; a shared catalog change that touches all services at once, so it waits for a quiet moment.'
+  - id: 'CVE-2026-47889'
+    scanner: image
+    package: 'org.springframework:spring-web'
+    reason: 'The Jetty reactive adapter drops SameSite from cookies. The services run on Tomcat with Spring MVC; Jetty and WebFlux are not used. Fixed only in Spring Framework 7.'
     expires: 2027-04-30
-  - id: '*'
-    scanner: [deps, image]
-    package: 'org.springframework:spring-core'
-    reason: 'Spring Boot 3.3 BOM (Boot, Spring Framework, Tomcat, Jackson, Micrometer, json-smart); 3.3 is out of open-source support. Planned: move to Spring Boot 3.5.x in gradle/libs.versions.toml with every service tested; a shared catalog change that touches all services at once, so it waits for a quiet moment.'
-    expires: 2027-04-30
-  - id: '*'
-    scanner: [deps, image]
-    package: 'org.springframework:spring-expression'
-    reason: 'Spring Boot 3.3 BOM (Boot, Spring Framework, Tomcat, Jackson, Micrometer, json-smart); 3.3 is out of open-source support. Planned: move to Spring Boot 3.5.x in gradle/libs.versions.toml with every service tested; a shared catalog change that touches all services at once, so it waits for a quiet moment.'
-    expires: 2027-04-30
-  - id: '*'
-    scanner: [deps, image]
+  - id: 'GHSA-cqhh-73qg-8434'
+    scanner: deps
     package: 'org.springframework:spring-webmvc'
-    reason: 'Spring Boot 3.3 BOM (Boot, Spring Framework, Tomcat, Jackson, Micrometer, json-smart); 3.3 is out of open-source support. Planned: move to Spring Boot 3.5.x in gradle/libs.versions.toml with every service tested; a shared catalog change that touches all services at once, so it waits for a quiet moment.'
+    reason: 'Stream corruption of functional server-sent events (ServerResponse). No functional endpoint is used. Fixed only in Spring Framework 7.'
     expires: 2027-04-30
-  - id: '*'
-    scanner: [deps, image]
-    package: 'org.apache.tomcat.embed:tomcat-embed-core'
-    reason: 'Spring Boot 3.3 BOM (Boot, Spring Framework, Tomcat, Jackson, Micrometer, json-smart); 3.3 is out of open-source support. Planned: move to Spring Boot 3.5.x in gradle/libs.versions.toml with every service tested; a shared catalog change that touches all services at once, so it waits for a quiet moment.'
+  - id: 'CVE-2026-59313'
+    scanner: image
+    package: 'org.springframework:spring-webmvc'
+    reason: 'Stream corruption of functional server-sent events (ServerResponse). No functional endpoint is used. Fixed only in Spring Framework 7.'
     expires: 2027-04-30
-  - id: '*'
-    scanner: [deps, image]
-    package: 'com.fasterxml.jackson.core:jackson-core'
-    reason: 'Spring Boot 3.3 BOM (Boot, Spring Framework, Tomcat, Jackson, Micrometer, json-smart); 3.3 is out of open-source support. Planned: move to Spring Boot 3.5.x in gradle/libs.versions.toml with every service tested; a shared catalog change that touches all services at once, so it waits for a quiet moment.'
+  - id: 'GHSA-j9f9-w8pj-32f8'
+    scanner: deps
+    package: 'org.springframework:spring-webmvc'
+    reason: 'Stream corruption when fragments are rendered as server-sent events. No FragmentsRendering is used. Fixed only in Spring Framework 7.'
     expires: 2027-04-30
-  - id: '*'
-    scanner: [deps, image]
-    package: 'com.fasterxml.jackson.core:jackson-databind'
-    reason: 'Spring Boot 3.3 BOM (Boot, Spring Framework, Tomcat, Jackson, Micrometer, json-smart); 3.3 is out of open-source support. Planned: move to Spring Boot 3.5.x in gradle/libs.versions.toml with every service tested; a shared catalog change that touches all services at once, so it waits for a quiet moment.'
+  - id: 'CVE-2026-47890'
+    scanner: image
+    package: 'org.springframework:spring-webmvc'
+    reason: 'Stream corruption when fragments are rendered as server-sent events. No FragmentsRendering is used. Fixed only in Spring Framework 7.'
     expires: 2027-04-30
-  - id: '*'
-    scanner: [deps, image]
-    package: 'io.micrometer:micrometer-core'
-    reason: 'Spring Boot 3.3 BOM (Boot, Spring Framework, Tomcat, Jackson, Micrometer, json-smart); 3.3 is out of open-source support. Planned: move to Spring Boot 3.5.x in gradle/libs.versions.toml with every service tested; a shared catalog change that touches all services at once, so it waits for a quiet moment.'
+  - id: 'GHSA-pc63-qcmh-9cmg'
+    scanner: deps
+    package: 'org.springframework:spring-webmvc'
+    reason: 'Path limitation in XsltView. No XSLT view is used. Fixed only in Spring Framework 7.'
     expires: 2027-04-30
-  - id: '*'
-    scanner: [deps, image]
-    package: 'net.minidev:json-smart'
-    reason: 'Spring Boot 3.3 BOM (Boot, Spring Framework, Tomcat, Jackson, Micrometer, json-smart); 3.3 is out of open-source support. Planned: move to Spring Boot 3.5.x in gradle/libs.versions.toml with every service tested; a shared catalog change that touches all services at once, so it waits for a quiet moment.'
+  - id: 'CVE-2026-47884'
+    scanner: image
+    package: 'org.springframework:spring-webmvc'
+    reason: 'Path limitation in XsltView. No XSLT view is used. Fixed only in Spring Framework 7.'
     expires: 2027-04-30
-  # Pinned in gradle/libs.versions.toml or by identity-service
   - id: 'GHSA-96vf-qc2m-7q49'
     scanner: deps
     package: 'org.springframework:spring-beans'
-    reason: 'Denial of service in data binding of user-supplied property paths; fixed only in Spring Framework 7 (Spring Boot 4), no fix for 6.x listed. No @ModelAttribute, @InitBinder or data binder found in the services: requests arrive as JSON bodies and single parameters. Goes with the Spring Boot upgrade.'
+    reason: 'Denial of service in data binding of user-supplied property paths. No @ModelAttribute, @InitBinder or data binder is used: requests arrive as JSON bodies and plain parameters. Fixed only in Spring Framework 7.'
     expires: 2027-04-30
   - id: 'CVE-2026-59282'
     scanner: image
     package: 'org.springframework:spring-beans'
-    reason: 'Denial of service in data binding of user-supplied property paths; fixed only in Spring Framework 7 (Spring Boot 4), no fix for 6.x listed. No @ModelAttribute, @InitBinder or data binder found in the services: requests arrive as JSON bodies and single parameters. Goes with the Spring Boot upgrade.'
+    reason: 'Denial of service in data binding of user-supplied property paths. No @ModelAttribute, @InitBinder or data binder is used: requests arrive as JSON bodies and plain parameters. Fixed only in Spring Framework 7.'
     expires: 2027-04-30
-  - id: '*'
-    scanner: [deps, image]
-    package: 'org.postgresql:postgresql'
-    reason: 'JDBC driver 42.7.4 pinned in gradle/libs.versions.toml; a patch bump to the latest 42.7.x is safe but needs every service test run against PostgreSQL, so it goes with the Spring Boot upgrade.'
-    expires: 2027-03-31
-  - id: '*'
-    scanner: [deps, image]
-    package: 'org.bouncycastle:bcprov-jdk18on'
-    reason: 'identity-service: bcprov 1.78.1 is pinned, spring-security comes from the Boot BOM. Raise bcprov to 1.85 (a minor bump) together with the Boot upgrade; identity-service is under active change now.'
-    expires: 2027-03-31
-  - id: '*'
-    scanner: [deps, image]
-    package: 'org.springframework.security:spring-security-crypto'
-    reason: 'identity-service: bcprov 1.78.1 is pinned, spring-security comes from the Boot BOM. Raise bcprov to 1.85 (a minor bump) together with the Boot upgrade; identity-service is under active change now.'
-    expires: 2027-03-31
-  - id: '*'
-    scanner: [deps, image]
-    package: 'org.springframework.security:spring-security-web'
-    reason: 'identity-service: bcprov 1.78.1 is pinned, spring-security comes from the Boot BOM. Raise bcprov to 1.85 (a minor bump) together with the Boot upgrade; identity-service is under active change now.'
-    expires: 2027-03-31
-  # Build tools only: not in any runtime image of a service
-  - id: '*'
-    scanner: deps
-    package: 'org.apache.httpcomponents.core5:httpcore5'
-    reason: 'buildSrc build classpath (Gradle plugins), never shipped; goes away with the plugin upgrades.'
-    expires: 2027-03-31
-  - id: '*'
-    scanner: deps
-    package: 'org.apache.httpcomponents.core5:httpcore5-h2'
-    reason: 'buildSrc build classpath (Gradle plugins), never shipped; goes away with the plugin upgrades.'
-    expires: 2027-03-31
-  - id: '*'
-    scanner: deps
-    package: 'org.assertj:assertj-core'
-    reason: 'Test dependency from the Boot BOM, never shipped.'
-    expires: 2027-03-31
   # JavaScript: development tooling and transitive packages (pnpm-lock.yaml and the bff image, which keeps tsx and its tools)
   - id: '*'
     scanner: [deps, image]

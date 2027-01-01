@@ -118,7 +118,9 @@ class PhoneVerificationRepository(
             .sql("select max(created_at) from phone_verification where user_id = ?")
             .param(userId)
             .query { rs: ResultSet, _: Int -> rs.getTimestamp(1)?.toInstant() }
-            .single()
+            // not single(): it refuses a null value (Spring 6.2), and max() of no rows is one
+            .optional()
+            .orElse(null)
 
     fun purgeBefore(at: Instant) {
         jdbc.sql("delete from phone_verification where created_at < ?").param(utc(at)).update()

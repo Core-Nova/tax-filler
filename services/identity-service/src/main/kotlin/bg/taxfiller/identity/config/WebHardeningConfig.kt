@@ -30,7 +30,7 @@ object SecurityHeaders {
         headers.contentTypeOptions { }
         headers.contentSecurityPolicy { it.policyDirectives(CSP) }
         headers.referrerPolicy { it.policy(ReferrerPolicy.NO_REFERRER) }
-        headers.permissionsPolicy { it.policy(PERMISSIONS_POLICY) }
+        headers.permissionsPolicyHeader { it.policy(PERMISSIONS_POLICY) }
         headers.crossOriginEmbedderPolicy { it.policy(CrossOriginEmbedderPolicy.REQUIRE_CORP) }
         headers.crossOriginOpenerPolicy { it.policy(CrossOriginOpenerPolicy.SAME_ORIGIN) }
         headers.crossOriginResourcePolicy { it.policy(CrossOriginResourcePolicy.SAME_ORIGIN) }

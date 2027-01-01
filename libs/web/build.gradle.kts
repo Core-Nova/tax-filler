@@ -15,7 +15,7 @@ dependencies {
     // Y12: /actuator/prometheus in every service that uses this library (bg.taxfiller.web.metrics); BOM version
     runtimeOnly(libs.micrometer.prometheus)
     // OpenApiDocsConfiguration (AX03) runs only where a service's tests put springdoc on the classpath.
-    compileOnly("org.springdoc:springdoc-openapi-starter-common:2.6.0")
+    compileOnly("org.springdoc:springdoc-openapi-starter-common:2.10.3")
     // C20: the span redaction (TracingAutoConfiguration) runs only where a service has the OpenTelemetry SDK (the
     // spring-service convention plugin adds it with the Micrometer Tracing bridge).
     compileOnly("io.opentelemetry:opentelemetry-sdk-trace")

@@ -11,9 +11,9 @@ import org.springframework.http.client.SimpleClientHttpRequestFactory
 import org.springframework.http.converter.FormHttpMessageConverter
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
 import org.springframework.security.config.annotation.web.configurers.oauth2.client.OAuth2LoginConfigurer
-import org.springframework.security.oauth2.client.endpoint.DefaultAuthorizationCodeTokenResponseClient
 import org.springframework.security.oauth2.client.endpoint.OAuth2AccessTokenResponseClient
 import org.springframework.security.oauth2.client.endpoint.OAuth2AuthorizationCodeGrantRequest
+import org.springframework.security.oauth2.client.endpoint.RestClientAuthorizationCodeTokenResponseClient
 import org.springframework.security.oauth2.client.http.OAuth2ErrorResponseErrorHandler
 import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserRequest
 import org.springframework.security.oauth2.client.registration.ClientRegistration
@@ -281,10 +281,17 @@ class GoogleClientConfig {
 
     @Bean
     fun googleTokenResponseClient(props: IdentityProperties): OAuth2AccessTokenResponseClient<OAuth2AuthorizationCodeGrantRequest> {
-        val rest = RestTemplate(listOf(FormHttpMessageConverter(), OAuth2AccessTokenResponseHttpMessageConverter()))
-        rest.requestFactory = requestFactory(props.google)
-        rest.errorHandler = OAuth2ErrorResponseErrorHandler()
-        return DefaultAuthorizationCodeTokenResponseClient().apply { setRestOperations(rest) }
+        val rest =
+            RestClient
+                .builder()
+                .requestFactory(requestFactory(props.google))
+                .messageConverters {
+                    it.clear()
+                    it.add(FormHttpMessageConverter())
+                    it.add(OAuth2AccessTokenResponseHttpMessageConverter())
+                }.defaultStatusHandler(OAuth2ErrorResponseErrorHandler())
+                .build()
+        return RestClientAuthorizationCodeTokenResponseClient().apply { setRestClient(rest) }
     }
 
     @Bean

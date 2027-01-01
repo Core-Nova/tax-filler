@@ -53,13 +53,13 @@ class AdvanceTaxTest {
         computed.quarters.associate { "${it.quarter}" to row(it) } shouldBe
             case
                 .path("quarters")
-                .fields()
+                .properties()
                 .asSequence()
                 .associate { (quarter, row) -> quarter to row.map { it.textValue() } }
         sums(computed.quarters.last().yearToDate) shouldBe
             case
                 .path("yearToDate")
-                .fields()
+                .properties()
                 .asSequence()
                 .associate { it.key to it.value.textValue() }
         computed.findings.map { it.code } shouldBe case.path("findings").map { it.textValue() }
