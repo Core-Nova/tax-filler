@@ -37,7 +37,9 @@ export type AppReturn = z.infer<typeof AppReturnBody>;
 export const ChangePasswordBody = z.object({ newPassword: z.string().min(1).max(128) }).strict();
 
 /** `POST /api/v1/account/email-change` (G17a): the new address, trimmed; identity decides whether it can be used. */
-export const EmailChangeBody = z.object({ email: z.string().trim().email().max(254) }).strict();
+export const EmailChangeBody = z
+  .object({ email: z.string().trim().pipe(z.email().max(254)) })
+  .strict();
 
 /** `POST /api/v1/account/email-change/confirm` (G17a): the token of the link sent to the new address. */
 export const EmailChangeConfirmBody = z

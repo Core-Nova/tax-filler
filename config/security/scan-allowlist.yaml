@@ -58,11 +58,6 @@ entries:
     package: 'react-router'
     reason: 'Transitive of expo-router in the client (6.x to 7 is a major change); the client web build is static files behind the gateway.'
     expires: 2027-03-31
-  - id: '*'
-    scanner: deps
-    package: 'zod'
-    reason: 'zod 3.25.76 to 4 is a major change; fix is 4.6.6.'
-    expires: 2027-03-31
   - id: 'GHSA-42h4-gpjh-8xhf'
     scanner: deps
     package: 'domutils'

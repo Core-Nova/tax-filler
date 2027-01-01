@@ -1,11 +1,12 @@
 import { z } from 'zod';
+import { uuid, wholeNumber } from './formats.js';
 
 /**
  * Request shapes of the firm's accounting routes (TX15, contracts/openapi/bff-firm.yaml). The BFF bounds sizes and
  * shapes; accounting-service validates the fields, tax-engine the codes and amounts.
  */
 
-const Uuid = z.string().uuid();
+const Uuid = uuid();
 const IsoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const Month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
 const Cursor = z.string().max(200);
@@ -22,7 +23,7 @@ export const ProfileListQuery = z.object({
 export const OnDayQuery = z.object({ date: IsoDate });
 
 export const AccountingSettingsBody = z
-  .object({ version: z.number().int().min(0), requireApproval: z.boolean() })
+  .object({ version: wholeNumber().min(0), requireApproval: z.boolean() })
   .strict();
 
 export const VatPeriodListQuery = z.object({

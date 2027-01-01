@@ -1,11 +1,12 @@
 import { z } from 'zod';
+import { uuid } from './formats.js';
 
 /**
  * Request shapes of the firm's bookkeeping routes (TX29, contracts/openapi/bff-firm.yaml). The BFF bounds sizes and
  * shapes; accounting-service validates the fields and decides.
  */
 
-const Uuid = z.string().uuid();
+const Uuid = uuid();
 const IsoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const Month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
 const Year = z.coerce.number().int().min(1990).max(2999);

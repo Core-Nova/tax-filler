@@ -1,9 +1,10 @@
 import { z } from 'zod';
+import { uuid } from './formats.js';
 
 /** Path of one request of a case (N12). */
-export const RequestParams = z.object({ id: z.string().uuid(), requestId: z.string().uuid() });
+export const RequestParams = z.object({ id: uuid(), requestId: uuid() });
 /** Path of one item of one request. */
-export const RequestItemParams = RequestParams.extend({ itemId: z.string().uuid() });
+export const RequestItemParams = RequestParams.extend({ itemId: uuid() });
 
 /** `DocumentRequestCreate` in bff.yaml: 1 to 20 kinds with an optional short note; unknown fields are refused. */
 export const CreateDocumentRequestBody = z

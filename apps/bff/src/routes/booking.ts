@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import { uuid } from '../schemas/formats.js';
 import { chooseClient, type PortalService } from '../services/portal.js';
 import { passCall, type RecordProxy } from '../services/records.js';
 import { callerOf, upstreamOr502 } from './firmContext.js';
@@ -27,14 +28,14 @@ const Interval = z
   .strict();
 const Hours = z.object({ intervals: z.array(Interval).max(28) }).strict();
 const MemberParams = z.object({ memberId: Member });
-const IdParams = z.object({ id: z.string().uuid() });
+const IdParams = z.object({ id: uuid() });
 const SlotsQuery = z
-  .object({ client: z.string().uuid().optional(), from: Day.optional(), to: Day.optional() })
+  .object({ client: uuid().optional(), from: Day.optional(), to: Day.optional() })
   .strict();
-const ListQuery = z.object({ client: z.string().uuid().optional() }).strict();
+const ListQuery = z.object({ client: uuid().optional() }).strict();
 const BookBody = z
   .object({
-    client: z.string().uuid().optional(),
+    client: uuid().optional(),
     memberId: Member,
     start: Instant,
     topic: z.string().trim().max(80).optional(),

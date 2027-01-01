@@ -1,5 +1,6 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import { uuid } from '../schemas/formats.js';
 import { type AppContext, destroySession, safeEqual } from '../appShared.js';
 import { sessionCookieName } from '../config.js';
 import { consentChannel } from '../models/account.js';
@@ -14,7 +15,7 @@ const LOGIN_TTL_SECONDS = 600;
 const CallbackQuery = z.object({ code: z.string().min(1).max(2048), state: z.string().min(1) });
 
 /** V42: the only place a sign-in may be asked to return to besides the app's start: the confirmation of one purchase. */
-const ConfirmationReturn = z.string().uuid();
+const ConfirmationReturn = uuid();
 
 function confirmationOf(query: unknown): { confirmation?: string } {
   const parsed = ConfirmationReturn.safeParse((query as { confirmation?: unknown }).confirmation);
@@ -22,7 +23,7 @@ function confirmationOf(query: unknown): { confirmation?: string } {
 }
 
 const Register = z.object({
-  email: z.string().email().max(254),
+  email: z.email().max(254),
   password: z.string().min(1).max(128),
   acceptTerms: z.boolean().optional(),
 });

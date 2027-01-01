@@ -40,7 +40,7 @@ export interface AccountingRecords {
   /** `/v1/vat/entries`; the browser asks the same path under `/api/firm`. */
   path: string;
   copy: AccountingCopy;
-  listQuery: z.ZodType<QueryValues, z.ZodTypeDef, unknown>;
+  listQuery: z.ZodType<QueryValues>;
   /** False: the records of this list have no moves, the service has no such route. */
   moves?: boolean;
   /** A move of this record asks tax-engine for the whole month first. */

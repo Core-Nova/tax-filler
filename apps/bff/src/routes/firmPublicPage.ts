@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { uuid } from '../schemas/formats.js';
 import { SLUG_PATTERN } from '../models/publicPage.js';
 import { IfMatch, RecordIdParams } from '../schemas/firm.js';
 import { passCall, type RecordProxy } from '../services/records.js';
@@ -12,7 +13,7 @@ const Texts = z
 const PrivacyTexts = z
   .object({ bg: z.string().max(8000).optional(), en: z.string().max(8000).optional() })
   .strict();
-const Ids = z.array(z.string().uuid()).max(20);
+const Ids = z.array(uuid()).max(20);
 
 /** `FirmPublicPageUpdate` of practice.yaml: the whole page; practice-service checks services, members and the slug. */
 const PublicPageBody = z
@@ -22,7 +23,7 @@ const PublicPageBody = z
     intro: Texts.optional(),
     howItWorks: Texts.optional(),
     serviceIds: Ids.optional(),
-    leadOwnerId: z.string().uuid().nullable().optional(),
+    leadOwnerId: uuid().nullable().optional(),
     notifyMemberIds: Ids.optional(),
     poaWithProposal: z.boolean().optional(),
     // V47: the firm's privacy information; practice-service requires one of the two to open the page

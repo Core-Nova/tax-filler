@@ -1,7 +1,8 @@
 import { z } from 'zod';
+import { instant, uuid } from './formats.js';
 
 /** An instant with an offset, or null (no date). */
-const Instant = z.string().datetime({ offset: true }).nullable().optional();
+const Instant = instant().nullable().optional();
 
 /** Base64 of a zip of at most 768 KiB (tax-engine checks the zip itself). */
 const MAX_BUNDLE_CHARS = Math.ceil((768 * 1024) / 3) * 4;
@@ -40,10 +41,10 @@ export const PackStatusBody = z
   })
   .strict();
 
-export const PackIdParam = z.object({ packId: z.string().uuid() });
+export const PackIdParam = z.object({ packId: uuid() });
 
 export const PackDecisionParams = z.object({
-  changeId: z.string().uuid(),
+  changeId: uuid(),
   decision: z.enum(['approve', 'reject']),
 });
 

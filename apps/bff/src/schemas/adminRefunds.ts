@@ -1,6 +1,7 @@
 import { z } from 'zod';
+import { uuid } from './formats.js';
 
-const uuid = z.string().uuid();
+const Uuid = uuid();
 
 /** A page of a staff list: `cursor` is opaque, `limit` 1 to 100. */
 export const RefundPageQuery = z
@@ -10,9 +11,9 @@ export const RefundPageQuery = z
   })
   .strict();
 
-export const AccountParams = z.object({ accountId: uuid }).strict();
+export const AccountParams = z.object({ accountId: Uuid }).strict();
 
-export const PurchaseParams = z.object({ accountId: uuid, id: uuid }).strict();
+export const PurchaseParams = z.object({ accountId: Uuid, id: Uuid }).strict();
 
 /** The payment's reference as billing-service takes it: letters, digits and `.-_`, at most 64, no spaces. */
 export const RefundPaymentBody = z

@@ -5,7 +5,7 @@ import { callerOf } from './firmContext.js';
 import { invalid, passThrough, upstreamFailure } from './problem.js';
 
 /** `asOf`, an ISO day, is the only query a generation takes. */
-const GenerateQuery = z.object({ asOf: z.string().date().optional() }).strict();
+const GenerateQuery = z.object({ asOf: z.iso.date().optional() }).strict();
 
 /**
  * Recurring work (AF08, flag `firm.recurring_work` in work-service): `POST /api/firm/v1/job-templates/generate` makes the

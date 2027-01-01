@@ -291,6 +291,10 @@ the refresh token with one more component to steal it from and no standard revoc
 
 ## Conventions
 
+- zod 4: take ids, instants, whole numbers without a limit, addresses and maps of checked keys from `schemas/formats.ts`, not
+  from zod's own `uuid`, `datetime`, `int`, `url` and `record`, which are stricter (the map: looser on `__proto__`) than what
+  the BFF accepts. `test/schemas` pins what each exported schema accepts, refuses and changes (one valid sample per schema,
+  snapshots written with zod 3.25.76): a new schema gets a sample there, and a changed snapshot is a changed contract.
 - Security headers on every answer (`src/securityHeaders.ts`, P10): nosniff, `X-Frame-Options: DENY`, CSP `default-src 'none';
 frame-ancestors 'none'` (PDFs and images: `frame-ancestors` only), no-referrer, Permissions-Policy, COOP same-origin,
   COEP require-corp, CORP same-site, HSTS when `COOKIE_SECURE`. Checked by `pnpm security:zap` (docs/security/scanning.md).

@@ -1,10 +1,11 @@
 import { z } from 'zod';
+import { uuid } from './formats.js';
 
-const Version = z.coerce.number().int().min(0).max(1_000_000);
+const Version = z.coerce.number<string>().int().min(0).max(1_000_000);
 
 /** Path of `GET /api/v1/cases/:id/versions/:from/compare/:to` (PV19): whole versions from 0. */
 export const CompareParams = z.object({
-  id: z.string().uuid(),
+  id: uuid(),
   from: z
     .string()
     .regex(/^\d{1,7}$/)

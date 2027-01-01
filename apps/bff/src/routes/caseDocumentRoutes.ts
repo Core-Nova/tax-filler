@@ -1,11 +1,12 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import { uuid } from '../schemas/formats.js';
 import { type AppContext, ifMatchOf, invalid, isOk, relay, up } from '../appShared.js';
 import type { UpstreamResponse } from '../upstream.js';
 import { CaseParams } from './caseRoutes.js';
 import { problem, upstreamFailure } from './problem.js';
 
-const DocParams = z.object({ id: z.string().uuid(), documentId: z.string().uuid() });
+const DocParams = z.object({ id: uuid(), documentId: uuid() });
 const DocType = z.string().regex(/^[a-z0-9_]{1,40}$/);
 const FieldMap = z.record(z.string().regex(/^[A-Za-z0-9_.-]{1,60}$/), z.unknown());
 const MAX_UPLOAD_BYTES = 20 * 1024 * 1024; // document-service's limit (P08: 413 here, before any call)
@@ -148,7 +149,7 @@ async function requiredDocuments(ctx: AppContext, req: FastifyRequest, reply: Fa
 
 async function documentFields(ctx: AppContext, req: FastifyRequest, reply: FastifyReply) {
   if (!req.auth) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
-  const params = z.object({ id: z.string().uuid(), docType: DocType }).safeParse(req.params);
+  const params = z.object({ id: uuid(), docType: DocType }).safeParse(req.params);
   if (!params.success) return problem(req, reply, 404, 'document_type_unknown', 'Not found');
   return relay(
     req,

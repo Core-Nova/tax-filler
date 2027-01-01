@@ -1,0 +1,1028 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`AML files > AmlAnswersBody 1`] = `
+"output as sent
+(whole): nothing else
+  keys zz refused, Bad Key! refused, (empty) refused, 7 refused, __proto__ refused, constructor refused, hasOwnProperty refused
+country: text:AB
+cash: nothing else
+pep: nothing else
+owners: nothing else"
+`;
+
+exports[`AML files > AmlCheckBody 1`] = `
+"output as sent
+(whole): nothing else
+  keys zz refused, Bad Key! refused, (empty) refused, 7 refused, __proto__ refused, constructor refused, hasOwnProperty refused
+done: true, false
+evidenceDate: missing, undefined, date:day, date:leap, date:not-leap, date:month-13
+note: any text, missing, undefined
+  letters 0..500
+  digits 0..500
+  padded letters 0..401
+  email length 0..500
+  numbers as text -1e+300..1e+300"
+`;
+
+exports[`AML files > AmlCheckParams 1`] = `
+"output as sent
+(whole): nothing else
+  keys zz dropped, Bad Key! dropped, (empty) dropped, 7 dropped, __proto__ dropped, constructor dropped, hasOwnProperty dropped
+id: uuid:v4, uuid:upper, uuid:v3, uuid:v5, uuid:v7, uuid:nil, uuid:max, uuid:version-0, uuid:version-9, uuid:other-variant
+key: nothing else"
+`;
+
+exports[`AML files > AmlDocumentBody 1`] = `
+"output as sent
+(whole): nothing else
+  keys zz refused, Bad Key! refused, (empty) refused, 7 refused, __proto__ refused, constructor refused, hasOwnProperty refused
+documentId: uuid:v4, uuid:upper, uuid:v3, uuid:v5, uuid:v7, uuid:nil, uuid:max, uuid:version-0, uuid:version-9, uuid:other-variant
+kind: nothing else
+expiresOn: missing, undefined, date:day, date:leap, date:not-leap, date:month-13"
+`;
+
+exports[`AML files > AmlDocumentParams 1`] = `
+"output as sent
+(whole): nothing else
+  keys zz dropped, Bad Key! dropped, (empty) dropped, 7 dropped, __proto__ dropped, constructor dropped, hasOwnProperty dropped
+id: uuid:v4, uuid:upper, uuid:v3, uuid:v5, uuid:v7, uuid:nil, uuid:max, uuid:version-0, uuid:version-9, uuid:other-variant
+documentId: uuid:v4, uuid:upper, uuid:v3, uuid:v5, uuid:v7, uuid:nil, uuid:max, uuid:version-0, uuid:version-9, uuid:other-variant"
+`;
+
+exports[`AML files > AmlHoldBody 1`] = `
+"output as sent
+(whole): nothing else
+  keys zz refused, Bad Key! refused, (empty) refused, 7 refused, __proto__ refused, constructor refused, hasOwnProperty refused
+reason: nothing else"
+`;
+
+exports[`AML files > AmlOwnerBody 1`] = `
+"output as sent
+(whole): nothing else
+  keys zz refused, Bad Key! refused, (empty) refused, 7 refused, __proto__ refused, constructor refused, hasOwnProperty refused
+name: any text except (text:empty)
+  letters 1..200
+  digits 1..200
+  padded letters 0..161
+  email length 0..200
+  numbers as text -1e+300..1e+300
+identifier: any text, missing, undefined
+  letters 0..40
+  digits 0..40
+  padded letters 0..38
+  email length 0..40
+  numbers as text -1e+300..1e+300
+birthDate: missing, undefined, date:day, date:leap, date:not-leap, date:month-13
+country: missing, undefined, text:AB
+sharePercent: decimal:0, decimal:12.5, decimal:leading-zeros
+  digits 1..3
+  numbers as text 0..721
+control: missing, undefined"
+`;
+
+exports[`AML files > AmlRetentionBody 1`] = `
+"output as sent
+(whole): nothing else
+  keys zz refused, Bad Key! refused, (empty) refused, 7 refused, __proto__ refused, constructor refused, hasOwnProperty refused
+reason: nothing else
+keepUntil: missing, undefined, date:day, date:leap, date:not-leap, date:month-13
+countFrom: missing, undefined, date:day, date:leap, date:not-leap, date:month-13"
+`;
+
+exports[`billing > BillingSettingsBody 1`] = `
+"output as sent
+(whole): object:empty
+  keys zz refused, Bad Key! refused, (empty) refused, 7 refused, __proto__ refused, constructor refused, hasOwnProperty refused
+  key count 0
+paymentTermDays: missing, undefined
+  numbers 0..120
+pauseOnOverdue: missing, undefined, true, false
+overdueDays: missing, undefined
+  numbers 0..365
+firstInvoiceNumber: missing, undefined
+  numbers 1..9999999999
+debitNoticeDays: missing, undefined
+  numbers 1..30
+issuer: missing, undefined, object:empty
+  keys zz refused, Bad Key! refused, (empty) refused, 7 refused, __proto__ refused, constructor refused, hasOwnProperty refused
+  key count 0
+issuer.name: any text, missing, undefined
+  letters 0..200
+  digits 0..200
+  padded letters 0..161
+  email length 0..200
+  numbers as text -1e+300..1e+300
+issuer.address: any text, missing, undefined
+  letters 0..300
+  digits 0..300
+  padded letters 0..257
+  email length 0..300
+  numbers as text -1e+300..1e+300
+issuer.vatNumber: missing, undefined, text:true, text:false, text:empty, text:blank, text:padded, text:a, text:AB, text:cyrillic, text:newline, text:infinity, text:1e3, text:0x10, text: 5 , date:day, date:leap, date:not-leap, date:month-13, date:short, email:no-tld, email:short-tld, email:cyrillic-domain, email:address-literal, decimal:0, decimal:12.5, decimal:12.345, decimal:-1.00, decimal:.5, decimal:1., decimal:comma, decimal:plus, decimal:leading-zeros
+  letters 0..15
+  digits 0..15
+  padded letters 0..13
+  email length 0..15
+  numbers as text -1e+300 -366..10000000000 1e+300
+issuer.individual: missing, undefined, true, false
+vatRegistered: missing, undefined, true, false"
+`;
+
+exports[`billing > CreditNoteBody 1`] = `
+"output as sent
+(whole): nothing else
+  keys zz refused, Bad Key! refused, (empty) refused, 7 refused, __proto__ refused, constructor refused, hasOwnProperty refused
+reason: any text except (text:empty)
+  letters 1..500
+  digits 1..500
+  padded letters 0..401
+  email length 0..500
+  numbers as text -1e+300..1e+300
+amount: missing, undefined
+  keys zz refused, Bad Key! refused, (empty) refused, 7 refused, __proto__ refused, constructor refused, hasOwnProperty refused
+amount.amount: decimal:0, decimal:12.5, decimal:-1.00, decimal:leading-zeros
+  digits 1..1048577
+  numbers as text -9007199254740992..9007199254740992
+amount.currency: nothing else
+lines: missing, undefined
+  items 1..100
+lines.0: nothing else
+  keys zz refused, Bad Key! refused, (empty) refused, 7 refused, __proto__ refused, constructor refused, hasOwnProperty refused
+lines.0.lineId: uuid:v4, uuid:upper, uuid:v3, uuid:v5, uuid:v7, uuid:nil, uuid:max, uuid:version-0, uuid:version-9, uuid:other-variant
+lines.0.net: missing, undefined, decimal:0, decimal:12.5, decimal:-1.00, decimal:leading-zeros
+  digits 1..1048577
+  numbers as text -9007199254740992..9007199254740992
+taxEventDate: missing, undefined, date:day, date:leap, date:not-leap, date:month-13
+recipient: missing, undefined, object:empty
+  keys zz refused, Bad Key! refused, (empty) refused, 7 refused, __proto__ refused, constructor refused, hasOwnProperty refused
+  key count 0
+recipient.name: any text, missing, undefined
+  letters 0..200
+  digits 0..200
+  padded letters 0..161
+  email length 0..200
+  numbers as text -1e+300..1e+300
+recipient.address: any text, missing, undefined
+  letters 0..300
+  digits 0..300
+  padded letters 0..257
+  email length 0..300
+  numbers as text -1e+300..1e+300
+recipient.vatNumber: missing, undefined, text:true, text:false, text:empty, text:blank, text:padded, text:a, text:AB, text:cyrillic, text:newline, text:infinity, text:1e3, text:0x10, text: 5 , date:day, date:leap, date:not-leap, date:month-13, date:short, email:no-tld, email:short-tld, email:cyrillic-domain, email:address-literal, decimal:0, decimal:12.5, decimal:12.345, decimal:-1.00, decimal:.5, decimal:1., decimal:comma, decimal:plus, decimal:leading-zeros
+  letters 0..15
+  digits 0..15
+  padded letters 0..13
+  email length 0..15
+  numbers as text -1e+300 -366..10000000000 1e+300
+recipient.individual: missing, undefined, true, false"
+`;
+
+exports[`billing > DebitNoteBody 1`] = `
+"output as sent
+(whole): nothing else
+  keys zz refused, Bad Key! refused, (empty) refused, 7 refused, __proto__ refused, constructor refused, hasOwnProperty refused
+reason: any text except (text:empty)
+  letters 1..500
+  digits 1..500
+  padded letters 0..401
+  email length 0..500
+  numbers as text -1e+300..1e+300
+lines: nothing else
+  items 1..100
+lines.0: nothing else
+  keys zz refused, Bad Key! refused, (empty) refused, 7 refused, __proto__ refused, constructor refused, hasOwnProperty refused
+lines.0.description: any text except (text:empty)
+  letters 1..200
+  digits 1..200
+  padded letters 0..161
+  email length 0..200
+  numbers as text -1e+300..1e+300
+lines.0.quantity: decimal:0, decimal:12.5, decimal:12.345, decimal:leading-zeros
+  digits 1..6
+  numbers as text 0..100001
+lines.0.unitPrice: decimal:0, decimal:12.5, decimal:-1.00, decimal:leading-zeros
+  digits 1..1048577
+  numbers as text -9007199254740992..9007199254740992
+lines.0.vatRate: decimal:0, decimal:12.5
+  digits 1..2
+  numbers as text 0..81
+lines.0.noVatReason: any text, missing, undefined
+  letters 0..200
+  digits 0..200
+  padded letters 0..161
+  email length 0..200
+  numbers as text -1e+300..1e+300
+dueDate: missing, undefined, date:day, date:leap, date:not-leap, date:month-13
+recipient: missing, undefined, object:empty
+  keys zz refused, Bad Key! refused, (empty) refused, 7 refused, __proto__ refused, constructor refused, hasOwnProperty refused
+  key count 0
+recipient.name: any text, missing, undefined
+  letters 0..200
+  digits 0..200
+  padded letters 0..161
+  email length 0..200
+  numbers as text -1e+300..1e+300
+recipient.address: any text, missing, undefined
+  letters 0..300
+  digits 0..300
+  padded letters 0..257
+  email length 0..300
+  numbers as text -1e+300..1e+300
+recipient.vatNumber: missing, undefined, text:true, text:false, text:empty, text:blank, text:padded, text:a, text:AB, text:cyrillic, text:newline, text:infinity, text:1e3, text:0x10, text: 5 , date:day, date:leap, date:not-leap, date:month-13, date:short, email:no-tld, email:short-tld, email:cyrillic-domain, email:address-literal, decimal:0, decimal:12.5, decimal:12.345, decimal:-1.00, decimal:.5, decimal:1., decimal:comma, decimal:plus, decimal:leading-zeros
+  letters 0..15
+  digits 0..15
+  padded letters 0..13
+  email length 0..15
+  numbers as text -1e+300 -366..10000000000 1e+300
+recipient.individual: missing, undefined, true, false"
+`;
+
+exports[`billing > PaymentBody 1`] = `
+"output as sent
+(whole): nothing else
+  keys zz refused, Bad Key! refused, (empty) refused, 7 refused, __proto__ refused, constructor refused, hasOwnProperty refused
+amount: decimal:0, decimal:12.5, decimal:-1.00, decimal:leading-zeros
+  digits 1..1048577
+  numbers as text -9007199254740992..9007199254740992
+paidOn: date:day, date:leap, date:not-leap, date:month-13
+method: nothing else
+reference: any text, missing, undefined
+  letters 0..100
+  digits 0..100
+  padded letters 0..81
+  email length 0..100
+  numbers as text -1e+300..1e+300"
+`;
+
+exports[`billing > StatementImportsQuery 1`] = `
+"output as sent
+(whole): object:empty
+  keys zz refused, Bad Key! refused, (empty) refused, 7 refused, __proto__ refused, constructor refused, hasOwnProperty refused
+  key count 0
+status: missing, undefined"
+`;
+
+exports[`billing > StatementMatchConfirmBody 1`] = `
+"output as sent
+(whole): object:empty
+  keys zz refused, Bad Key! refused, (empty) refused, 7 refused, __proto__ refused, constructor refused, hasOwnProperty refused
+  key count 0
+invoiceId: missing, undefined, uuid:v4, uuid:upper, uuid:v3, uuid:v5, uuid:v7, uuid:nil, uuid:max, uuid:version-0, uuid:version-9, uuid:other-variant"
+`;
+
+exports[`billing > StatementMatchesQuery 1`] = `
+"output as sent
+(whole): nothing else
+  keys zz refused, Bad Key! refused, (empty) refused, 7 refused, __proto__ refused, constructor refused, hasOwnProperty refused
+document: uuid:v4, uuid:upper, uuid:v3, uuid:v5, uuid:v7, uuid:nil, uuid:max, uuid:version-0, uuid:version-9, uuid:other-variant
+status: missing, undefined"
+`;
+
+exports[`billing > StatementMatchingSettingsBody 1`] = `
+"output as sent
+(whole): nothing else
+  keys zz refused, Bad Key! refused, (empty) refused, 7 refused, __proto__ refused, constructor refused, hasOwnProperty refused
+ownClientId: null, uuid:v4, uuid:upper, uuid:v3, uuid:v5, uuid:v7, uuid:nil, uuid:max, uuid:version-0, uuid:version-9, uuid:other-variant"
+`;
+
+exports[`exports and journals > AccountMappingBody 1`] = `
+"output as sent
+(whole): nothing else
+  keys zz refused, Bad Key! refused, (empty) refused, 7 refused, __proto__ refused, constructor refused, hasOwnProperty refused
+rows: list:empty
+  items 0..2000
+rows.0: nothing else
+  keys zz refused, Bad Key! refused, (empty) refused, 7 refused, __proto__ refused, constructor refused, hasOwnProperty refused
+rows.0.sourceAccount: text:true, text:false, text:a, text:AB, text:infinity, text:1e3, text:0x10, uuid:no-dashes, date:day, date:leap, date:not-leap, date:month-13, date:short, decimal:0, decimal:12.5, decimal:12.345, decimal:1., decimal:leading-zeros
+  letters 1..32
+  digits 1..32
+  email length 1..3 6
+  numbers as text 0..9007199254740992
+rows.0.targetAccount: text:true, text:false, text:a, text:AB, text:infinity, text:1e3, text:0x10, uuid:no-dashes, date:day, date:leap, date:not-leap, date:month-13, date:short, decimal:0, decimal:12.5, decimal:12.345, decimal:1., decimal:leading-zeros
+  letters 1..32
+  digits 1..32
+  email length 1..3 6
+  numbers as text 0..9007199254740992
+rows.0.label: any text, missing, undefined, null
+  letters 0..100
+  digits 0..100
+  padded letters 0..81
+  email length 0..100
+  numbers as text -1e+300..1e+300"
+`;
+
+exports[`exports and journals > JournalImportParams 1`] = `
+"output as sent
+(whole): nothing else
+  keys zz dropped, Bad Key! dropped, (empty) dropped, 7 dropped, __proto__ dropped, constructor dropped, hasOwnProperty dropped
+importId: uuid:v4, uuid:upper, uuid:v3, uuid:v5, uuid:v7, uuid:nil, uuid:max, uuid:version-0, uuid:version-9, uuid:other-variant"
+`;
+
+exports[`exports and journals > JournalLinesQuery 1`] = `
+"output {"cursor":"c","limit":10}
+(whole): object:empty
+  keys zz dropped, Bad Key! dropped, (empty) dropped, 7 dropped, __proto__ dropped, constructor dropped, hasOwnProperty dropped
+  key count 0..1000
+cursor: any text, missing, undefined
+  letters 0..200
+  digits 0..200
+  padded letters 0..161
+  email length 0..200
+  numbers as text -1e+300..1e+300
+limit: missing, undefined, true => 1, text:0x10 => 16, text: 5  => 5, list:number => 5, decimal:1. => 1, decimal:plus => 1
+  digits 1..3
+  numbers 1..500
+  numbers as text 1..500
+  items 1"
+`;
+
+exports[`exports and journals > JournalListQuery 1`] = `
+"output {"client":"0f8fad5b-d9cb-469f-a165-70867728950e","entity":"6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c9d","cursor":"c","limit":10}
+(whole): nothing else
+  keys zz dropped, Bad Key! dropped, (empty) dropped, 7 dropped, __proto__ dropped, constructor dropped, hasOwnProperty dropped
+client: uuid:v4, uuid:upper, uuid:v3, uuid:v5, uuid:v7, uuid:nil, uuid:max, uuid:version-0, uuid:version-9, uuid:other-variant
+entity: missing, undefined, uuid:v4, uuid:upper, uuid:v3, uuid:v5, uuid:v7, uuid:nil, uuid:max, uuid:version-0, uuid:version-9, uuid:other-variant
+cursor: any text, missing, undefined
+  letters 0..200
+  digits 0..200
+  padded letters 0..161
+  email length 0..200
+  numbers as text -1e+300..1e+300
+limit: missing, undefined, true => 1, text:0x10 => 16, text: 5  => 5, list:number => 5, decimal:1. => 1, decimal:plus => 1
+  digits 1..2
+  numbers 1..100
+  numbers as text 1..100
+  items 1"
+`;
+
+exports[`exports and journals > JournalScopeQuery 1`] = `
+"output as sent
+(whole): nothing else
+  keys zz dropped, Bad Key! dropped, (empty) dropped, 7 dropped, __proto__ dropped, constructor dropped, hasOwnProperty dropped
+client: uuid:v4, uuid:upper, uuid:v3, uuid:v5, uuid:v7, uuid:nil, uuid:max, uuid:version-0, uuid:version-9, uuid:other-variant
+entity: missing, undefined, uuid:v4, uuid:upper, uuid:v3, uuid:v5, uuid:v7, uuid:nil, uuid:max, uuid:version-0, uuid:version-9, uuid:other-variant"
+`;
+
+exports[`exports and journals > SaftReadinessBody 1`] = `
+"output as sent
+(whole): nothing else
+  keys zz refused, Bad Key! refused, (empty) refused, 7 refused, __proto__ refused, constructor refused, hasOwnProperty refused
+clientId: uuid:v4, uuid:upper, uuid:v3, uuid:v5, uuid:v7, uuid:nil, uuid:max, uuid:version-0, uuid:version-9, uuid:other-variant
+entityId: missing, undefined, uuid:v4, uuid:upper, uuid:v3, uuid:v5, uuid:v7, uuid:nil, uuid:max, uuid:version-0, uuid:version-9, uuid:other-variant
+sizeClass: nothing else
+vatRegistered: missing, undefined, true, false
+netSalesRevenue: missing, undefined, decimal:0, decimal:12.5, decimal:leading-zeros
+  digits 1..15
+  numbers as text 0..10000000000
+currency: missing, undefined
+asOf: missing, undefined, date:day, date:leap, date:not-leap, date:month-13"
+`;
+
+exports[`exports and journals > StatementExportQuery 1`] = `
+"output as sent
+(whole): object:empty
+  keys zz dropped, Bad Key! dropped, (empty) dropped, 7 dropped, __proto__ dropped, constructor dropped, hasOwnProperty dropped
+  key count 0..1000
+delimiter: missing, undefined"
+`;
+
+exports[`notifications and the access log > AccessLogQuery 1`] = `
+"output {"limit":10,"cursor":"c","clientId":"0f8fad5b-d9cb-469f-a165-70867728950e","actorId":"a","permission":"p","result":"deny","from":"2026-02-28T10:00:00Z","to":"2026-02-28T10:00:00Z"}
+(whole): object:empty
+  keys zz dropped, Bad Key! dropped, (empty) dropped, 7 dropped, __proto__ dropped, constructor dropped, hasOwnProperty dropped
+  key count 0..1000
+limit: missing, undefined, true => 1, text:0x10 => 16, text: 5  => 5, list:number => 5, decimal:1. => 1, decimal:plus => 1
+  digits 1..2
+  numbers 1..100
+  numbers as text 1..100
+  items 1
+cursor: any text, missing, undefined
+  letters 0..200
+  digits 0..200
+  padded letters 0..161
+  email length 0..200
+  numbers as text -1e+300..1e+300
+clientId: missing, undefined, uuid:v4, uuid:upper, uuid:v3, uuid:v5, uuid:v7, uuid:nil, uuid:max, uuid:version-0, uuid:version-9, uuid:other-variant
+actorId: any text except (text:empty), missing, undefined
+  letters 1..100
+  digits 1..100
+  padded letters 0..81
+  email length 0..100
+  numbers as text -1e+300..1e+300
+permission: any text except (text:empty), missing, undefined
+  letters 1..100
+  digits 1..100
+  padded letters 0..81
+  email length 0..100
+  numbers as text -1e+300..1e+300
+result: missing, undefined
+from: missing, undefined, instant:z, instant:ms, instant:no-seconds, instant:offset, instant:offset-no-colon, instant:offset-99, instant:offset-no-seconds
+to: missing, undefined, instant:z, instant:ms, instant:no-seconds, instant:offset, instant:offset-no-colon, instant:offset-99, instant:offset-no-seconds"
+`;
+
+exports[`notifications and the access log > DeviceBody 1`] = `
+"output as sent
+(whole): nothing else
+  keys zz refused, Bad Key! refused, (empty) refused, 7 refused, __proto__ refused, constructor refused, hasOwnProperty refused
+token: any text except (text:empty)
+  letters 1..300
+  digits 1..300
+  padded letters 0..257
+  email length 0..300
+  numbers as text -1e+300..1e+300
+platform: nothing else"
+`;
+
+exports[`notifications and the access log > FirmDefaultsBody 1`] = `
+"output as sent
+(whole): object:empty
+  keys zz refused, Bad Key! refused, (empty) refused, 7 refused, __proto__ refused, constructor refused, hasOwnProperty refused
+  key count 0
+settings: missing, undefined, list:empty
+  items 0..200
+settings.0: nothing else
+  keys zz refused, Bad Key! refused, (empty) refused, 7 refused, __proto__ refused, constructor refused, hasOwnProperty refused
+settings.0.eventKey: any text except (text:empty)
+  letters 1..80
+  digits 1..80
+  padded letters 0..65
+  email length 0..80
+  numbers as text -1e+300..1e+300
+settings.0.channel: any text except (text:empty, uuid:v4, uuid:upper, uuid:v3, uuid:v5, uuid:v7, uuid:nil, uuid:max, uuid:version-0, uuid:version-9, uuid:other-variant, uuid:braces, uuid:no-dashes, uuid:newline, instant:ms, instant:offset, instant:offset-no-colon, instant:offset-hours, instant:offset-99, instant:offset-no-seconds, email:plus)
+  letters 1..20
+  digits 1..20
+  padded letters 0..18
+  email length 0..20
+  numbers as text -1e+300..1e+300
+settings.0.enabled: missing, undefined, true, false
+settings.0.reset: missing, undefined, true, false"
+`;
+
+exports[`notifications and the access log > InboxQuery 1`] = `
+"output {"limit":10}
+(whole): object:empty
+  keys zz dropped, Bad Key! dropped, (empty) dropped, 7 dropped, __proto__ dropped, constructor dropped, hasOwnProperty dropped
+  key count 0..1000
+limit: missing, undefined, true => 1, text:0x10 => 16, text: 5  => 5, list:number => 5, decimal:1. => 1, decimal:plus => 1
+  digits 1..2
+  numbers 1..100
+  numbers as text 1..100
+  items 1"
+`;
+
+exports[`notifications and the access log > MuteBody 1`] = `
+"output as sent
+(whole): nothing else
+  keys zz refused, Bad Key! refused, (empty) refused, 7 refused, __proto__ refused, constructor refused, hasOwnProperty refused
+kind: nothing else
+sourceId: uuid:v4, uuid:upper, uuid:v3, uuid:v5, uuid:v7, uuid:nil, uuid:max, uuid:version-0, uuid:version-9, uuid:other-variant
+until: missing, undefined, instant:z, instant:ms, instant:no-seconds, instant:offset, instant:offset-no-colon, instant:offset-99, instant:offset-no-seconds"
+`;
+
+exports[`notifications and the access log > MuteParams 1`] = `
+"output as sent
+(whole): nothing else
+  keys zz dropped, Bad Key! dropped, (empty) dropped, 7 dropped, __proto__ dropped, constructor dropped, hasOwnProperty dropped
+kind: nothing else
+sourceId: uuid:v4, uuid:upper, uuid:v3, uuid:v5, uuid:v7, uuid:nil, uuid:max, uuid:version-0, uuid:version-9, uuid:other-variant"
+`;
+
+exports[`notifications and the access log > PreferencesBody 1`] = `
+"output as sent
+(whole): object:empty
+  keys zz refused, Bad Key! refused, (empty) refused, 7 refused, __proto__ refused, constructor refused, hasOwnProperty refused
+  key count 0
+locale: missing, undefined
+quietHours: missing, undefined
+  keys zz refused, Bad Key! refused, (empty) refused, 7 refused, __proto__ refused, constructor refused, hasOwnProperty refused
+quietHours.enabled: true, false
+quietHours.start: missing, undefined
+quietHours.end: missing, undefined
+digest: missing, undefined
+  keys zz refused, Bad Key! refused, (empty) refused, 7 refused, __proto__ refused, constructor refused, hasOwnProperty refused
+digest.enabled: true, false
+digest.hour: nothing else
+  numbers 0..23
+settings: missing, undefined, list:empty
+  items 0..200
+settings.0: nothing else
+  keys zz refused, Bad Key! refused, (empty) refused, 7 refused, __proto__ refused, constructor refused, hasOwnProperty refused
+settings.0.eventKey: any text except (text:empty)
+  letters 1..80
+  digits 1..80
+  padded letters 0..65
+  email length 0..80
+  numbers as text -1e+300..1e+300
+settings.0.channel: any text except (text:empty, uuid:v4, uuid:upper, uuid:v3, uuid:v5, uuid:v7, uuid:nil, uuid:max, uuid:version-0, uuid:version-9, uuid:other-variant, uuid:braces, uuid:no-dashes, uuid:newline, instant:ms, instant:offset, instant:offset-no-colon, instant:offset-hours, instant:offset-99, instant:offset-no-seconds, email:plus)
+  letters 1..20
+  digits 1..20
+  padded letters 0..18
+  email length 0..20
+  numbers as text -1e+300..1e+300
+settings.0.enabled: true, false"
+`;
+
+exports[`notifications and the access log > UrgentOnlyBody 1`] = `
+"output as sent
+(whole): nothing else
+  keys zz refused, Bad Key! refused, (empty) refused, 7 refused, __proto__ refused, constructor refused, hasOwnProperty refused
+enabled: true, false"
+`;
+
+exports[`records and files > BulkBody 1`] = `
+"output as sent
+(whole): nothing else
+  keys zz refused, Bad Key! refused, (empty) refused, 7 refused, __proto__ refused, constructor refused, hasOwnProperty refused
+ids: nothing else
+  items 1..200
+ids.0: uuid:v4, uuid:upper, uuid:v3, uuid:v5, uuid:v7, uuid:nil, uuid:max, uuid:version-0, uuid:version-9, uuid:other-variant
+action: any text except (text:empty)
+  letters 1..60
+  digits 1..60
+  padded letters 0..49
+  email length 0..60
+  numbers as text -1e+300..1e+300
+input: missing, undefined, object:empty
+  keys zz kept, Bad Key! kept, (empty) kept, 7 kept, __proto__ dropped, constructor kept, hasOwnProperty kept
+  key count 0..1000
+input.note: any text, missing, undefined, null, true, false, number:1.5, number:-0.01, number:infinity, number:nan, object:empty, list:empty, list:text, list:number
+  letters 0..1048577
+  digits 0..1048577
+  padded letters 0..1048577
+  email length 0..1048577
+  numbers -1e+300..1e+300
+  numbers as text -1e+300..1e+300
+  items 0..50000"
+`;
+
+exports[`records and files > ConfidentialBody 1`] = `
+"output as sent
+(whole): object:empty
+  keys zz refused, Bad Key! refused, (empty) refused, 7 refused, __proto__ refused, constructor refused, hasOwnProperty refused
+  key count 0
+reason: missing, undefined"
+`;
+
+exports[`records and files > FileVersionBody 1`] = `
+"output as sent
+(whole): nothing else
+  keys zz refused, Bad Key! refused, (empty) refused, 7 refused, __proto__ refused, constructor refused, hasOwnProperty refused
+name: any text except (text:empty), missing, undefined
+  letters 1..200
+  digits 1..200
+  padded letters 0..161
+  email length 0..200
+  numbers as text -1e+300..1e+300
+contentType: any text except (text:empty)
+  letters 1..100
+  digits 1..100
+  padded letters 0..81
+  email length 0..100
+  numbers as text -1e+300..1e+300
+size: nothing else
+  numbers 1..1e+300"
+`;
+
+exports[`records and files > FileVersionParams 1`] = `
+"output {"id":"0f8fad5b-d9cb-469f-a165-70867728950e","number":2}
+(whole): nothing else
+  keys zz dropped, Bad Key! dropped, (empty) dropped, 7 dropped, __proto__ dropped, constructor dropped, hasOwnProperty dropped
+id: uuid:v4, uuid:upper, uuid:v3, uuid:v5, uuid:v7, uuid:nil, uuid:max, uuid:version-0, uuid:version-9, uuid:other-variant
+number: true => 1, text:1e3 => 1000, text:0x10 => 16, text: 5  => 5, list:number => 5, decimal:1. => 1, decimal:plus => 1
+  digits 1..5
+  numbers 1..100000
+  numbers as text 1..100000
+  items 1"
+`;
+
+exports[`records and files > FileVisitBody 1`] = `
+"output as sent
+(whole): nothing else
+  keys zz refused, Bad Key! refused, (empty) refused, 7 refused, __proto__ refused, constructor refused, hasOwnProperty refused
+clientId: uuid:v4, uuid:upper, uuid:v3, uuid:v5, uuid:v7, uuid:nil, uuid:max, uuid:version-0, uuid:version-9, uuid:other-variant
+entityId: missing, undefined, uuid:v4, uuid:upper, uuid:v3, uuid:v5, uuid:v7, uuid:nil, uuid:max, uuid:version-0, uuid:version-9, uuid:other-variant"
+`;
+
+exports[`records and files > FilesIndexQuery 1`] = `
+"output {"client":"0f8fad5b-d9cb-469f-a165-70867728950e","entity":"6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c9d","year":2025,"delimiter":"comma"}
+(whole): nothing else
+  keys zz dropped, Bad Key! dropped, (empty) dropped, 7 dropped, __proto__ dropped, constructor dropped, hasOwnProperty dropped
+client: uuid:v4, uuid:upper, uuid:v3, uuid:v5, uuid:v7, uuid:nil, uuid:max, uuid:version-0, uuid:version-9, uuid:other-variant
+entity: missing, undefined, uuid:v4, uuid:upper, uuid:v3, uuid:v5, uuid:v7, uuid:nil, uuid:max, uuid:version-0, uuid:version-9, uuid:other-variant
+year: missing, undefined
+  numbers 2000..2100
+  numbers as text 2000..2100
+delimiter: missing, undefined"
+`;
+
+exports[`records and files > FilingAuthorityQuery 1`] = `
+"output as sent
+(whole): object:empty => {"authority":"nra"}
+  keys zz dropped, Bad Key! dropped, (empty) dropped, 7 dropped, __proto__ dropped, constructor dropped, hasOwnProperty dropped
+  key count 0..1000
+authority: missing => "nra", undefined => "nra""
+`;
+
+exports[`records and files > HistoryQuery 1`] = `
+"output {"cursor":"c","limit":10}
+(whole): object:empty
+  keys zz dropped, Bad Key! dropped, (empty) dropped, 7 dropped, __proto__ dropped, constructor dropped, hasOwnProperty dropped
+  key count 0..1000
+cursor: any text, missing, undefined
+  letters 0..200
+  digits 0..200
+  padded letters 0..161
+  email length 0..200
+  numbers as text -1e+300..1e+300
+limit: missing, undefined, true => 1, text:0x10 => 16, text: 5  => 5, list:number => 5, decimal:1. => 1, decimal:plus => 1
+  digits 1..2
+  numbers 1..100
+  numbers as text 1..100
+  items 1"
+`;
+
+exports[`records and files > IdempotencyKey 1`] = `
+"output as sent
+(whole): uuid:v4, uuid:upper, uuid:v3, uuid:v5, uuid:v7, uuid:nil, uuid:max, uuid:version-0, uuid:version-9, uuid:other-variant"
+`;
+
+exports[`records and files > IfMatch 1`] = `
+"output as sent
+(whole): decimal:0
+  digits 1..10
+  numbers as text 0..9999999999"
+`;
+
+exports[`records and files > ListQuery 1`] = `
+"output {"q":"x","sort":"-name","limit":10,"cursor":"c","status":"open,done","assignee":"me","client":"0f8fad5b-d9cb-469f-a165-70867728950e","expiringWithin":30,"year":2025,"kind":"contracts","deleted":"true","week":"2026-W09","period":"2026-02","docStatus":"new","source":"upload"}
+(whole): object:empty
+  keys zz dropped, Bad Key! dropped, (empty) dropped, 7 dropped, __proto__ dropped, constructor dropped, hasOwnProperty dropped
+  key count 0..1000
+q: any text, missing, undefined
+  letters 0..200
+  digits 0..200
+  padded letters 0..161
+  email length 0..200
+  numbers as text -1e+300..1e+300
+sort: missing, undefined, text:true, text:false, text:a, text:AB, text:infinity
+  letters 1..39
+  email length 1..3
+limit: missing, undefined, true => 1, text:0x10 => 16, text: 5  => 5, list:number => 5, decimal:1. => 1, decimal:plus => 1
+  digits 1..2
+  numbers 1..100
+  numbers as text 1..100
+  items 1
+cursor: any text, missing, undefined
+  letters 0..200
+  digits 0..200
+  padded letters 0..161
+  email length 0..200
+  numbers as text -1e+300..1e+300
+status: missing, undefined, text:true, text:false, text:a, text:1e3, text:0x10, uuid:v4, uuid:v3, uuid:v5, uuid:v7, uuid:nil, uuid:max, uuid:version-0, uuid:version-9, uuid:other-variant, uuid:no-dashes, date:day, date:leap, date:not-leap, date:month-13, date:short, decimal:0, decimal:comma
+  letters 1..200
+  digits 1..200
+  email length 1..3
+  numbers as text -9007199254740992..9007199254740992
+assignee: missing, undefined, uuid:v4, uuid:upper, uuid:v3, uuid:v5, uuid:v7, uuid:nil, uuid:max, uuid:version-0, uuid:version-9, uuid:other-variant
+client: missing, undefined, uuid:v4, uuid:upper, uuid:v3, uuid:v5, uuid:v7, uuid:nil, uuid:max, uuid:version-0, uuid:version-9, uuid:other-variant
+expiringWithin: missing, undefined, null => 0, true => 1, false => 0, text:empty => 0, text:blank => 0, text:1e3 => 1000, text:0x10 => 16, text: 5  => 5, list:empty => 0, list:number => 5, decimal:0 => 0, decimal:1. => 1, decimal:plus => 1
+  letters 0
+  digits 0..3
+  padded letters 0
+  numbers 0..3650
+  numbers as text 0..3650
+  items 0..1
+year: missing, undefined
+  numbers 2000..2100
+  numbers as text 2000..2100
+kind: missing, undefined, text:true, text:false, text:a
+  letters 1..40
+  email length 1..3
+deleted: missing, undefined, text:true, text:false
+week: missing, undefined
+period: missing, undefined
+  numbers as text 1439..3651
+docStatus: missing, undefined
+source: missing, undefined"
+`;
+
+exports[`records and files > RecordBody 1`] = `
+"output as sent
+(whole): object:empty
+  keys zz kept, Bad Key! kept, (empty) kept, 7 kept, __proto__ dropped, constructor kept, hasOwnProperty kept
+  key count 0..1000
+name: any text, missing, undefined, null, true, false, number:1.5, number:-0.01, number:infinity, number:nan, object:empty, list:empty, list:text, list:number
+  letters 0..1048577
+  digits 0..1048577
+  padded letters 0..1048577
+  email length 0..1048577
+  numbers -1e+300..1e+300
+  numbers as text -1e+300..1e+300
+  items 0..50000
+nested: any text, missing, undefined, null, true, false, number:1.5, number:-0.01, number:infinity, number:nan, object:empty, list:empty, list:text, list:number
+  letters 0..1048577
+  digits 0..1048577
+  padded letters 0..1048577
+  email length 0..1048577
+  numbers -1e+300..1e+300
+  numbers as text -1e+300..1e+300
+  items 0..50000
+  keys zz kept, Bad Key! kept, (empty) kept, 7 kept, __proto__ kept, constructor kept, hasOwnProperty kept
+  key count 0..1000
+nested.a: any text, missing, undefined, null, true, false, number:1.5, number:-0.01, number:infinity, number:nan, object:empty, list:empty, list:text, list:number
+  letters 0..1048577
+  digits 0..1048577
+  padded letters 0..1048577
+  email length 0..1048577
+  numbers -1e+300..1e+300
+  numbers as text -1e+300..1e+300
+  items 0..50000
+nested.a.0: any text, missing, undefined, null, true, false, number:1.5, number:-0.01, number:infinity, number:nan, object:empty, list:empty, list:text, list:number
+  letters 0..1048577
+  digits 0..1048577
+  padded letters 0..1048577
+  email length 0..1048577
+  numbers -1e+300..1e+300
+  numbers as text -1e+300..1e+300
+  items 0..50000"
+`;
+
+exports[`records and files > RecordIdParams 1`] = `
+"output as sent
+(whole): nothing else
+  keys zz dropped, Bad Key! dropped, (empty) dropped, 7 dropped, __proto__ dropped, constructor dropped, hasOwnProperty dropped
+id: uuid:v4, uuid:upper, uuid:v3, uuid:v5, uuid:v7, uuid:nil, uuid:max, uuid:version-0, uuid:version-9, uuid:other-variant"
+`;
+
+exports[`records and files > SendProposalBody 1`] = `
+"output as sent
+(whole): object:empty
+  keys zz refused, Bad Key! refused, (empty) refused, 7 refused, __proto__ refused, constructor refused, hasOwnProperty refused
+  key count 0
+message: any text, missing, undefined
+  letters 0..1000
+  digits 0..1000
+  padded letters 0..501
+  email length 0..1000
+  numbers as text -1e+300..1e+300
+channel: missing, undefined"
+`;
+
+exports[`records and files > ShowQuery 1`] = `
+"output as sent
+(whole): object:empty
+  keys zz dropped, Bad Key! dropped, (empty) dropped, 7 dropped, __proto__ dropped, constructor dropped, hasOwnProperty dropped
+  key count 0..1000
+show: missing, undefined"
+`;
+
+exports[`records and files > SortBody 1`] = `
+"output as sent
+(whole): nothing else
+  keys zz refused, Bad Key! refused, (empty) refused, 7 refused, __proto__ refused, constructor refused, hasOwnProperty refused
+kind: nothing else
+docType: missing, undefined, text:true, text:false, text:a
+  letters 1..64
+  email length 1..3
+learn: missing, undefined
+  keys zz refused, Bad Key! refused, (empty) refused, 7 refused, __proto__ refused, constructor refused, hasOwnProperty refused
+learn.text: any text except (text:empty, text:a, text:AB, decimal:0, decimal:.5, decimal:1., decimal:plus)
+  letters 3..60
+  digits 3..60
+  padded letters 1..49
+  email length 0 3..60
+  numbers as text -1e+300..-365 100..1e+300
+learn.weight: missing, undefined, number:1.5
+  numbers 1..5"
+`;
+
+exports[`records and files > SortQueueQuery 1`] = `
+"output {"client":"0f8fad5b-d9cb-469f-a165-70867728950e","year":2025,"limit":10,"cursor":"c"}
+(whole): object:empty
+  keys zz dropped, Bad Key! dropped, (empty) dropped, 7 dropped, __proto__ dropped, constructor dropped, hasOwnProperty dropped
+  key count 0..1000
+client: missing, undefined, uuid:v4, uuid:upper, uuid:v3, uuid:v5, uuid:v7, uuid:nil, uuid:max, uuid:version-0, uuid:version-9, uuid:other-variant
+year: missing, undefined
+  numbers 2000..2100
+  numbers as text 2000..2100
+limit: missing, undefined, true => 1, text:0x10 => 16, text: 5  => 5, list:number => 5, decimal:1. => 1, decimal:plus => 1
+  digits 1..2
+  numbers 1..100
+  numbers as text 1..100
+  items 1
+cursor: any text, missing, undefined
+  letters 0..200
+  digits 0..200
+  padded letters 0..161
+  email length 0..200
+  numbers as text -1e+300..1e+300"
+`;
+
+exports[`records and files > TransitionBody 1`] = `
+"output as sent
+(whole): nothing else
+  keys zz refused, Bad Key! refused, (empty) refused, 7 refused, __proto__ refused, constructor refused, hasOwnProperty refused
+to: any text except (text:empty)
+  letters 1..60
+  digits 1..60
+  padded letters 0..49
+  email length 0..60
+  numbers as text -1e+300..1e+300
+input: missing, undefined, object:empty
+  keys zz kept, Bad Key! kept, (empty) kept, 7 kept, __proto__ dropped, constructor kept, hasOwnProperty kept
+  key count 0..1000
+input.note: any text, missing, undefined, null, true, false, number:1.5, number:-0.01, number:infinity, number:nan, object:empty, list:empty, list:text, list:number
+  letters 0..1048577
+  digits 0..1048577
+  padded letters 0..1048577
+  email length 0..1048577
+  numbers -1e+300..1e+300
+  numbers as text -1e+300..1e+300
+  items 0..50000"
+`;
+
+exports[`screens, triage and comments > ChecklistBody 1`] = `
+"output as sent
+(whole): nothing else
+  keys zz refused, Bad Key! refused, (empty) refused, 7 refused, __proto__ refused, constructor refused, hasOwnProperty refused
+items: list:empty
+  items 0..50
+items.0: nothing else
+  keys zz dropped, Bad Key! dropped, (empty) dropped, 7 dropped, __proto__ dropped, constructor dropped, hasOwnProperty dropped
+items.0.text: any text except (text:empty)
+  letters 1..200
+  digits 1..200
+  padded letters 0..161
+  email length 0..200
+  numbers as text -1e+300..1e+300
+items.0.done: true, false"
+`;
+
+exports[`screens, triage and comments > CommentBody 1`] = `
+"output as sent
+(whole): nothing else
+  keys zz refused, Bad Key! refused, (empty) refused, 7 refused, __proto__ refused, constructor refused, hasOwnProperty refused
+record: nothing else
+body: any text except (text:empty)
+  letters 1..5000
+  digits 1..5000
+  padded letters 0..4001
+  email length 0..5000
+  numbers as text -1e+300..1e+300
+mentions: missing, undefined, list:empty
+  items 0..20
+mentions.0: uuid:v4, uuid:upper, uuid:v3, uuid:v5, uuid:v7, uuid:nil, uuid:max, uuid:version-0, uuid:version-9, uuid:other-variant"
+`;
+
+exports[`screens, triage and comments > CommentsQuery 1`] = `
+"output {"record":"work:job:0f8fad5b-d9cb-469f-a165-70867728950e","cursor":"c","limit":10}
+(whole): nothing else
+  keys zz dropped, Bad Key! dropped, (empty) dropped, 7 dropped, __proto__ dropped, constructor dropped, hasOwnProperty dropped
+record: nothing else
+cursor: any text, missing, undefined
+  letters 0..200
+  digits 0..200
+  padded letters 0..161
+  email length 0..200
+  numbers as text -1e+300..1e+300
+limit: missing, undefined, true => 1, text:0x10 => 16, text: 5  => 5, list:number => 5, decimal:1. => 1, decimal:plus => 1
+  digits 1..2
+  numbers 1..100
+  numbers as text 1..100
+  items 1"
+`;
+
+exports[`screens, triage and comments > InboxSettingsBody 1`] = `
+"output as sent
+(whole): nothing else
+  keys zz refused, Bad Key! refused, (empty) refused, 7 refused, __proto__ refused, constructor refused, hasOwnProperty refused
+firstReplyHours: null
+  numbers 1..720"
+`;
+
+exports[`screens, triage and comments > PenaltyQuery 1`] = `
+"output {"year":2025,"country":"BG"}
+(whole): object:empty => {"country":"BG"}
+  keys zz dropped, Bad Key! dropped, (empty) dropped, 7 dropped, __proto__ dropped, constructor dropped, hasOwnProperty dropped
+  key count 0..1000
+year: missing, undefined
+  numbers 2000..2100
+  numbers as text 2000..2100
+country: text:AB, missing => "BG", undefined => "BG"
+  letters 2
+  email length 2"
+`;
+
+exports[`screens, triage and comments > PlannerQuery 1`] = `
+"output as sent
+(whole): object:empty
+  keys zz dropped, Bad Key! dropped, (empty) dropped, 7 dropped, __proto__ dropped, constructor dropped, hasOwnProperty dropped
+  key count 0..1000
+week: missing, undefined"
+`;
+
+exports[`screens, triage and comments > RecordRef 1`] = `
+"output as sent
+(whole): nothing else"
+`;
+
+exports[`screens, triage and comments > ReportExportQuery 1`] = `
+"output as sent
+(whole): object:empty
+  keys zz dropped, Bad Key! dropped, (empty) dropped, 7 dropped, __proto__ dropped, constructor dropped, hasOwnProperty dropped
+  key count 0..1000
+from: missing, undefined, date:day, date:leap, date:not-leap, date:month-13
+client: missing, undefined, uuid:v4, uuid:upper, uuid:v3, uuid:v5, uuid:v7, uuid:nil, uuid:max, uuid:version-0, uuid:version-9, uuid:other-variant
+delimiter: missing, undefined
+decimal: missing, undefined"
+`;
+
+exports[`screens, triage and comments > ReportParams 1`] = `
+"output as sent
+(whole): nothing else
+  keys zz dropped, Bad Key! dropped, (empty) dropped, 7 dropped, __proto__ dropped, constructor dropped, hasOwnProperty dropped
+name: text:true, text:false, text:a, text:1e3, text:0x10, uuid:v4, uuid:v3, uuid:v5, uuid:v7, uuid:nil, uuid:max, uuid:version-0, uuid:version-9, uuid:other-variant, uuid:no-dashes, date:day, date:leap, date:not-leap, date:month-13, date:short, decimal:0
+  letters 1..60
+  digits 1..60
+  email length 1..3
+  numbers as text -9007199254740992..9007199254740992"
+`;
+
+exports[`screens, triage and comments > ReportQuery 1`] = `
+"output as sent
+(whole): object:empty
+  keys zz dropped, Bad Key! dropped, (empty) dropped, 7 dropped, __proto__ dropped, constructor dropped, hasOwnProperty dropped
+  key count 0..1000
+from: missing, undefined, date:day, date:leap, date:not-leap, date:month-13
+to: missing, undefined, date:day, date:leap, date:not-leap, date:month-13
+client: missing, undefined, uuid:v4, uuid:upper, uuid:v3, uuid:v5, uuid:v7, uuid:nil, uuid:max, uuid:version-0, uuid:version-9, uuid:other-variant
+member: missing, undefined, uuid:v4, uuid:upper, uuid:v3, uuid:v5, uuid:v7, uuid:nil, uuid:max, uuid:version-0, uuid:version-9, uuid:other-variant"
+`;
+
+exports[`screens, triage and comments > SearchQuery 1`] = `
+"output as sent
+(whole): nothing else
+  keys zz dropped, Bad Key! dropped, (empty) dropped, 7 dropped, __proto__ dropped, constructor dropped, hasOwnProperty dropped
+q: any text except (text:empty, text:blank, text:a, text: 5 , decimal:0), text:padded => "a1", text:newline => "ab", uuid:newline => "0f8fad5b-d9cb-469f-a165-70867728950e", email:padded => "ana@example.test"
+  letters 2..200
+  digits 2..200
+  padded letters 2..200
+  email length 0 2..200
+  numbers as text -1e+300..-1 10..1e+300"
+`;
+
+exports[`screens, triage and comments > ThreadCommandParams 1`] = `
+"output as sent
+(whole): nothing else
+  keys zz dropped, Bad Key! dropped, (empty) dropped, 7 dropped, __proto__ dropped, constructor dropped, hasOwnProperty dropped
+id: uuid:v4, uuid:upper, uuid:v3, uuid:v5, uuid:v7, uuid:nil, uuid:max, uuid:version-0, uuid:version-9, uuid:other-variant
+command: nothing else"
+`;
+
+exports[`screens, triage and comments > TimesheetActionParams 1`] = `
+"output as sent
+(whole): nothing else
+  keys zz dropped, Bad Key! dropped, (empty) dropped, 7 dropped, __proto__ dropped, constructor dropped, hasOwnProperty dropped
+memberId: uuid:v4, uuid:upper, uuid:v3, uuid:v5, uuid:v7, uuid:nil, uuid:max, uuid:version-0, uuid:version-9, uuid:other-variant
+week: nothing else
+action: nothing else"
+`;
+
+exports[`screens, triage and comments > TimesheetParams 1`] = `
+"output as sent
+(whole): nothing else
+  keys zz dropped, Bad Key! dropped, (empty) dropped, 7 dropped, __proto__ dropped, constructor dropped, hasOwnProperty dropped
+memberId: uuid:v4, uuid:upper, uuid:v3, uuid:v5, uuid:v7, uuid:nil, uuid:max, uuid:version-0, uuid:version-9, uuid:other-variant
+week: nothing else"
+`;
+
+exports[`screens, triage and comments > TriageCommandBody 1`] = `
+"output as sent
+(whole): object:empty
+  keys zz kept, Bad Key! kept, (empty) kept, 7 kept, __proto__ dropped, constructor kept, hasOwnProperty kept
+  key count 0..1000
+to: any text, missing, undefined, null, true, false, number:1.5, number:-0.01, number:infinity, number:nan, object:empty, list:empty, list:text, list:number
+  letters 0..1048577
+  digits 0..1048577
+  padded letters 0..1048577
+  email length 0..1048577
+  numbers -1e+300..1e+300
+  numbers as text -1e+300..1e+300
+  items 0..50000"
+`;
+
+exports[`screens, triage and comments > TriageCommandParams 1`] = `
+"output as sent
+(whole): nothing else
+  keys zz dropped, Bad Key! dropped, (empty) dropped, 7 dropped, __proto__ dropped, constructor dropped, hasOwnProperty dropped
+id: uuid:v4, uuid:upper, uuid:v3, uuid:v5, uuid:v7, uuid:nil, uuid:max, uuid:version-0, uuid:version-9, uuid:other-variant
+command: nothing else"
+`;
+
+exports[`screens, triage and comments > TriageQuery 1`] = `
+"output as sent
+(whole): object:empty
+  keys zz dropped, Bad Key! dropped, (empty) dropped, 7 dropped, __proto__ dropped, constructor dropped, hasOwnProperty dropped
+  key count 0..1000
+client: missing, undefined, uuid:v4, uuid:upper, uuid:v3, uuid:v5, uuid:v7, uuid:nil, uuid:max, uuid:version-0, uuid:version-9, uuid:other-variant"
+`;

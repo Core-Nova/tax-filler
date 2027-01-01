@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { uuid } from './formats.js';
 import type { PlanPurchaseInput, PlanWithdrawalInput } from '../models/plans.js';
 
 const VERSION = /^[A-Za-z0-9][A-Za-z0-9.-]{0,31}$/;
@@ -40,7 +41,7 @@ export const PlanWithdrawalBody = z
   })
   .strict();
 
-export const PlanParams = z.object({ id: z.string().uuid() }).strict();
+export const PlanParams = z.object({ id: uuid() }).strict();
 
 /** `/plans/{key}/terms/{version}` (V42). */
 export const PlanTermsParams = z
@@ -53,7 +54,7 @@ export const PlanTermsParams = z
 /** `?language=` of the plan's terms and of a stored confirmation; Bulgarian when left out. */
 export const PlanLanguageQuery = z.object({ language: z.enum(['bg', 'en']).optional() }).strict();
 
-export const IdempotencyKeyHeader = z.string().uuid();
+export const IdempotencyKeyHeader = uuid();
 
 /** The checked statement as billing's input (no key is set to `undefined`). */
 export function withdrawalInputOf(body: z.infer<typeof PlanWithdrawalBody>): PlanWithdrawalInput {

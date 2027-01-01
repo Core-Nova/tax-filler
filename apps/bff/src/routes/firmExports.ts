@@ -1,10 +1,10 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { z } from 'zod';
+import { uuid } from '../schemas/formats.js';
 import { passCall, type RecordProxy } from '../services/records.js';
 import { callerOf, upstreamOr502 } from './firmContext.js';
 import { problem } from './problem.js';
 
-const Id = z.string().uuid();
+const Id = uuid();
 
 /** Forwards one call to document-service with the member's own token and relays its answer (403, 404, 409 as sent). */
 function forwardToDocument(

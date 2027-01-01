@@ -1,6 +1,7 @@
 import { z } from 'zod';
+import { uuid } from './formats.js';
 
-const Uuid = z.string().uuid();
+const Uuid = uuid();
 const Year = z.coerce.number().int().min(2020).max(2100);
 
 /** A question key as filing-service takes it (`?at=` and the answer path). */

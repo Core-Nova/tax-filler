@@ -60,7 +60,7 @@ function registerRead(
   app: FastifyInstance,
   records: RecordProxy,
   path: string,
-  shape: z.ZodType<QueryValues, z.ZodTypeDef, unknown>,
+  shape: z.ZodType<QueryValues>,
 ) {
   app.get(`${BASE}${path}`, async (req, reply) => {
     const query = shape.safeParse(req.query);

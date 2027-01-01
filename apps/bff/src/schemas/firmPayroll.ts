@@ -1,11 +1,12 @@
 import { z } from 'zod';
+import { uuid } from './formats.js';
 
 /**
  * Request shapes of the firm's payroll routes (TX18, contracts/openapi/bff-firm.yaml). The BFF bounds sizes and shapes;
  * accounting-service validates the fields, tax-engine the codes and amounts.
  */
 
-const Uuid = z.string().uuid();
+const Uuid = uuid();
 const Month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
 const Cursor = z.string().max(200);
 const Limit = z.coerce.number().int().min(1).max(100);

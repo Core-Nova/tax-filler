@@ -1,11 +1,12 @@
 import { z } from 'zod';
+import { uuid, wholeNumber } from './formats.js';
 
 /**
  * Request shapes of `/api/portal/v1` (contracts/openapi/bff-firm.yaml, tag `portal`). The BFF bounds sizes and shapes;
  * the owning service validates the rest. Query parameters the contract does not name are dropped.
  */
 
-const Uuid = z.string().uuid();
+const Uuid = uuid();
 
 export const PortalIdParams = z.object({ id: Uuid });
 export const PortalItemParams = z.object({ id: Uuid, itemId: Uuid });
@@ -18,18 +19,18 @@ export const PageQuery = z.object({
   limit: z.coerce.number().int().min(1).max(100).optional(),
 });
 
-export const ClientPageQuery = PageQuery.merge(ClientQuery);
+export const ClientPageQuery = PageQuery.extend(ClientQuery.shape);
 
 /** AF27: `entity`, the entity the contact chose in the portal header; a filter, the services decide access. */
 export const EntityQuery = z.object({ entity: Uuid.optional() });
 
-export const DocumentQuery = ClientPageQuery.extend({ q: z.string().max(200).optional() }).merge(
-  EntityQuery,
+export const DocumentQuery = ClientPageQuery.extend({ q: z.string().max(200).optional() }).extend(
+  EntityQuery.shape,
 );
 
 /** AF27: the invoices (and the home's `pay` to-dos) of the chosen client group and entity. */
-export const InvoiceQuery = ClientPageQuery.merge(EntityQuery);
-export const HomeQuery = ClientQuery.merge(EntityQuery);
+export const InvoiceQuery = ClientPageQuery.extend(EntityQuery.shape);
+export const HomeQuery = ClientQuery.extend(EntityQuery.shape);
 
 /** AF27: the firm whose branding the invitation landing shows. */
 export const FirmParams = z.object({ firmId: Uuid });
@@ -38,7 +39,7 @@ export const UploadBody = z
   .object({
     fileName: z.string().min(1).max(200),
     contentType: z.string().min(1).max(100),
-    size: z.number().int().min(1),
+    size: wholeNumber().min(1),
   })
   .strict();
 

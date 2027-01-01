@@ -1,6 +1,7 @@
 import { z } from 'zod';
+import { instant, uuid } from './formats.js';
 
-const Uuid = z.string().uuid();
+const Uuid = uuid();
 
 /** `client` when the contact has more than one client group; `year` of her questionnaire (absent: her newest). */
 export const JourneyQuery = z.object({
@@ -26,5 +27,5 @@ export const NewsConsentBody = z.object({ decision: z.enum(['given', 'withdrawn'
 /** One page of the sent list: `limit` 1 to 100, `before` the `at` of the last item seen. */
 export const NoticesQuery = z.object({
   limit: z.coerce.number().int().min(1).max(100).optional(),
-  before: z.string().datetime({ offset: true }).optional(),
+  before: instant().optional(),
 });

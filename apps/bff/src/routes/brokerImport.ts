@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import { uuid } from '../schemas/formats.js';
 import { ifMatchOf, relay } from '../appShared.js';
 import { type BrokerImportService, NO_TAX_YEAR } from '../services/brokerImport.js';
 import type { UpstreamResponse } from '../upstream.js';
@@ -10,7 +11,7 @@ const CSV = 'text/csv';
 /** document-service's limit for a trade list; a larger body is refused here before any call. */
 const BROKER_CSV_BODY_LIMIT = 2 * 1024 * 1024;
 const ConfirmManyBody = z.object({
-  documentIds: z.array(z.string().uuid()).min(1).max(500),
+  documentIds: z.array(uuid()).min(1).max(500),
 });
 const Issue = z.object({
   row: z.number().int().min(0).max(1_000_000),

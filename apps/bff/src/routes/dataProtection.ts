@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import { uuid } from '../schemas/formats.js';
 import { ClientExportCollector, runClientExport } from '../services/clientExport.js';
 import { clientRetention, entityErasure, type Outcome } from '../services/entityRetention.js';
 import { offboardingView, readClient } from '../services/offboarding.js';
@@ -7,7 +8,7 @@ import { passCall, type RecordProxy } from '../services/records.js';
 import { callerOf, upstreamOr502 } from './firmContext.js';
 import { invalid, passThrough, problem, upstreamFailure } from './problem.js';
 
-const Id = z.string().uuid();
+const Id = uuid();
 const ExportBody = z.object({ purpose: z.enum(['export', 'handover']).default('export') }).strict();
 const RetentionBody = z
   .object({

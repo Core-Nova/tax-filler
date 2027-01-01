@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { uuid } from './formats.js';
 
 /**
  * Shapes of the help and support routes (OP08). Only types and sizes are checked here; admin-service checks the values
@@ -21,7 +22,7 @@ export const SlugParams = z
   })
   .strict();
 
-export const IdParams = z.object({ id: z.string().uuid() }).strict();
+export const IdParams = z.object({ id: uuid() }).strict();
 
 export const NewSupportRequestBody = z
   .object({ category: z.string().min(1).max(40), message: z.string().min(1).max(4000) })

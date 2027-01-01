@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { uuid } from '../schemas/formats.js';
 import { MemoryRateLimiter, type RateLimiter } from '../rateLimit.js';
 import { passCall, type RecordProxy } from '../services/records.js';
 import { callerOf } from './firmContext.js';
@@ -15,7 +16,7 @@ const ViewQuery = z.object({
     .regex(/^(meetings|deadlines|absences)(,(meetings|deadlines|absences))*$/)
     .optional(),
 });
-const IdParams = z.object({ id: z.string().uuid() });
+const IdParams = z.object({ id: uuid() });
 const Attendee = z
   .object({ accountId: z.string().min(1).max(100), kind: z.enum(['member', 'contact']) })
   .strict();
@@ -27,7 +28,7 @@ const MeetingBody = z
     timeZone: z.string().max(64).optional(),
     location: z.string().max(200).optional(),
     videoUrl: z.string().max(2000).optional(),
-    clientId: z.string().uuid().optional(),
+    clientId: uuid().optional(),
     attendees: z.array(Attendee).max(50).optional(),
     reminders: z.array(z.number().int().min(0).max(10080)).max(5).optional(),
   })

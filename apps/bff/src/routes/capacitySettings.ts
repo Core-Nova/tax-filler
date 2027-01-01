@@ -1,10 +1,11 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { uuid } from '../schemas/formats.js';
 import { passCall, type RecordProxy } from '../services/records.js';
 import { callerOf } from './firmContext.js';
 import { invalid, passThrough, problem } from './problem.js';
 
-const MemberParams = z.object({ memberId: z.string().uuid() });
+const MemberParams = z.object({ memberId: uuid() });
 /** Hours of a week, 0 to 80 with at most two places; null (members only) takes a member's own hours away. */
 const HoursBody = z.object({ weeklyHours: z.number().min(0).max(80).nullable() }).strict();
 

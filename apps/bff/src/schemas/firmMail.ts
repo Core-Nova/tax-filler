@@ -1,11 +1,12 @@
 import { z } from 'zod';
+import { uuid } from './formats.js';
 
 /** `PUT /mail-settings` (AF14): the firm address on our domain, the sender name, the mailbox and an optional own domain. */
 export const FirmMailSettingsBody = z
   .object({
     localPart: z.string().regex(/^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/),
     displayName: z.string().trim().min(1).max(80),
-    mailboxId: z.string().uuid().nullable().optional(),
+    mailboxId: uuid().nullable().optional(),
     customDomain: z
       .string()
       .max(253)

@@ -1,14 +1,13 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { uuid } from '../schemas/formats.js';
 import { passCall, type RecordProxy } from '../services/records.js';
 import { callerOf } from './firmContext.js';
 import { invalid, passThrough, upstreamFailure } from './problem.js';
 
 /** An ISO week as the contract writes it, `2026-W51`; work-service checks that the week exists in its year. */
 const WeekQuery = z.object({ week: z.string().regex(/^\d{4}-W\d{2}$/) }).strict();
-const MoveBody = z
-  .object({ kind: z.enum(['job', 'task']), id: z.string().uuid(), memberId: z.string().uuid() })
-  .strict();
+const MoveBody = z.object({ kind: z.enum(['job', 'task']), id: uuid(), memberId: uuid() }).strict();
 
 /**
  * The planner's week and the move of work between members (AF36, flag `firm.reports` in work-service): passed to

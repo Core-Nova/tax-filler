@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { mapOf } from './formats.js';
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 /** One value of an answer: `yes`, an option or an ISO date. tax-engine checks it against the question. */
@@ -20,9 +21,10 @@ export const ObligationsPath = z.object({
 export const ObligationsBody = z
   .object({
     asOf: isoDate,
-    answers: z
-      .record(z.string().regex(/^[a-z][a-z0-9_]{0,59}$/), z.union([value, z.array(value).max(40)]))
-      .refine((answers) => Object.keys(answers).length <= 100),
+    answers: mapOf(
+      z.string().regex(/^[a-z][a-z0-9_]{0,59}$/),
+      z.union([value, z.array(value).max(40)]),
+    ).refine((answers) => Object.keys(answers).length <= 100),
   })
   .strict();
 

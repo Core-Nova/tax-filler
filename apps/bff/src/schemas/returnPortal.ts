@@ -1,6 +1,7 @@
 import { z } from 'zod';
+import { uuid } from './formats.js';
 
-const Uuid = z.string().uuid();
+const Uuid = uuid();
 const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
 export const LineParams = z.object({ id: Uuid, itemId: Uuid });

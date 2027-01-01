@@ -16,7 +16,7 @@ export const UserActionParam = z.object({
   action: z.enum(['lock', 'unlock', 'resend-verification', 'sign-out-everywhere']),
 });
 
-export const EmailQuery = z.object({ email: z.string().email().max(254) });
+export const EmailQuery = z.object({ email: z.email().max(254) });
 
 /** The whole rule replaces the previous one, as in admin-service. */
 export const FlagRuleBody = z

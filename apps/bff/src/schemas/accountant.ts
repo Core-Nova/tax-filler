@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { uuid } from './formats.js';
 import { AcceptedDocuments } from './legalAcceptance.js';
 
 /** Statuses of an accountant profile (identity `AccountantStatus`). */
@@ -18,7 +19,7 @@ export const STAFF_REASONS = [
 ] as const;
 
 export const AccountantDecisionParams = z.object({
-  userId: z.string().uuid(),
+  userId: uuid(),
   decision: z.enum(['approve', 'reject', 'suspend']),
 });
 

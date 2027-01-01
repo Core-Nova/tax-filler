@@ -1,9 +1,10 @@
 import { z } from 'zod';
+import { anyNumber, mapOf, uuid } from './formats.js';
 
-export const CaseParams = z.object({ id: z.string().uuid() });
+export const CaseParams = z.object({ id: uuid() });
 export const PreparationParams = z.object({
-  id: z.string().uuid(),
-  preparationId: z.string().uuid(),
+  id: uuid(),
+  preparationId: uuid(),
 });
 
 /** `?reveal=egn`; any other value is dropped, not an error. */
@@ -76,9 +77,10 @@ export const PutDetailsBody = z
     address: text(400),
     phone: text(60),
     email: text(200),
-    details: z
-      .record(z.string().regex(/^[a-z_.]{1,60}$/), z.union([z.string().max(40), z.number()]))
-      .optional(),
+    details: mapOf(
+      z.string().regex(/^[a-z_.]{1,60}$/),
+      z.union([z.string().max(40), anyNumber()]),
+    ).optional(),
     taxResidence: text(10),
     /** The children of forms 2005 and 2006 (filing.yaml `Child`); filing-service validates each field. */
     children: z.array(Child).max(20).nullable().optional(),

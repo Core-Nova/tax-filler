@@ -1,9 +1,10 @@
 import { z } from 'zod';
+import { uuid } from './formats.js';
 import { IdempotencyKey, RecordIdParams } from './firm.js';
 
 export { IdempotencyKey, RecordIdParams };
 
-const Uuid = z.string().uuid();
+const Uuid = uuid();
 const Key = z.string().regex(/^[a-z][a-z0-9_]{0,59}$/);
 
 /** The jurisdiction of the rule pack the titles come from (CY05); BG until the firm names one. */
@@ -35,13 +36,13 @@ export const StartWorkBody = z
   .object({
     clientId: Uuid,
     entityId: Uuid,
-    date: z.string().date(),
+    date: z.iso.date(),
     engagementId: Uuid.optional(),
     sendRequest: z.boolean().optional(),
   })
   .strict();
 
-export const JobDocumentRequestBody = z.object({ due: z.string().date().optional() }).strict();
+export const JobDocumentRequestBody = z.object({ due: z.iso.date().optional() }).strict();
 
 export const GenerateDeadlinesQuery = z.object({
   year: z.coerce.number().int().min(2020).max(2100),
@@ -50,7 +51,7 @@ export const GenerateDeadlinesQuery = z.object({
 
 export const DeadlineDecisionBody = z
   .object({
-    entityId: z.string().uuid(),
+    entityId: uuid(),
     ruleKey: z.string().regex(/^[a-z][a-z0-9_-]{0,59}$/),
     year: z.number().int().min(2020).max(2100),
     notApplicable: z.boolean(),

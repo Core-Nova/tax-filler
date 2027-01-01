@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { OidcClient } from '../oidc.js';
 import { invalid, problem, upstreamFailure } from './problem.js';
 
-const RequestBody = z.object({ email: z.string().email().max(254) });
+const RequestBody = z.object({ email: z.email().max(254) });
 const ConfirmBody = z.object({
   token: z.string().min(1).max(200),
   newPassword: z.string().min(1).max(128),

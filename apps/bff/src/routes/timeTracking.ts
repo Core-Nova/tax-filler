@@ -1,22 +1,21 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import { uuid, wholeNumber } from '../schemas/formats.js';
 import { passCall, type RecordProxy } from '../services/records.js';
 import { callerOf } from './firmContext.js';
 import { invalid, passThrough, problem } from './problem.js';
 
-const MemberParams = z.object({ memberId: z.string().uuid() });
+const MemberParams = z.object({ memberId: uuid() });
 const ServiceParams = z.object({ serviceKey: z.string().regex(/^[a-z][a-z0-9_-]{0,39}$/) });
 const StartBody = z
   .object({
-    jobId: z.string().uuid().optional(),
-    taskId: z.string().uuid().optional(),
+    jobId: uuid().optional(),
+    taskId: uuid().optional(),
     billable: z.boolean().optional(),
   })
   .strict();
 const StopBody = z.object({ note: z.string().max(200).optional() }).strict();
-const RoundingBody = z
-  .object({ minutes: z.number().int(), mode: z.enum(['up', 'nearest']) })
-  .strict();
+const RoundingBody = z.object({ minutes: wholeNumber(), mode: z.enum(['up', 'nearest']) }).strict();
 /** A rate per hour with at most two places; null takes it away. work-service decides the range and who may set it. */
 const Rate = z.number().min(0).max(10000).nullable().optional();
 const MemberRatesBody = z.object({ billableRate: Rate, costRate: Rate }).strict();

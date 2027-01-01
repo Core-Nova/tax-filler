@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { uuid } from './formats.js';
 
 /** Why support needs the data: identity's closed list (`BreakGlassReason`), never free text. */
 export const BREAK_GLASS_REASONS = [
@@ -11,7 +12,7 @@ export const BREAK_GLASS_REASONS = [
 /** The request: the user's account id, a reason code and the support ticket reference (no personal data). */
 export const BreakGlassRequestBody = z
   .object({
-    userId: z.string().uuid(),
+    userId: uuid(),
     reason: z.enum(BREAK_GLASS_REASONS),
     ticket: z
       .string()
@@ -21,11 +22,11 @@ export const BreakGlassRequestBody = z
   })
   .strict();
 
-export const BreakGlassIdParam = z.object({ id: z.string().uuid() });
+export const BreakGlassIdParam = z.object({ id: uuid() });
 
 export const BreakGlassDecisionParams = z.object({
-  id: z.string().uuid(),
+  id: uuid(),
   decision: z.enum(['approve', 'reject']),
 });
 
-export const BreakGlassCaseParams = z.object({ id: z.string().uuid(), caseId: z.string().uuid() });
+export const BreakGlassCaseParams = z.object({ id: uuid(), caseId: uuid() });

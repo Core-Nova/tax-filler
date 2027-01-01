@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { uuid } from '../schemas/formats.js';
 import type { WorkspaceService } from '../services/workspaces.js';
 import type { RefreshSessionNow } from './firmInvite.js';
 import { invalid, problem, problemWith } from './problem.js';
@@ -8,7 +9,7 @@ export interface WorkspaceDeps {
   workspaces: WorkspaceService;
 }
 
-const SwitchBody = z.object({ firmId: z.string().uuid() }).strict();
+const SwitchBody = z.object({ firmId: uuid() }).strict();
 
 /**
  * The workspace switcher. Under `/api/v1`, not `/api/firm` or `/api/portal`: a person must be able to leave a

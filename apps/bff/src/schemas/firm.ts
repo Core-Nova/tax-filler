@@ -1,11 +1,12 @@
 import { z } from 'zod';
+import { instant, uuid, wholeNumber } from './formats.js';
 
 /**
  * Request shapes of `/api/firm/v1` (contracts/openapi/bff-firm.yaml). The BFF bounds sizes and shapes; the owning
  * service validates the record fields themselves. Query parameters the contract does not name are dropped.
  */
 
-const Uuid = z.string().uuid();
+const Uuid = uuid();
 const IsoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
 export const RecordIdParams = z.object({ id: Uuid });
@@ -109,7 +110,7 @@ export const FileVersionBody = z
   .object({
     name: z.string().min(1).max(200).optional(),
     contentType: z.string().min(1).max(100),
-    size: z.number().int().min(1),
+    size: wholeNumber().min(1),
   })
   .strict();
 
@@ -127,10 +128,10 @@ export const HistoryQuery = z.object({
 });
 
 /** A record's own fields (create) or a JSON Merge Patch of them (edit): an object; the service checks the fields. */
-export const RecordBody = z.record(z.unknown());
+export const RecordBody = z.record(z.string(), z.unknown());
 
 export const TransitionBody = z
-  .object({ to: z.string().min(1).max(60), input: z.record(z.unknown()).optional() })
+  .object({ to: z.string().min(1).max(60), input: z.record(z.string(), z.unknown()).optional() })
   .strict();
 
 /** `POST /proposals/{id}/send`: the cover text (to the e-signature provider only) and how the signer is reached. */
@@ -145,7 +146,7 @@ export const BulkBody = z
   .object({
     ids: z.array(Uuid).min(1).max(200),
     action: z.string().min(1).max(60),
-    input: z.record(z.unknown()).optional(),
+    input: z.record(z.string(), z.unknown()).optional(),
   })
   .strict();
 
@@ -210,7 +211,7 @@ export const TriageCommandParams = z.object({
   id: Uuid,
   command: z.enum(TRIAGE_COMMANDS),
 });
-export const TriageCommandBody = z.record(z.unknown());
+export const TriageCommandBody = z.record(z.string(), z.unknown());
 
 /** The commands of a conversation thread (AF13): the caller's own read marker. */
 export const ThreadCommandParams = z.object({
@@ -471,14 +472,14 @@ export const UrgentOnlyBody = z.object({ enabled: z.boolean() }).strict();
 export const MuteBody = z
   .object({
     kind: z.enum(['client', 'thread']),
-    sourceId: z.string().uuid(),
-    until: z.string().datetime({ offset: true }).optional(),
+    sourceId: uuid(),
+    until: instant().optional(),
   })
   .strict();
 
 export const MuteParams = z.object({
   kind: z.enum(['client', 'thread']),
-  sourceId: z.string().uuid(),
+  sourceId: uuid(),
 });
 
 export const DeviceBody = z
@@ -492,13 +493,13 @@ export const AccessLogQuery = z.object({
   limit: z.coerce.number().int().min(1).max(100).optional(),
   cursor: z.string().max(200).optional(),
   /** AF28: only the records about this client group ("who opened which client"). */
-  clientId: z.string().uuid().optional(),
+  clientId: uuid().optional(),
   /** AF04: the log's own filters, answered by audit-service over the whole log. */
   actorId: z.string().min(1).max(100).optional(),
   permission: z.string().min(1).max(100).optional(),
   result: z.enum(['allow', 'deny']).optional(),
-  from: z.string().datetime({ offset: true }).optional(),
-  to: z.string().datetime({ offset: true }).optional(),
+  from: instant().optional(),
+  to: instant().optional(),
 });
 
 export const PenaltyQuery = z.object({

@@ -1,5 +1,6 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import { uuid } from '../schemas/formats.js';
 import { type AppContext, relay, up, withPackLanguages } from '../appShared.js';
 import { problem } from './problem.js';
 
@@ -15,15 +16,16 @@ const CaseBody = z.object({
     .transform((c) => c.toUpperCase())
     .optional(),
 });
-export const CaseParams = z.object({ id: z.string().uuid() });
+export const CaseParams = z.object({ id: uuid() });
 const AnswerParams = z.object({
-  id: z.string().uuid(),
+  id: uuid(),
   key: z.string().regex(/^[A-Za-z0-9_]{1,40}$/),
 });
 const AtQuery = z.object({ at: z.string().regex(/^[A-Za-z0-9_]{1,40}$/) });
 // `view=block` asks for the desktop block page; any other value is dropped, not an error
 const ViewQuery = z.object({ view: z.literal('block') });
-const AnswerBody = z.object({ value: z.unknown() });
+/** A body without `value` is passed on without one: filing-service decides. */
+const AnswerBody = z.object({ value: z.unknown().optional() });
 
 async function createCase(ctx: AppContext, req: FastifyRequest, reply: FastifyReply) {
   if (!req.auth) return problem(req, reply, 401, 'unauthenticated', 'Sign in required');
