@@ -70,7 +70,9 @@ new advisories appear without a change to the repository.
   A scan of an image built a month ago reports base-image fixes that a rebuild already contains.
 - The two web images (`apps/client`, `apps/admin`) also upgrade the packages of their nginx base in the Dockerfile, nginx from
   the repository of nginx.org: that base is republished seldom, so a fresh pull alone left CRITICAL nginx advisories in.
-  A cached layer keeps the old packages: `--pull` with a new base, or `docker build --no-cache`, upgrades again.
+- The images of the Kotlin services upgrade the system packages of `eclipse-temurin:21-jre` in the same way and remove
+  `/usr/bin/pebble`, a tool of that base nothing here runs.
+- In both cases a cached layer keeps the old packages: `--pull` with a new base, or `docker build --no-cache`, upgrades again.
 
 ## Working with findings
 

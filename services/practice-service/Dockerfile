@@ -25,6 +25,10 @@ RUN --mount=type=cache,target=/root/.gradle \
  && cp "$(ls services/practice-service/build/libs/*.jar | grep -v -- -plain.jar)" /tmp/app.jar
 
 FROM eclipse-temurin:21-jre AS runtime
+# The base image is republished seldom: take the fixed system packages now; pebble is a tool of the base nothing here runs.
+RUN apt-get update \
+ && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y --no-install-recommends \
+ && rm -rf /var/lib/apt/lists/* /usr/bin/pebble
 RUN groupadd --gid 10001 app \
  && useradd --uid 10001 --gid app --no-create-home --shell /usr/sbin/nologin app
 WORKDIR /app
