@@ -1,7 +1,7 @@
 import { type ReactNode, useCallback, useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useLoad } from '../../../../api/query/useLoad';
-import { isoDay } from '../../../../i18n/dates';
+import { sofiaDay } from '../../../../i18n/dates';
 import { useCopy } from '../../../../i18n/useCopy';
 import { useI18n } from '../../../../providers';
 import { space } from '../../../../theme/tokens';
@@ -95,7 +95,7 @@ function Workspace({ work }: Readonly<{ work: RunWork }>) {
         <View {...printHide} style={{ flexShrink: 1 }}>
           <DueText
             due={first}
-            late={isLate(first, view.run.status.key, isoDay(new Date()))}
+            late={isLate(first, view.run.status.key, sofiaDay(new Date()))}
             testID="payroll-due"
           />
         </View>

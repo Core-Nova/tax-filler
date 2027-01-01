@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { View } from 'react-native';
 import { useLoad } from '../../../../api/query/useLoad';
 import { Text } from '../../../../components/ui';
-import { isoDay } from '../../../../i18n/dates';
+import { sofiaDay } from '../../../../i18n/dates';
 import { useCopy } from '../../../../i18n/useCopy';
 import { useI18n } from '../../../../providers';
 import { space } from '../../../../theme/tokens';
@@ -35,7 +35,7 @@ const companyOf = (row: FirmMonthRow, words: { noName: string; blocked: string }
 /** The last days of the month, each with what is due; the first one counts for "late". */
 export function DueList({ due, filed }: Readonly<{ due: DueDate[]; filed: boolean }>) {
   const { lang } = useI18n();
-  const today = isoDay(new Date());
+  const today = sofiaDay(new Date());
   return (
     <View style={{ gap: space.xs }} testID="payroll-due-list">
       {due.map((d) => (

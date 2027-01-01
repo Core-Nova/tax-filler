@@ -13,7 +13,7 @@ import { useDirectory } from '../hooks/useDirectory';
 import { useLoad } from '../../../api/query/useLoad';
 import { useCalls } from '../hooks/useRecordCalls';
 import { invoiceRow } from '../model/billing';
-import { formatDate, isoDay } from '../../../i18n/dates';
+import { formatDate, sofiaDay } from '../../../i18n/dates';
 import { confirmTarget, isOpenMatch, matchNotice } from '../model/statementMatching';
 import { CallNoticeLine, Caption, ChoiceRow, Section } from './FileParts';
 import { ChipButton } from './FirmParts';
@@ -109,7 +109,7 @@ function useInvoiceLabels(): InvoiceLabel {
   const directory = useDirectory();
   const list = useLoad(() => api.list('invoices', { limit: 100 }), 'invoices');
   const byId = useMemo(() => {
-    const today = isoDay(new Date());
+    const today = sofiaDay(new Date());
     const items: RecordEnvelope[] = list.state.status === 'ready' ? list.state.data.items : [];
     return new Map(items.map((r) => [r.id, invoiceRow(r, today)]));
   }, [list.state]);

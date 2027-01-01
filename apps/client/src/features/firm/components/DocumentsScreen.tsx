@@ -15,7 +15,7 @@ import { useFileUpload } from '../hooks/useFileUpload';
 import { useLoad } from '../../../api/query/useLoad';
 import { itemsOfLoad, useRecords } from '../hooks/useRecordCalls';
 import { useFirm } from '../hooks/FirmProvider';
-import { isoDay } from '../../../i18n/dates';
+import { sofiaDay } from '../../../i18n/dates';
 import {
   FILE_KINDS,
   type Folder,
@@ -592,7 +592,7 @@ export function DocumentsScreen({ onOpen, initial }: Readonly<DocumentsScreenPro
   const copyOf = useCopy();
   const colors = useColors();
   const directory = useDirectory();
-  const years = yearChoices(isoDay(new Date()));
+  const years = yearChoices(sofiaDay(new Date()));
   const [clientId, setClientId] = useState(initial?.clientId ?? '');
   const [entityId, setEntityId] = useState(initial?.entityId ?? '');
   const [year, setYear] = useState(years[0] ?? new Date().getFullYear());

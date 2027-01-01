@@ -5,7 +5,7 @@ import { useCopy } from '../../../i18n/useCopy';
 import { useLoad } from '../../../api/query/useLoad';
 import { useLiveRefresh } from '../hooks/FirmLive';
 import { CALENDAR_LAYERS } from '../model/calendar';
-import { addDays, isoDay, mondayOf } from '../../../i18n/dates';
+import { addDays, mondayOf, sofiaDay } from '../../../i18n/dates';
 import { weekAt } from '../model/planner';
 import { CalendarBoard } from './CalendarBoard';
 import { CalendarView } from './CalendarView';
@@ -19,7 +19,7 @@ function PlannerCalendar({ now }: { now: () => Date }) {
   const { lang } = useI18n();
   const copyOf = useCopy();
   const [offset, setOffset] = useState(0);
-  const { week } = weekAt(isoDay(now()), offset);
+  const { week } = weekAt(sofiaDay(now()), offset);
   const { state, reload } = useLoad(() => api.planner(week), `${lang}:${week}`);
   useLiveRefresh(reload, ['job', 'deadline', 'meeting', 'absence']);
   const open = useCallback((type: string, id: string) => openRecord(type, id), [openRecord]);
@@ -52,7 +52,7 @@ export function CalendarScreen({ now = () => new Date() }: { now?: () => Date })
   const { api } = useFirm();
   const copyOf = useCopy();
   const { lang } = useI18n();
-  const today = isoDay(now());
+  const today = sofiaDay(now());
   const probe = useLoad(
     () =>
       api.calendar({

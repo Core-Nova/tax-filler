@@ -7,7 +7,7 @@ import { useFirm } from '../hooks/FirmProvider';
 import { useCopy } from '../../../i18n/useCopy';
 import { useBillingSettings } from '../hooks/useBillingSettings';
 import { useDirectory } from '../hooks/useDirectory';
-import { formatDateTime, isoDay } from '../../../i18n/dates';
+import { formatDateTime, sofiaDay } from '../../../i18n/dates';
 import {
   type ExtraForm,
   type InvoiceForm,
@@ -55,7 +55,7 @@ export function PaymentBox({ row, ctx }: { row: InvoiceRow; ctx: ListContext }) 
   const { api } = useFirm();
   const { lang } = useI18n();
   const [refusal, setRefusal] = useState<ReminderRefusal | null>(null);
-  const today = isoDay(new Date());
+  const today = sofiaDay(new Date());
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({
     amount: row.open ?? '',
@@ -152,7 +152,7 @@ export function InvoiceFormView({ ctx }: { ctx: ListContext }) {
   const { settings } = useBillingSettings();
   const [form, setForm] = useState<InvoiceForm>({
     ...DRAFT_START,
-    period: isoDay(new Date()).slice(0, 7),
+    period: sofiaDay(new Date()).slice(0, 7),
   });
   const [shown, setShown] = useState(false);
   const problem = shown ? invoiceProblem(form) : null;
@@ -213,7 +213,7 @@ export function ExtraFormView({ ctx }: { ctx: ListContext }) {
   const start: ExtraForm = {
     clientId: '',
     description: '',
-    workDate: isoDay(new Date()),
+    workDate: sofiaDay(new Date()),
     hours: '',
     amount: '',
   };

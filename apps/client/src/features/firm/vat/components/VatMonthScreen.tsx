@@ -2,7 +2,7 @@ import { type ReactNode, useCallback, useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useLoad } from '../../../../api/query/useLoad';
 import { LinkButton, Text } from '../../../../components/ui';
-import { formatDate, isoDay } from '../../../../i18n/dates';
+import { formatDate, sofiaDay } from '../../../../i18n/dates';
 import { useCopy } from '../../../../i18n/useCopy';
 import { useI18n } from '../../../../providers';
 import { space } from '../../../../theme/tokens';
@@ -392,7 +392,7 @@ function MonthWorkspace({ work }: Readonly<{ work: Workspace }>) {
       <MonthHead scope="vat" month={view.period}>
         <DueText
           due={work.due}
-          late={isLate(work.due, view.period.status.key, isoDay(new Date()))}
+          late={isLate(work.due, view.period.status.key, sofiaDay(new Date()))}
         />
       </MonthHead>
       <SheetTabBar

@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import { newIdempotencyKey } from '../../../../api/retryPolicy';
 import { useLoad } from '../../../../api/query/useLoad';
 import { Field, SecondaryButton, Tap, Text } from '../../../../components/ui';
-import { isoDay } from '../../../../i18n/dates';
+import { sofiaDay } from '../../../../i18n/dates';
 import { useCopy } from '../../../../i18n/useCopy';
 import { toHref } from '../../../../platform';
 import { useColors, useI18n } from '../../../../providers';
@@ -79,7 +79,7 @@ function OpenYear({ entityId }: Readonly<{ entityId: string }>) {
   const router = useRouter();
   const calls = useCorporateCalls();
   const { run } = calls;
-  const [typed, setTyped] = useState(() => String(yearToFile(isoDay(new Date()))));
+  const [typed, setTyped] = useState(() => String(yearToFile(sofiaDay(new Date()))));
   const [wrong, setWrong] = useState(false);
   const open = useCallback(async () => {
     const valid = /^20\d{2}$/.test(typed.trim());

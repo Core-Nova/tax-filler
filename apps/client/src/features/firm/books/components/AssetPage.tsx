@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 import { useLoad } from '../../../../api/query/useLoad';
 import { LinkButton, Text } from '../../../../components/ui';
-import { formatDate, isoDay } from '../../../../i18n/dates';
+import { formatDate, sofiaDay } from '../../../../i18n/dates';
 import { useCopy } from '../../../../i18n/useCopy';
 import { useI18n } from '../../../../providers';
 import { space } from '../../../../theme/tokens';
@@ -148,7 +148,7 @@ function AssetActions({
           <DatedAction
             id="books-asset-dispose"
             text="firm.books.asset.dispose"
-            start={typedDay(isoDay(new Date()))}
+            start={typedDay(sofiaDay(new Date()))}
             busy={calls.busy}
             onConfirm={(reason, day) => {
               if (day) fire(dispose(day, reason));

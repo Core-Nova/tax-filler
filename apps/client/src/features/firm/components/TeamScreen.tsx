@@ -16,7 +16,7 @@ import {
   useRecordWrites,
   useRecords,
 } from '../hooks/useRecordCalls';
-import { formatDate, isoDay } from '../../../i18n/dates';
+import { formatDate, sofiaDay } from '../../../i18n/dates';
 import {
   FIRM_ROLES,
   type AbsenceRow,
@@ -379,7 +379,7 @@ export function TeamScreen({ onOpen }: { onOpen: (type: string, id: string) => v
   const memberWrites = useRecordWrites('members', calls);
   const inviteWrites = useRecordWrites('invites', calls);
   const absenceWrites = useRecordWrites('absences', calls);
-  const today = isoDay(new Date());
+  const today = sofiaDay(new Date());
   const absenceList = useMemo(() => absenceRows(itemsOfLoad(absences.state)), [absences.state]);
   const memberItems = itemsOfLoad(members.state);
   const rows = useMemo(

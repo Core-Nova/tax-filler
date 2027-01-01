@@ -6,7 +6,7 @@ import { space } from '../../../theme/tokens';
 import { useCopy } from '../../../i18n/useCopy';
 import { useDirectory } from '../hooks/useDirectory';
 import { itemsOfLoad, useRecords } from '../hooks/useRecordCalls';
-import { formatDate, isoDay } from '../../../i18n/dates';
+import { formatDate, sofiaDay } from '../../../i18n/dates';
 import { type LetterForm, byUrgency, letterBody, letterProblem, letterRow } from '../model/letters';
 import { nameIn, titleOf } from '../model/rows';
 import { Caption, ChoiceRow, patchOf } from './FileParts';
@@ -102,7 +102,7 @@ export function NraScreen({ onOpen }: { onOpen: (type: string, id: string) => vo
   const { lang } = useI18n();
   const directory = useDirectory();
   const entities = useRecords('entities', { limit: 100 });
-  const today = isoDay(new Date());
+  const today = sofiaDay(new Date());
   const describe = useCallback(
     (record: Parameters<typeof letterRow>[0]): RowInfo => {
       const r = letterRow(record, today);

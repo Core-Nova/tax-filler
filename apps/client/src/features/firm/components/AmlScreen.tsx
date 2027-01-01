@@ -6,7 +6,7 @@ import { space } from '../../../theme/tokens';
 import { useFirm } from '../hooks/FirmProvider';
 import { useCopy } from '../../../i18n/useCopy';
 import { useDirectory } from '../hooks/useDirectory';
-import { isoDay } from '../../../i18n/dates';
+import { sofiaDay } from '../../../i18n/dates';
 import {
   ANSWERS_START,
   type AmlRow,
@@ -96,7 +96,7 @@ function Checks({ row, ctx }: { row: AmlRow; ctx: ListContext }) {
   const copyOf = useCopy();
   const colors = useColors();
   const { api } = useFirm();
-  const today = isoDay(new Date());
+  const today = sofiaDay(new Date());
   const [evidence, setEvidence] = useState(today);
   const [old, setOld] = useState(false);
   const toggle = useCallback(

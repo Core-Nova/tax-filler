@@ -2,7 +2,7 @@ import type { RecordEnvelope, RecordType } from '@taxfiller/api-types';
 import { useCallback } from 'react';
 import { View } from 'react-native';
 import { SecondaryButton } from '../../../components/ui';
-import { formatDate, isoDay } from '../../../i18n/dates';
+import { formatDate, sofiaDay } from '../../../i18n/dates';
 import { useCopy } from '../../../i18n/useCopy';
 import { useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
@@ -40,7 +40,7 @@ export function MyTasksCard({
   const { lang } = useI18n();
   const { me } = useFirm();
   const directory = useDirectory();
-  const today = isoDay(new Date());
+  const today = sofiaDay(new Date());
   const describe = useCallback(
     (task: RecordEnvelope): RowInfo => {
       const facts = taskFacts(task);

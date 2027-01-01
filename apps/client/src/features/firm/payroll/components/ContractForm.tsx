@@ -2,7 +2,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { newIdempotencyKey } from '../../../../api/retryPolicy';
 import { Field, LinkButton, PrimaryButton, Text } from '../../../../components/ui';
-import { isoDay } from '../../../../i18n/dates';
+import { sofiaDay } from '../../../../i18n/dates';
 import { useCopy } from '../../../../i18n/useCopy';
 import { space } from '../../../../theme/tokens';
 import { fire } from '../../accounting/hooks/useCalls';
@@ -25,7 +25,7 @@ import { Hint, PayrollNoticeLine } from './PayrollParts';
 
 /** The draft of a contract, what is wrong in it, and a new key for every change of it. */
 function useContractDraft(contract: Contract | null) {
-  const today = isoDay(new Date());
+  const today = sofiaDay(new Date());
   const [draft, setDraft] = useState(() => contractDraft(contract, today));
   const [problems, setProblems] = useState<ContractProblems>({});
   const key = useRef(newIdempotencyKey());
@@ -146,7 +146,7 @@ export function AmendmentForm({
   const day = parseDay(from);
   const draft = useMemo<ContractDraft>(
     () => ({
-      ...contractDraft(contract, day ? dayBefore(day) : isoDay(new Date())),
+      ...contractDraft(contract, day ? dayBefore(day) : sofiaDay(new Date())),
       ...typed,
     }),
     [contract, day, typed],

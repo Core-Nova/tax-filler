@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 import { DangerAction } from '../../../../components/ConfirmDialog';
 import { Field, LinkButton, PrimaryButton, SecondaryButton, Text } from '../../../../components/ui';
-import { isoDay } from '../../../../i18n/dates';
+import { sofiaDay } from '../../../../i18n/dates';
 import { useCopy } from '../../../../i18n/useCopy';
 import { useColors } from '../../../../providers';
 import { space } from '../../../../theme/tokens';
@@ -55,7 +55,7 @@ function MoveForm({
   const [problem, setProblem] = useState<MoveInputProblem | null>(null);
   const submit = useCallback(() => {
     const day = parseDay(input.filedOn ?? '');
-    const found = moveInputProblem(move.key, input, day, isoDay(new Date()));
+    const found = moveInputProblem(move.key, input, day, sofiaDay(new Date()));
     setProblem(found);
     if (found) return;
     const filled = Object.entries({ ...input, ...(day ? { filedOn: day } : {}) })

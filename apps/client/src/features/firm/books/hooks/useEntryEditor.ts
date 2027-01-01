@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { isoDay } from '../../../../i18n/dates';
+import { sofiaDay } from '../../../../i18n/dates';
 import { useI18n } from '../../../../providers';
 import {
   type EntryDraft,
@@ -35,7 +35,7 @@ export function useEntryEditor(books: Books, entry: JournalEntry | null, onDone:
   const { entityId, chart, changed } = books;
   const [stored, setStored] = useState(entry);
   const [draft, setDraft] = useState<EntryDraft>(() =>
-    entry ? draftOfEntry(entry, lang) : emptyEntry(isoDay(new Date())),
+    entry ? draftOfEntry(entry, lang) : emptyEntry(sofiaDay(new Date())),
   );
   const [problems, setProblems] = useState<EntryProblems | null>(null);
 

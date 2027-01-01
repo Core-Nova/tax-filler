@@ -9,7 +9,7 @@ import { useDirectory } from '../hooks/useDirectory';
 import { useLiveRefresh } from '../hooks/FirmLive';
 import { useLoad } from '../../../api/query/useLoad';
 import { useCalls, useRecords, itemsOfLoad } from '../hooks/useRecordCalls';
-import { formatDate, isoDay, weekdayName } from '../../../i18n/dates';
+import { formatDate, weekdayName, sofiaDay } from '../../../i18n/dates';
 import { can } from '../model/more';
 import {
   type EntryForm,
@@ -40,7 +40,7 @@ function EntryFormView({ days, ctx }: { days: string[]; ctx: ListContext }) {
   const copyOf = useCopy();
   const { me } = useFirm();
   const { lang } = useI18n();
-  const today = isoDay(new Date());
+  const today = sofiaDay(new Date());
   const start: EntryForm = {
     date: days.includes(today) ? today : (days[0] ?? today),
     duration: '',
@@ -256,7 +256,7 @@ export function TimeScreen({ onOpen }: { onOpen: (type: string, id: string) => v
   const copyOf = useCopy();
   const { me } = useFirm();
   const { lang } = useI18n();
-  const [day, setDay] = useState(isoDay(new Date()));
+  const [day, setDay] = useState(sofiaDay(new Date()));
   const days = weekDays(day);
   return (
     <FirmFrame title={copyOf('firm.time.title')}>

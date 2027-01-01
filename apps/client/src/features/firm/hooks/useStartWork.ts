@@ -4,7 +4,7 @@ import { toApiError } from '../../../api/query/apiError';
 import { queryKeys } from '../../../api/query/keys';
 import { useApiMutation } from '../../../api/query/useApiMutation';
 import { newIdempotencyKey } from '../../../api/retryPolicy';
-import { isoDay } from '../../../i18n/dates';
+import { sofiaDay } from '../../../i18n/dates';
 import { useAuth, useI18n } from '../../../providers';
 import { serviceCatalogueCalls } from '../api/serviceCatalogueQueries';
 import {
@@ -32,7 +32,7 @@ export function useStartWork(initial: Pick<StartForm, 'clientId' | 'entityId'>, 
   const [typed, setTyped] = useState<StartForm>(() => ({
     ...initial,
     templateId: '',
-    date: isoDay(new Date()),
+    date: sofiaDay(new Date()),
     send: false,
   }));
   const form = { ...typed, templateId: typed.templateId || preset };

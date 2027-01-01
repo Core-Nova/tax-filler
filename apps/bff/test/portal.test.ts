@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { PortalAccessChanged } from '../src/models/portal.js';
-import { chooseClient, yearOf } from '../src/services/portal.js';
+import { chooseClient, dayOf, yearOf } from '../src/services/portal.js';
 import {
   CLIENT,
   CSRF,
@@ -784,5 +784,7 @@ describe('portal helpers', () => {
 
   it("a portal upload on new year's night in Sofia is filed in the new year", () => {
     expect(yearOf(Date.parse('2026-12-31T22:30:00Z'))).toBe(2027);
+    expect(dayOf(new Date('2026-12-31T22:30:00Z'))).toBe('2027-01-01');
+    expect(dayOf(new Date('2026-07-01T20:59:00Z'))).toBe('2026-07-01');
   });
 });

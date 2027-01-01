@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import { newIdempotencyKey } from '../../../../api/retryPolicy';
 import { useLoad } from '../../../../api/query/useLoad';
 import { Tap, Text } from '../../../../components/ui';
-import { isoDay } from '../../../../i18n/dates';
+import { sofiaDay } from '../../../../i18n/dates';
 import { useCopy } from '../../../../i18n/useCopy';
 import { toHref } from '../../../../platform';
 import { useColors, useI18n } from '../../../../providers';
@@ -54,7 +54,7 @@ function BlockedBy({ item }: Readonly<{ item: VatMonthItem }>) {
 
 function MonthRow({ item, onOpen }: Readonly<{ item: VatMonthItem; onOpen: () => void }>) {
   const colors = useColors();
-  const today = isoDay(new Date());
+  const today = sofiaDay(new Date());
   return (
     <View
       accessibilityRole="listitem"

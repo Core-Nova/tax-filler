@@ -5,7 +5,7 @@ import { Card, PrimaryButton, Text } from '../../../components/ui';
 import { useColors } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { useCopy } from '../../../i18n/useCopy';
-import { isoDay } from '../../../i18n/dates';
+import { sofiaDay } from '../../../i18n/dates';
 import type { FirmApi } from '../api/firmApi';
 import { useFirm } from '../hooks/FirmProvider';
 import { useDirectory } from '../hooks/useDirectory';
@@ -141,7 +141,7 @@ function PanelView({
         {copyOf('firm.onb.panel.book', { name: panel.card.name })}
       </Text>
       <MeetingPanel
-        panel={{ kind: 'new', day: isoDay(new Date()), clientId: panel.card.clientId }}
+        panel={{ kind: 'new', day: sofiaDay(new Date()), clientId: panel.card.clientId }}
         directory={directory}
         mine={me.memberId}
         onDone={done}

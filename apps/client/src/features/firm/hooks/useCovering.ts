@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react';
-import { isoDay } from '../../../i18n/dates';
+import { sofiaDay } from '../../../i18n/dates';
 import { useCopy } from '../../../i18n/useCopy';
 import { type CoveringRow, coveringRows } from '../model/covering';
 import { absenceRows } from '../model/team';
@@ -27,7 +27,7 @@ export function useCovering(): CoveringRow[] {
     reloadAbsences();
   }, [reloadMembers, reloadAbsences]);
   useLiveRefresh(reload, LIVE_TYPES);
-  const today = isoDay(new Date());
+  const today = sofiaDay(new Date());
   return useMemo(
     () =>
       coveringRows(

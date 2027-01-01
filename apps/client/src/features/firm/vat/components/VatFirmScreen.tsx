@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useLoad } from '../../../../api/query/useLoad';
-import { isoDay } from '../../../../i18n/dates';
+import { sofiaDay } from '../../../../i18n/dates';
 import { useCopy } from '../../../../i18n/useCopy';
 import { useI18n } from '../../../../providers';
 import {
@@ -62,7 +62,10 @@ function FirmMonth({
       header={
         <MonthSwitch scope="vat" month={month} onMonth={onMonth}>
           {state.status === 'ready' ? (
-            <DueText due={due} late={isLate(due, allFiled ? 'filed' : null, isoDay(new Date()))} />
+            <DueText
+              due={due}
+              late={isLate(due, allFiled ? 'filed' : null, sofiaDay(new Date()))}
+            />
           ) : null}
         </MonthSwitch>
       }

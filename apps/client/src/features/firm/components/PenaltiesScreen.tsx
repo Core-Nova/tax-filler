@@ -6,7 +6,7 @@ import { space } from '../../../theme/tokens';
 import { useFirm } from '../hooks/FirmProvider';
 import { useCopy } from '../../../i18n/useCopy';
 import { useLoad } from '../../../api/query/useLoad';
-import { formatDate, isoDay } from '../../../i18n/dates';
+import { formatDate, sofiaDay } from '../../../i18n/dates';
 import { yearChoices } from '../model/documents';
 import { penaltyRows, riskRows } from '../model/settings';
 import { DeadlineGenerationCard } from './DeadlineGenerationCard';
@@ -19,7 +19,7 @@ export function PenaltiesScreen() {
   const colors = useColors();
   const { lang } = useI18n();
   const { api } = useFirm();
-  const years = yearChoices(isoDay(new Date()));
+  const years = yearChoices(sofiaDay(new Date()));
   const [year, setYear] = useState(years[0] ?? 2026);
   const view = useLoad(() => api.penalties(year), `${lang}|${year}`);
   const risk = useLoad(

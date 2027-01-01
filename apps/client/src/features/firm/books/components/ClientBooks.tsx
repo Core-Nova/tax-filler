@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useLoad } from '../../../../api/query/useLoad';
 import { SecondaryButton, Text } from '../../../../components/ui';
-import { isoDay } from '../../../../i18n/dates';
+import { sofiaDay } from '../../../../i18n/dates';
 import { useCopy } from '../../../../i18n/useCopy';
 import { toHref } from '../../../../platform';
 import { useI18n } from '../../../../providers';
@@ -22,7 +22,7 @@ function BooksCard({ entityId }: Readonly<{ entityId: string }>) {
   const copyOf = useCopy();
   const router = useRouter();
   const { lang } = useI18n();
-  const month = monthToFile(isoDay(new Date()));
+  const month = monthToFile(sofiaDay(new Date()));
   const { state, reload } = useLoad(
     () => api.desk(entityId, month),
     `${lang}:${entityId}:${month}`,

@@ -1,6 +1,6 @@
 import { View } from 'react-native';
 import { Text } from '../../../../components/ui';
-import { isoDay } from '../../../../i18n/dates';
+import { sofiaDay } from '../../../../i18n/dates';
 import { useCopy } from '../../../../i18n/useCopy';
 import { space } from '../../../../theme/tokens';
 import { DueText } from '../../accounting/components/Parts';
@@ -18,7 +18,7 @@ export function PaymentsPanel({ work }: Readonly<{ work: RunWork }>) {
   const { computed, filed } = work.view.run.data;
   const money = useMoney(computed?.currency ?? '');
   const payments = paymentsOf(computed?.totals.accounts ?? [], work.due);
-  const today = isoDay(new Date());
+  const today = sofiaDay(new Date());
   return (
     <View style={{ gap: space.md }}>
       <Section

@@ -30,7 +30,7 @@ import {
   formProblem,
   toggled,
 } from '../model/authorities';
-import { formatDate, isoDay } from '../../../i18n/dates';
+import { formatDate, sofiaDay } from '../../../i18n/dates';
 import { can } from '../model/more';
 import { titleOf } from '../model/rows';
 import { envelopesOf } from '../model/screens';
@@ -263,7 +263,7 @@ export function AuthoritiesCard({
   const calls = useCalls(list.reload, (p): CallNotice => authorityNotice(p.status));
   const writes = useRecordWrites('poas', calls);
   const entities = envelopesOf(screen, 'entities').filter((e) => !entityId || e.id === entityId);
-  const today = isoDay(new Date());
+  const today = sofiaDay(new Date());
   const rows = byExpiryDate(itemsOfLoad(list.state).map((r) => authorityRow(r, today))).filter(
     (r) => !entityId || r.entityId === entityId,
   );

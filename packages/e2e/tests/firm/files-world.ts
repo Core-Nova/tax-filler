@@ -33,10 +33,13 @@ export async function makeClient(firm: Firm, name: string): Promise<FirmRecord> 
   );
 }
 
-/** The year the documents screen opens on (this year); the real date is what the screen itself uses. */
+/** The year the documents screen opens on: this year in Sofia; the real date is what the screen itself uses. */
 export function thisYear(): number {
   // test-quality: allow-clock the documents screen opens on the current year of the real clock
-  return new Date().getFullYear();
+  const now = new Date();
+  return Number(
+    new Intl.DateTimeFormat('en', { timeZone: 'Europe/Sofia', year: 'numeric' }).format(now),
+  );
 }
 
 /** A firm file of the client: registered, its bytes put to the pre-signed address, completed. Returns the file. */

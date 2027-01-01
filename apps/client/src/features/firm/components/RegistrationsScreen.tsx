@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { hasStatus } from '../../../api/query/apiError';
 import { LinkButton, SecondaryButton, Text } from '../../../components/ui';
-import { formatDate, isoDay } from '../../../i18n/dates';
+import { formatDate, sofiaDay } from '../../../i18n/dates';
 import { useCopy } from '../../../i18n/useCopy';
 import { localText } from '../../../interview/logic';
 import { useI18n } from '../../../providers';
@@ -32,7 +32,7 @@ function useDescribe(types: RegistrationType[], withClient: boolean) {
   const copyOf = useCopy();
   const { lang } = useI18n();
   const directory = useDirectory();
-  const today = isoDay(new Date());
+  const today = sofiaDay(new Date());
   return (record: RecordEnvelope): RowInfo => {
     const data = registrationOf(record);
     const type = types.find((t) => t.key === data.kind);

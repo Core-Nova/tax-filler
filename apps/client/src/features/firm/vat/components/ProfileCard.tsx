@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { newIdempotencyKey } from '../../../../api/retryPolicy';
 import { type Load, useLoad } from '../../../../api/query/useLoad';
 import { Field, LinkButton, PrimaryButton, SecondaryButton, Text } from '../../../../components/ui';
-import { formatDate, isoDay } from '../../../../i18n/dates';
+import { formatDate, sofiaDay } from '../../../../i18n/dates';
 import { useCopy } from '../../../../i18n/useCopy';
 import { useColors, useI18n } from '../../../../providers';
 import { space } from '../../../../theme/tokens';
@@ -288,7 +288,7 @@ export function ProfileCard({
   const { me } = useFirm();
   const { lang } = useI18n();
   const [editing, setEditing] = useState(false);
-  const year = isoDay(new Date()).slice(0, 4);
+  const year = sofiaDay(new Date()).slice(0, 4);
   // the grounds of a registration are the rule pack's; a year without VAT rules leaves them out
   const rules = useLoad(() => api.layout(year).catch(() => null), `${lang}:${year}`);
   const layout = rules.state.status === 'ready' ? rules.state.data : null;

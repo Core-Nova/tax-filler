@@ -2,7 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { BooksScreen } from '../../../features/firm/books/components/BooksScreen';
 import { parseSection } from '../../../features/firm/books/model/places';
 import { isMonth, monthToFile } from '../../../features/firm/accounting/model/months';
-import { isoDay } from '../../../i18n/dates';
+import { sofiaDay } from '../../../i18n/dates';
 
 /** `/firm/books/<company>`: the books of one company (TX29); `?section=` and `?month=` keep the place, so it can be linked. */
 export default function FirmCompanyBooks() {
@@ -16,7 +16,7 @@ export default function FirmCompanyBooks() {
     <BooksScreen
       entityId={id}
       section={parseSection(section)}
-      month={isMonth(month) ? month : monthToFile(isoDay(new Date()))}
+      month={isMonth(month) ? month : monthToFile(sofiaDay(new Date()))}
       onPlace={(place) => {
         router.setParams(place);
       }}

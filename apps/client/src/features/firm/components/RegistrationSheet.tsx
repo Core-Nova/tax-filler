@@ -2,7 +2,7 @@ import type { RecordEnvelope, RegistrationType } from '@taxfiller/api-types';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { SecondaryButton, Text } from '../../../components/ui';
-import { formatDate, isoDay } from '../../../i18n/dates';
+import { formatDate, sofiaDay } from '../../../i18n/dates';
 import { useCopy } from '../../../i18n/useCopy';
 import { localText } from '../../../interview/logic';
 import { useAuth, useColors, useI18n } from '../../../providers';
@@ -44,7 +44,7 @@ function NextDate({ record }: Readonly<{ record: RecordEnvelope }>) {
   const copyOf = useCopy();
   const colors = useColors();
   const { lang } = useI18n();
-  const next = nextDate(record, isoDay(new Date()));
+  const next = nextDate(record, sofiaDay(new Date()));
   if (!next) return null;
   const line = copyOf(next.key, { date: formatDate(next.date, lang) });
   return (
@@ -147,7 +147,7 @@ function Documents({ data, calls }: Readonly<PartProps>) {
             onToggle={
               writable
                 ? () => {
-                    const next = toggledDocument(documents, index, isoDay(new Date()));
+                    const next = toggledDocument(documents, index, sofiaDay(new Date()));
                     calls.run(() => onSave({ documents: next }, record.version));
                   }
                 : null

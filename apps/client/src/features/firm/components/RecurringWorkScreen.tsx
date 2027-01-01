@@ -10,7 +10,7 @@ import { useFirm } from '../hooks/FirmProvider';
 import { useCopy } from '../../../i18n/useCopy';
 import { useLoad } from '../../../api/query/useLoad';
 import { itemsOfLoad, useCalls, useRecords, useRecordWrites } from '../hooks/useRecordCalls';
-import { isoDay } from '../../../i18n/dates';
+import { sofiaDay } from '../../../i18n/dates';
 import { can } from '../model/more';
 import { startWorkHref } from '../model/startWork';
 import {
@@ -150,7 +150,7 @@ export function RecurringWorkScreen() {
   const manage = can(me, 'firm.manage');
   const [editing, setEditing] = useState<RecordEnvelope | 'new' | null>(null);
   const list = useRecords('job-templates', { limit: 100 });
-  const year = Number(isoDay(new Date()).slice(0, 4));
+  const year = Number(sofiaDay(new Date()).slice(0, 4));
   const calendar = useLoad(
     () => (manage ? api.penalties(year) : Promise.resolve(null)),
     `${lang}|${year}`,

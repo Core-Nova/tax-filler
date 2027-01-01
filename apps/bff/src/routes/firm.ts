@@ -18,6 +18,7 @@ import {
   type ScreenOutcome,
 } from '../services/firmScreens.js';
 import type { RecordProxy } from '../services/records.js';
+import { dayOf } from '../services/portal.js';
 import { roleMatrix } from '../services/firmRoles.js';
 import { callerOf, firmGate, upstreamOr502 } from './firmContext.js';
 import { registerFirmAccountingRoutes } from './firmAccounting.js';
@@ -74,13 +75,14 @@ function sendScreen<T>(req: FastifyRequest, reply: FastifyReply, outcome: Screen
   return reply.code(200).send(outcome.value);
 }
 
-function utcToday(): string {
-  return new Date().toISOString().slice(0, 10);
+/** Today in the firm's time zone. */
+function firmToday(): string {
+  return dayOf(new Date());
 }
 
 function registerScreenRoutes(app: FastifyInstance, deps: FirmDeps) {
   const { screens } = deps;
-  const today = deps.today ?? utcToday;
+  const today = deps.today ?? firmToday;
 
   app.get('/api/firm/v1/today', async (req, reply) =>
     sendScreen(req, reply, await screens.today(callerOf(req))),
@@ -204,12 +206,12 @@ export function registerFirmRoutes(app: FastifyInstance, deps: FirmDeps): void {
   registerFirmChatRoutes(app, deps.records);
   registerFirmTemplateRoutes(app, deps.records);
   registerFirmPartRoutes(app, deps.records);
-  registerFirmServiceRoutes(app, deps.records, deps.today ?? utcToday);
+  registerFirmServiceRoutes(app, deps.records, deps.today ?? firmToday);
   registerFirmFeeLetterRoutes(app, deps.records);
   registerFirmPublicPageRoutes(app, deps.records);
   registerFirmConsumerRoutes(app, deps.records);
   registerFirmRequestLineRoutes(app, deps.records);
-  registerFirmCatalogueRoutes(app, deps.records, deps.today ?? utcToday);
+  registerFirmCatalogueRoutes(app, deps.records, deps.today ?? firmToday);
   registerFirmRegistrationRoutes(app, deps.records);
   registerFirmAccountingRoutes(app, deps.records);
   registerFirmVatRoutes(app, deps.records, deps.vatImports);

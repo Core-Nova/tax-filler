@@ -1,6 +1,6 @@
 import { useLoad } from '../../../../api/query/useLoad';
 import { Text } from '../../../../components/ui';
-import { isoDay } from '../../../../i18n/dates';
+import { sofiaDay } from '../../../../i18n/dates';
 import { useCopy } from '../../../../i18n/useCopy';
 import { useLayout, usePayrollApi } from '../hooks/usePayroll';
 import { EmployerCard, type ProfileLoad } from './EmployerCard';
@@ -17,7 +17,7 @@ interface ClientPayrollProps {
 
 function EmployerPayroll({ entityId, profile }: Readonly<ClientPayrollProps>) {
   const api = usePayrollApi();
-  const layout = useLayout(isoDay(new Date()).slice(0, 4));
+  const layout = useLayout(sofiaDay(new Date()).slice(0, 4));
   const people = useLoad(() => api.people(entityId), entityId);
   return (
     <>

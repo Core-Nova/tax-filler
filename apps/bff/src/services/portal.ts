@@ -85,6 +85,11 @@ export function chooseClient(
   return { ok: false, code: 'client_required' };
 }
 
+/** `YYYY-MM-DD` of a moment in the firm's time zone, the day the services judge dates by. */
+export function dayOf(at: Date): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Sofia' }).format(at);
+}
+
 /** The year of a moment in the firm's time zone (a portal upload goes to this year's folder). */
 export function yearOf(at: number): number {
   return Number(

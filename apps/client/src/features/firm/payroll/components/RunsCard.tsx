@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import { useLoad } from '../../../../api/query/useLoad';
 import { newIdempotencyKey } from '../../../../api/retryPolicy';
 import { Tap, Text } from '../../../../components/ui';
-import { isoDay } from '../../../../i18n/dates';
+import { sofiaDay } from '../../../../i18n/dates';
 import { useCopy } from '../../../../i18n/useCopy';
 import { toHref } from '../../../../platform';
 import { useColors, useI18n } from '../../../../providers';
@@ -75,7 +75,7 @@ function MonthRow({ item, onOpen }: Readonly<{ item: MonthItem; onOpen: () => vo
           <StatusChip status={item.status} />
           <DueText
             due={item.due}
-            late={isLate(item.due, item.status.key, isoDay(new Date()))}
+            late={isLate(item.due, item.status.key, sofiaDay(new Date()))}
             testID={`payroll-month-due-${item.period}`}
           />
         </View>

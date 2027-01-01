@@ -26,7 +26,7 @@ import {
   revisionOf,
   versionTitle,
 } from '../model/documentStore';
-import { isoDay } from '../../../i18n/dates';
+import { sofiaDay } from '../../../i18n/dates';
 import { useDragSource } from './dragDrop';
 import { Caption, ChoiceRow } from './FileParts';
 import {
@@ -94,7 +94,7 @@ function MovePanel({
   const [year, setYear] = useState(String(d.year ?? ''));
   const [period, setPeriod] = useState(d.period ?? '');
   const parsed = periodInput(period);
-  const years = yearChoices(isoDay(new Date()));
+  const years = yearChoices(sofiaDay(new Date()));
   if (d.year && !years.includes(d.year)) years.push(d.year);
   return (
     <View style={{ gap: space.sm }} testID={`move-${record.id}`}>

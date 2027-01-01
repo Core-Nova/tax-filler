@@ -1,6 +1,7 @@
 import { Redirect } from 'expo-router';
 import { View } from 'react-native';
 import { Card, PrimaryButton, Text } from '../../../components/ui';
+import { sofiaDay } from '../../../i18n/dates';
 import { useCopy } from '../../../i18n/useCopy';
 import { toHref } from '../../../platform';
 import { useColors, useI18n } from '../../../providers';
@@ -53,7 +54,7 @@ function ReturnContent({
   view,
   reload,
 }: Readonly<{ api: ReturnApi; view: ReturnView; reload: () => void }>) {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = sofiaDay(new Date());
   const filed = view.job?.status === 'filed';
   return (
     <View style={{ gap: space.md }} testID="rs-view">

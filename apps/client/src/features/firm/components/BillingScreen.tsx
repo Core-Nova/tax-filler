@@ -5,7 +5,7 @@ import { useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { useCopy } from '../../../i18n/useCopy';
 import { useDirectory } from '../hooks/useDirectory';
-import { formatDate, isoDay } from '../../../i18n/dates';
+import { formatDate, sofiaDay } from '../../../i18n/dates';
 import { invoiceRow } from '../model/billing';
 import { titleOf } from '../model/rows';
 import {
@@ -74,7 +74,7 @@ function Invoices({ onOpen }: { onOpen: (type: string, id: string) => void }) {
   const { lang } = useI18n();
   const directory = useDirectory();
   const [filter, setFilter] = useState<InvoiceFilter>('all');
-  const today = isoDay(new Date());
+  const today = sofiaDay(new Date());
   const describe = useCallback(
     (record: Parameters<typeof invoiceRow>[0]): RowInfo => {
       const r = invoiceRow(record, today);

@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 import { useLoad } from '../../../../api/query/useLoad';
 import { SecondaryButton, Tap, Text } from '../../../../components/ui';
-import { formatDate, isoDay } from '../../../../i18n/dates';
+import { formatDate, sofiaDay } from '../../../../i18n/dates';
 import { useCopy } from '../../../../i18n/useCopy';
 import { useColors, useI18n } from '../../../../providers';
 import { space, stroke } from '../../../../theme/tokens';
@@ -269,7 +269,7 @@ export function MonthRecords({
   entityId,
   people,
 }: Readonly<{ entityId: string; people: ListedPerson[] }>) {
-  const [month, setMonth] = useState(() => isoDay(new Date()).slice(0, 7));
+  const [month, setMonth] = useState(() => sofiaDay(new Date()).slice(0, 7));
   const layout = useLayout(yearOfMonth(month));
   const shared = { entityId, month, people, layout };
   return (

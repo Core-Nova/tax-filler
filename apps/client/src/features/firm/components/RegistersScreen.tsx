@@ -12,7 +12,7 @@ import {
   useRecordWrites,
   useRecords,
 } from '../hooks/useRecordCalls';
-import { formatDate, isoDay } from '../../../i18n/dates';
+import { formatDate, sofiaDay } from '../../../i18n/dates';
 import { nameIn } from '../model/rows';
 import { EXPIRY_CHOICES, type RegisterRow, byExpiry, registerRow } from '../model/registers';
 import { CallNoticeLine, Caption, MoveButtons, Section } from './FileParts';
@@ -65,7 +65,7 @@ function Register({ kind }: { kind: 'poa' | 'kep' }) {
   );
   const calls = useCalls(list.reload, keep);
   const writes = useRecordWrites(type, calls);
-  const today = isoDay(new Date());
+  const today = sofiaDay(new Date());
   const rows = byExpiry(itemsOfLoad(list.state).map((r) => registerRow(r, kind, today)));
   return (
     <Section

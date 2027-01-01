@@ -15,7 +15,7 @@ import {
   sendBackInput,
   toggled,
 } from '../model/jobReview';
-import { isoDay } from '../../../i18n/dates';
+import { sofiaDay } from '../../../i18n/dates';
 import type { MoveForm } from '../model/moveForm';
 import type { CallNotice } from '../model/callNotice';
 import type { Outcome } from '../../records';
@@ -158,7 +158,7 @@ export function useReviewMoves(
         return;
       }
       setPending(move);
-      setForm({ ...CLOSED, open: move.key, day: isoDay(now()) });
+      setForm({ ...CLOSED, open: move.key, day: sofiaDay(now()) });
     },
     [execute, now],
   );

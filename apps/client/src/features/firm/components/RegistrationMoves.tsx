@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import { DangerButton } from '../../../components/buttons';
 import { isDestructiveAction } from '../../../components/destructive';
 import { Field, LinkButton, PrimaryButton, Text } from '../../../components/ui';
-import { isoDay } from '../../../i18n/dates';
+import { sofiaDay } from '../../../i18n/dates';
 import { useCopy } from '../../../i18n/useCopy';
 import { useColors } from '../../../providers';
 import { space } from '../../../theme/tokens';
@@ -71,7 +71,7 @@ function MoveForm({
   const [values, setValues] = useState<Record<string, string>>({});
   const [shown, setShown] = useState(false);
   const inputs = inputsOf(action);
-  const problem = moveProblem(inputs, values, isoDay(new Date()));
+  const problem = moveProblem(inputs, values, sofiaDay(new Date()));
   const label = action.label ?? action.key;
   const danger = isDestructiveAction(action);
   const button = {

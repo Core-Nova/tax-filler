@@ -2,7 +2,7 @@ import type { InvoiceData, RecordAction, RecordEnvelope } from '@taxfiller/api-t
 import { useState } from 'react';
 import { View } from 'react-native';
 import { Field, PrimaryButton, Text } from '../../../components/ui';
-import { isoDay } from '../../../i18n/dates';
+import { sofiaDay } from '../../../i18n/dates';
 import { useCopy } from '../../../i18n/useCopy';
 import { useLoad } from '../../../api/query/useLoad';
 import { useColors } from '../../../providers';
@@ -90,7 +90,7 @@ function IssueForm({
   const source = entities.find((e) => e.id === chosen) ?? onlyOne(entities);
   const party = typed ?? prefill(data.recipient, source);
   const dated =
-    asksTaxEventDate(data, isoDay(new Date())) ||
+    asksTaxEventDate(data, sofiaDay(new Date())) ||
     call.refusal?.key === 'firm.bill.refused.tax_event_date_required';
   // a firm outside VAT with a ground in its settings needs none on the line: billing-service writes its own
   const filled = settings?.vatRegistered === false && Boolean(settings.noVatReason);

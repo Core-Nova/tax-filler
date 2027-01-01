@@ -1,7 +1,7 @@
 import { type ReactNode, useCallback, useState } from 'react';
 import { View } from 'react-native';
 import { Field, PrimaryButton } from '../../../../components/ui';
-import { isoDay } from '../../../../i18n/dates';
+import { sofiaDay } from '../../../../i18n/dates';
 import { useCopy } from '../../../../i18n/useCopy';
 import { space } from '../../../../theme/tokens';
 import { monthLabel, monthToFile, parseMonth } from '../model/months';
@@ -20,7 +20,7 @@ export function OpenMonthForm({
   children: ReactNode;
 }>) {
   const copyOf = useCopy();
-  const [typed, setTyped] = useState(() => monthLabel(monthToFile(isoDay(new Date()))));
+  const [typed, setTyped] = useState(() => monthLabel(monthToFile(sofiaDay(new Date()))));
   const [wrong, setWrong] = useState(false);
   const open = useCallback(() => {
     const month = parseMonth(typed);

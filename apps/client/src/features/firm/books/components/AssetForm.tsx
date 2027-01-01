@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 import { useLoad } from '../../../../api/query/useLoad';
 import { Field, LinkButton, PrimaryButton, Text } from '../../../../components/ui';
-import { isoDay } from '../../../../i18n/dates';
+import { sofiaDay } from '../../../../i18n/dates';
 import { useCopy } from '../../../../i18n/useCopy';
 import { useI18n } from '../../../../providers';
 import { Caption, ChoiceRow, Section } from '../../components/FileParts';
@@ -174,7 +174,7 @@ export function AssetForm({
   const api = useBooksApi();
   const copyOf = useCopy();
   const { draft, set, problems, save, calls } = useAssetForm(books, asset, onDone);
-  const year = (parseDay(draft.acquiredOn) ?? isoDay(new Date())).slice(0, 4);
+  const year = (parseDay(draft.acquiredOn) ?? sofiaDay(new Date())).slice(0, 4);
   const { state } = useLoad(() => api.categories(year).catch(() => null), year);
   const parts = { books, draft, set, problems };
   return (

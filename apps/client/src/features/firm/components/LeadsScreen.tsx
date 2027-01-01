@@ -23,12 +23,12 @@ import {
   stageCounts,
   stepOverdue,
 } from '../model/crm';
-import { formatDate } from '../../../i18n/dates';
+import { formatDate, sofiaDay } from '../../../i18n/dates';
 import { Caption, ChoiceRow, patchOf } from './FileParts';
 import { ChipButton, FirmFrame } from './FirmParts';
 import { type ListContext, RecordList, type RowInfo } from './RecordSections';
 
-const todayIso = () => new Date().toISOString().slice(0, 10);
+const todayIso = () => sofiaDay(new Date());
 
 function StageChips({
   counts,
