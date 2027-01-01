@@ -7140,7 +7140,7 @@ export interface components {
             /** Format: date */
             appliesOn: string | null;
             material: boolean;
-            /** @description What changed */
+            /** @description What changed, per language */
             changes: {
                 [key: string]: string;
             };
