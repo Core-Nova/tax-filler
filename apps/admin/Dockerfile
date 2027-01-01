@@ -27,6 +27,10 @@ COPY docs/engineering/service-types.yaml ./docs/engineering/service-types.yaml
 RUN pnpm --filter @taxfiller/admin build
 
 FROM nginxinc/nginx-unprivileged:stable-alpine AS runtime
+# The base image is republished seldom: take the fixed packages now, nginx (pinned there) from its own repository.
+USER root
+RUN sed -i "s/^\(nginx[^=]*\)=.*/\1/" /etc/apk/world \
+  && apk upgrade --no-cache --repository "https://nginx.org/packages/alpine/v$(cut -d. -f1,2 /etc/alpine-release)/main"
 COPY apps/admin/nginx.conf /etc/nginx/conf.d/default.conf
 COPY apps/admin/security-headers.conf /etc/nginx/security-headers.conf
 COPY --from=build /src/apps/admin/dist /usr/share/nginx/html

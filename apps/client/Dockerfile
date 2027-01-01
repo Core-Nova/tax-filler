@@ -18,6 +18,10 @@ ENV EXPO_PUBLIC_BFF_URL=$EXPO_PUBLIC_BFF_URL CI=1
 RUN pnpm --filter @taxfiller/client export:web
 
 FROM nginxinc/nginx-unprivileged:stable-alpine AS runtime
+# The base image is republished seldom: take the fixed packages now, nginx (pinned there) from its own repository.
+USER root
+RUN sed -i "s/^\(nginx[^=]*\)=.*/\1/" /etc/apk/world \
+  && apk upgrade --no-cache --repository "https://nginx.org/packages/alpine/v$(cut -d. -f1,2 /etc/alpine-release)/main"
 COPY infra/docker/client-nginx.conf /etc/nginx/conf.d/default.conf
 COPY infra/docker/client-security-headers.conf /etc/nginx/security-headers.conf
 COPY --from=build /src/apps/client/dist /usr/share/nginx/html

@@ -68,6 +68,9 @@ new advisories appear without a change to the repository.
   derives the `images` and `deps` outputs from the same graphs as the other jobs: nothing is hand-listed.
 - `pnpm scan:image` builds the image with fresh base images (`docker-build-all.sh --pull`), then scans it.
   A scan of an image built a month ago reports base-image fixes that a rebuild already contains.
+- The two web images (`apps/client`, `apps/admin`) also upgrade the packages of their nginx base in the Dockerfile, nginx from
+  the repository of nginx.org: that base is republished seldom, so a fresh pull alone left CRITICAL nginx advisories in.
+  A cached layer keeps the old packages: `--pull` with a new base, or `docker build --no-cache`, upgrades again.
 
 ## Working with findings
 
