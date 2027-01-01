@@ -12,6 +12,7 @@ import type { PublicPageApi } from '../api/publicPageApi';
 import { useHttpPublicPageApi } from '../hooks/usePublicPageApi';
 import { PUBLIC_PAGE_FLAG, isFirmId, joinPath } from '../model/publicPage';
 import { Missing } from './PageGate';
+import '../../../i18n/publicPageCatalog';
 
 function Resolve({ api, firmId }: Readonly<{ api: PublicPageApi; firmId: string }>) {
   const copyOf = useCopy();

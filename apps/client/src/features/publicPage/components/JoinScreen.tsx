@@ -12,6 +12,7 @@ import { useFirmJoin } from '../hooks/useFirmSignUp';
 import { useHttpPublicPageApi } from '../hooks/usePublicPageApi';
 import { pagePath, type PublicFirmPage } from '../model/publicPage';
 import { PageGate } from './PageGate';
+import '../../../i18n/publicPageCatalog';
 
 function JoinForm({
   api,

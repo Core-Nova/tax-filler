@@ -8,6 +8,7 @@ import { portalQuestionnaireMessages } from './portalQuestionnaireMessages';
 import { jobRequestMessages } from './jobRequestMessages';
 import { feeLetterMessages } from './feeLetterMessages';
 import { chatMessages } from './chatMessages';
+import { portalMessages } from './portalMessages';
 
 export const firmPortalTables = {
   bg: {
@@ -17,6 +18,7 @@ export const firmPortalTables = {
     ...jobRequestMessages.bg,
     ...feeLetterMessages.bg,
     ...chatMessages.bg,
+    ...portalMessages.bg,
   },
   en: {
     ...paymentMethodMessages.en,
@@ -25,6 +27,7 @@ export const firmPortalTables = {
     ...jobRequestMessages.en,
     ...feeLetterMessages.en,
     ...chatMessages.en,
+    ...portalMessages.en,
   },
 } as const;
 

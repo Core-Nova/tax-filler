@@ -9,7 +9,7 @@ import {
   secondsUntil,
   stageOf,
 } from '../src/features/account/model/phone';
-import { messages } from '../src/i18n/messages';
+import { allMessages as messages } from './support/allMessages';
 
 // test-quality: synthetic reserved test range, not a real number
 const NUMBER = '+359880000001';

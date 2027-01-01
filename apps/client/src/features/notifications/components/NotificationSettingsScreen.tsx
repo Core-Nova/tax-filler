@@ -15,6 +15,7 @@ import { ControlsSection } from './ControlsSection';
 import { PushSection } from './PushSection';
 import { ScheduleSection } from './ScheduleSection';
 import { digestFormOf, quietFormOf } from '../model/schedule';
+import '../../../i18n/settingsCatalog';
 
 function Grid({
   prefs,

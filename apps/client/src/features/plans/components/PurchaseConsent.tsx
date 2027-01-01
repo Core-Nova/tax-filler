@@ -4,6 +4,7 @@ import { useColors, useI18n } from '../../../providers';
 import { space } from '../../../theme/tokens';
 import { AckCheckbox } from '../../finish/components/AckCheckbox';
 import { type PurchaseConsentValue, consentIsComplete } from '../model/plans';
+import '../../../i18n/planCatalog';
 
 /**
  * The two unticked boxes of a plan purchase (ЗЗП чл. 50, 55, 57 [verify]): the express request that the service start

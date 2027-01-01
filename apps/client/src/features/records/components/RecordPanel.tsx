@@ -14,6 +14,7 @@ import { fieldRows } from '../model/fields';
 import type { FieldSpec, Outcome, Patch } from '../model/types';
 import { ChangeReview, EditForm, FieldList } from './FieldParts';
 import { ActionBar, ActionForm, HistoryList, LockBanner, StatusChip } from './PanelParts';
+import '../../../i18n/recordCatalog';
 
 export interface RecordPanelProps {
   record: RecordEnvelope;

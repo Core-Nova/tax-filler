@@ -6,6 +6,7 @@ import { FirmFrame } from '../../firm/components/FirmParts';
 import { NoticesEntry } from '../../portalNotices';
 import { MoreLegalLinks } from '../../legal/components/MoreLegalLinks';
 import { PushSwitch } from '../../notifications/components/PushSection';
+import '../../../i18n/settingsCatalog';
 
 /**
  * The More tab of the portal on a phone (MB13, MB14): Proposals and Account, which no longer have a button in the five-item

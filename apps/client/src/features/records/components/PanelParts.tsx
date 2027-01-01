@@ -13,6 +13,7 @@ import { copy, copyOrUndefined } from '../../../i18n/copy';
 import { lockText } from '../model/lock';
 import { toneColor } from '../model/tone';
 import type { FieldSpec } from '../model/types';
+import '../../../i18n/recordCatalog';
 
 /** The status as a small pill: the server's label, or the key when it sent none. */
 export function StatusChip({ status }: { status: RecordEnvelope['status'] }) {

@@ -1,5 +1,6 @@
+import { fileURLToPath } from 'node:url';
 import type { Locator, Page } from '@playwright/test';
-import { messages } from '../../../apps/client/src/i18n/messages';
+import { loadCatalogue } from '../../../scripts/lib/i18n-catalogue.mjs';
 
 /**
  * Q06: what is wrong with the words on a screen. Reads the visible text and the visible text-bearing
@@ -50,7 +51,12 @@ export const LATIN_ALLOWED = new Set(
 /** Cyrillic that belongs on an English screen: the language switch and the official term shown beside the English one. */
 export const CYRILLIC_ALLOWED = ['Български', 'област', 'община'];
 
-const KEYS = new Set([...Object.keys(messages.bg), ...Object.keys(messages.en)]);
+/**
+ * Every key of the client, also of the texts that load with their area or screen (*Catalog.ts). Read from the folder by
+ * the reader of the translation export, so a new catalogue is known here without an edit.
+ */
+const MESSAGES_DIR = fileURLToPath(new URL('../../../apps/client/src/i18n/', import.meta.url));
+const KEYS = new Set(loadCatalogue(MESSAGES_DIR).entries.keys());
 const KEY_SHAPE = /(?<![\w./@-])[a-z][a-zA-Z0-9]*(?:\.[a-zA-Z0-9_]+)+(?![\w@-])/g;
 const UUID = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi;
 const LEFTOVERS = /\b(undefined|NaN|\[object Object\])\b|\{\w+\}/;

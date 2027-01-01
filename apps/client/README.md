@@ -297,7 +297,16 @@ text the firm workspace and the portal share (`firmPortalCatalog.ts`) and the te
 first load 528,799 to 510,730 bytes gzip. `totalGzipBytes` and the two Hermes budgets were set again to the measured
 size plus 10 %, after the firm workspace and portal features.
 
-Next candidate: the English text (about 25 KB gzip of the first load) could load when someone switches language.
+**Text of single features out of the first load (2027-01-01).** The screens for the rights and duties after the legal
+review had taken the first load from 510,730 to 526,078 bytes gzip, over the limit of 514,048. The text of the paid plans
+(`planCatalog.ts`), the phone and notification settings and the unsubscribe page (`settingsCatalog.ts`), a record's panel
+(`recordCatalog.ts`), a firm's public page (`publicPageCatalog.ts`) and approval by link (`approvalLinkCatalog.ts`) now
+loads with the screens that show it, and the rest of the portal's text with the two shells: 508,274 bytes in 46 files, entry
+313,883, all JavaScript 1,452,148 (334 files), Hermes 3,423,319. No limit changed. `test/firmCatalog.test.ts` pins what the
+first load may hold.
+
+Next candidates: the text of the finish screens (`finishMessages.ts`, about 5 KB gzip; its `error.*` lines must stay),
+and the English text (about 25 KB gzip of the first load), which could load when someone switches language.
 
 **Start-up re-measured (R09, 2026-12-19).** `expo export --platform web` (offline, works) gives, on the current tree: first
 load 455 KB gzip (34 files), entry 1218 KB raw / 296 KB gzip (framework: expo-router, react-native-web, react-dom), all

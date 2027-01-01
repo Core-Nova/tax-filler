@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { messages } from '../src/i18n/messages';
+import { allMessages as messages } from './support/allMessages';
 
 /**
  * Q06: the Bulgarian and English catalogues say the same things. Same keys, same `{placeholders}`, no empty

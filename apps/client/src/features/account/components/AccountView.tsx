@@ -31,6 +31,7 @@ import { SessionsSection } from './SessionsSection';
 import { SignInMethodsSection, type SignInMethodsProps } from './SignInMethodsSection';
 import { PlanConfirmationFromLink, PlansSection } from '../../plans';
 import { TierSection, type TierSectionProps } from './TierSection';
+import '../../../i18n/settingsCatalog';
 
 export interface AccountViewProps {
   sessions: {

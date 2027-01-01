@@ -1,6 +1,6 @@
 /**
  * Text of the page of the unsubscribe link in e-mail (U11, `/email/unsubscribe?token=`). Category names come from
- * `emailPrefs.*` (notificationMessages.ts). Merged into `messages` in messages.ts. Drafts pending native review.
+ * `emailPrefs.*` (notificationMessages.ts). Loaded with the page (settingsCatalog.ts). Drafts pending native review.
  */
 export const emailUnsubscribeMessages = {
   bg: {

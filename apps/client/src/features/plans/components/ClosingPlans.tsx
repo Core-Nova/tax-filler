@@ -14,6 +14,7 @@ import { useWithdrawal, type WithdrawalFlow } from '../hooks/useWithdrawal';
 import { type PlanClosingItem, type PlanMoney, type PlanPurchase } from '../model/plans';
 import { EndContract } from './EndContract';
 import { WithdrawalConfirm } from './WithdrawalConfirm';
+import '../../../i18n/planCatalog';
 
 function RefundLine({
   id,

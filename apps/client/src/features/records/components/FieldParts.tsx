@@ -6,6 +6,7 @@ import { radius, size, space } from '../../../theme/tokens';
 import { copy } from '../../../i18n/copy';
 import { type FieldRow, fieldRows } from '../model/fields';
 import type { FieldSpec } from '../model/types';
+import '../../../i18n/recordCatalog';
 
 /** Label and value pairs of a record, read-only; an unset field says so quietly. */
 export function FieldList({ rows, language }: { rows: FieldRow[]; language: Language }) {

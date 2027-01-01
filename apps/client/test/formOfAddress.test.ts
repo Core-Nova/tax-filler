@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { messages } from '../src/i18n/messages';
+import { allMessages as messages } from './support/allMessages';
 
 /** Words that only the polite plural uses; a text for "ти" has none of them. */
 const POLITE = new Set(

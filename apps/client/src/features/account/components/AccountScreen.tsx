@@ -24,6 +24,7 @@ import {
 } from '../model/signIn';
 import { emailChangeTokenOf } from '../model/accountChanges';
 import { AccountView, type AccountViewProps } from './AccountView';
+import '../../../i18n/planCatalog';
 
 /** The link of an e-mail change opened while signed out (G17a): it needs the signed-in account, so say so and stay. */
 function SignInFirst() {

@@ -14,6 +14,7 @@ import { useHttpPublicPageApi } from '../hooks/usePublicPageApi';
 import { EMPTY_FORM, pagePath, type PublicFirmPage, type SignUpForm } from '../model/publicPage';
 import { PlatformLine, PrivacyBlock, TraderBlock } from './FirmIdentity';
 import { PageGate } from './PageGate';
+import '../../../i18n/publicPageCatalog';
 
 type Change = <K extends keyof SignUpForm>(key: K, value: SignUpForm[K]) => void;
 

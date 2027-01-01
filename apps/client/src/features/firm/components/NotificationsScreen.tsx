@@ -30,6 +30,7 @@ import { ControlsSection } from '../../notifications/components/ControlsSection'
 import { CallNoticeLine, Caption, ChoiceRow, Section } from './FileParts';
 import { FirmDefaults } from './FirmDefaults';
 import { ChipButton, FirmFrame } from './FirmParts';
+import '../../../i18n/settingsCatalog';
 
 const keyOf = (p: { status: number; code?: string | undefined }): CallNotice => ({
   key:

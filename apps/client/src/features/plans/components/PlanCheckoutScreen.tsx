@@ -8,6 +8,7 @@ import { usePlanCheckout } from '../hooks/usePlanCheckout';
 import { usePlanPayment } from '../hooks/usePlanPayment';
 import { type PlanOffersState, usePlanOffers } from '../hooks/usePlanOffers';
 import { PlanCheckoutView } from './PlanCheckoutView';
+import '../../../i18n/planCatalog';
 
 const HIDDEN: PlanOffersState = { status: 'hidden' };
 

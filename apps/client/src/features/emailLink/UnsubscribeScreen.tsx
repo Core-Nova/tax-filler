@@ -4,6 +4,7 @@ import { ApiError } from '../../api/client';
 import { PrimaryButton, Screen, Text } from '../../components/ui';
 import { useCopy } from '../../i18n/useCopy';
 import { useAuth, useColors, useI18n } from '../../providers';
+import '../../i18n/settingsCatalog';
 
 /** What the link is for, as notification-service names it: the category only, never the account or an address. */
 interface LinkState {

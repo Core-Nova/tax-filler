@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Api, ApiError } from '../src/api/client';
-import { errorText, messages, translate } from '../src/i18n/messages';
+import { errorText, translate } from '../src/i18n/messages';
+import { allMessages as messages } from './support/allMessages';
 import { contrast, palette, size, type } from '../src/theme/tokens';
 
 describe('design tokens', () => {

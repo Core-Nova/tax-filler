@@ -21,6 +21,7 @@ import {
   resultKind,
   visibleRows,
 } from '../model/approvalLink';
+import '../../../i18n/approvalLinkCatalog';
 
 /**
  * The page keeps its address (which holds the link token) out of every request it makes: a `no-referrer` policy in the

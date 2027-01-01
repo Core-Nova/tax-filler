@@ -1,6 +1,7 @@
 /**
  * Text of a firm's public page, its sign-up and its join (AF56, flag `portal.public_page`), keys `pub.*`; the firm's
- * settings page for it (`pubset.*`) and the firm side (`pubfirm.*`) share this file. Merged into `messages` in messages.ts.
+ * settings page for it (`pubset.*`) and the firm side (`pubfirm.*`) share this file. Loaded with those pages
+ * (publicPageCatalog.ts).
  */
 export const publicPageMessages = {
   bg: {
@@ -61,7 +62,6 @@ export const publicPageMessages = {
     'pub.join.done': 'Достъпът до {name} ще се появи след няколко секунди. Обнови страницата.',
     'pub.join.signedOutTitle': 'Влез в профила си',
     'pub.join.signedOut': 'За да се присъединиш с профил, който вече имаш, първо влез.',
-    'error.email_not_verified': 'Потвърди имейла си, преди да се присъединиш.',
   },
   en: {
     'pub.loading': 'Loading',
@@ -121,6 +121,5 @@ export const publicPageMessages = {
     'pub.join.done': 'Access to {name} will appear in a few seconds. Refresh the page.',
     'pub.join.signedOutTitle': 'Sign in',
     'pub.join.signedOut': 'To join with an account you already have, sign in first.',
-    'error.email_not_verified': 'Confirm your e-mail before you join.',
   },
 } as const;

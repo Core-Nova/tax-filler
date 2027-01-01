@@ -1201,19 +1201,25 @@ Firm-wide export of every client's files (AF27, `FirmExportCard` in Settings, Po
   downloads (scripts of `index.html` + the root layout and index chunks + the shared chunks the entry lists for them);
   `entryGzipBytes`, the entry chunk; `totalGzipBytes`, all JavaScript, so lazily loaded code cannot grow unnoticed.
   Measured 2026-12-19 after the MB07 trim: first load 466 KB in 34 files, entry 295 KB, all JS 925 KB in 198 files.
+  Measured 2027-01-01: first load 496 KB in 46 files (508,274 bytes, limit 514,048), entry 307 KB, all JS 1418 KB in 334 files.
   Run by the `budget` CI job (MB09). Do not run it with `CI` set to an empty string.
 - **What stays out of the first load (MB07).** Granular chunking (`app.json` `experiments.chunking`) keeps code used
   only by some routes in their chunks. Text used only in the firm workspace goes in `i18n/firmTables.ts` (registered
   by `firmCatalog.ts`, imported by `FirmShell`), never in `messages.ts`. Likewise text only the portal shows goes in
   `i18n/portalTables.ts` (`portalCatalog.ts`, imported by `PortalShell`), text only the firm workspace and the portal show
   in `i18n/firmPortalTables.ts` (`firmPortalCatalog.ts`, both shells) and text about CSV files in `i18n/csvTables.ts`
-  (`csvCatalog.ts`, imported by the modules that show it). `test/firmCatalog.test.ts` checks them all.
+  (`csvCatalog.ts`, imported by the modules that show it). Text of one feature loads the same way, its catalogue imported by
+  every screen that shows it: `planCatalog.ts` (paid plans), `settingsCatalog.ts` (phone, notification and e-mail settings,
+  the unsubscribe page), `recordCatalog.ts` (a record's panel), `publicPageCatalog.ts` (a firm's public page) and
+  `approvalLinkCatalog.ts` (approval by link). Lines for problem codes (`error.*`) stay in `messages.ts`: `errorText` hides a
+  missing one. `test/firmCatalog.test.ts` checks them all, and pins by name the text tables and feature folders of the first
+  load: a new one there is a decision, not an accident. A test about all texts takes `test/support/allMessages.ts`.
   `metro.config.js` keeps Cyrillic as UTF-8 in the minified bundle.
 - **Hermes budget (MB07).** `pnpm --filter @taxfiller/client budget:hermes` (`scripts/hermes-budget.mjs`, pure parts and
   their test in `scripts/lib/bundleBudget.*`, run by `test:scripts`) exports `--platform android` (the Hermes bytecode
   `.hbc`; no Android SDK needed, 20 s on Windows), and compares its size and gzip with `hermesBytes` and
   `hermesGzipBytes` in `startup-budget.json` (`--no-build`, `--out`, `--update`; output defaults to `dist/android`).
-  Measured 2026-12-19: 5700 KB, 2494 KB gzip; budget = measured + 10%. The same `budget` CI job runs it after the web
+  Measured 2026-12-19: 5700 KB, 2494 KB gzip; 2027-01-01: 7684 KB, 3343 KB gzip. Budget = measured + 10%. The same `budget` CI job runs it after the web
   check. Every native module the platform adapters `require` must be in `package.json`, or the export fails: it found
   six that were missing (`expo-local-authentication`, `-document-picker`, `-file-system`, `-haptics`, `-image-picker`,
   `-sharing`).

@@ -5,6 +5,7 @@ import { useAuth, useColors, useI18n } from '../../../providers';
 import { useFlag } from '../../flags/useFlag';
 import { listApprovalLinks, sendApprovalLink } from '../api/approvalLinkApi';
 import { type LinkRecord, canSend, latestState } from '../model/approvalLink';
+import '../../../i18n/approvalLinkCatalog';
 
 interface PanelProps {
   caseId: string;

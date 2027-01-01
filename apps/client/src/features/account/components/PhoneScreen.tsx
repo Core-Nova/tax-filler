@@ -7,6 +7,7 @@ import { useFlag } from '../../flags/useFlag';
 import { usePhone } from '../hooks/usePhone';
 import { useTextSettings } from '../hooks/useTextSettings';
 import { PhoneView } from './PhoneView';
+import '../../../i18n/settingsCatalog';
 
 function SignedInPhone() {
   const router = useRouter();

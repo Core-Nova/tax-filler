@@ -19,6 +19,7 @@ import {
 } from '../model/publicPage';
 import { PlatformLine, PrivacyBlock, TraderBlock } from './FirmIdentity';
 import { PageGate } from './PageGate';
+import '../../../i18n/publicPageCatalog';
 
 function ServiceRow({ service }: Readonly<{ service: PublicFirmService }>) {
   const colors = useColors();

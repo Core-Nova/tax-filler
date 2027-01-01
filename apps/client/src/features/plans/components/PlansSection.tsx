@@ -9,6 +9,7 @@ import { usePlanPurchases } from '../hooks/usePlanPurchases';
 import { useWithdrawal } from '../hooks/useWithdrawal';
 import { type PaymentReturn, paymentReturnOf } from '../model/plans';
 import { PlansView } from './PlansView';
+import '../../../i18n/planCatalog';
 
 /**
  * The provider's way back (`/account?payment=paid|cancelled`, V31): kept as a notice, the query cleared, and the list

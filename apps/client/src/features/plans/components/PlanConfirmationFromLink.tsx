@@ -2,6 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useFlag } from '../../flags/useFlag';
 import { confirmationOf } from '../model/confirmation';
 import { PlanConfirmationText } from './PlanConfirmation';
+import '../../../i18n/planCatalog';
 
 /** `/account?confirmation=<purchaseId>`, the link in the confirmation e-mail: the stored confirmation, on top. */
 export function PlanConfirmationFromLink() {

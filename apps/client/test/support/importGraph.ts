@@ -24,14 +24,20 @@ function resolveImport(from: string, spec: string): string | null {
   return null;
 }
 
+/** What each file imports, kept: the sources do not change while a test file runs. */
+const known = new Map<string, string[]>();
+
 /** The project files [file] imports statically. */
 export function staticImports(file: string): string[] {
+  const kept = known.get(file);
+  if (kept) return kept;
   const code = readFileSync(file, 'utf8');
   const found: string[] = [];
   for (const m of code.matchAll(STATIC_IMPORT)) {
     const target = resolveImport(file, m[1]!);
     if (target) found.push(target);
   }
+  known.set(file, found);
   return found;
 }
 

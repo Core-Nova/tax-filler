@@ -1,7 +1,8 @@
 // Reads and rewrites the client's message files (apps/client/src/i18n/*Messages.ts) without running them.
 // A small tokenizer finds the `bg: { ... }` and `en: { ... }` blocks, the `'key': 'text'` entries in them and the
-// `...otherMessages.bg` spreads that merge the files in messages.ts. Only the string literals of values are ever
-// replaced, so the rest of a file stays as it is. Used by scripts/i18n-exchange.mjs.
+// `...otherMessages.bg` spreads that merge the files: in messages.ts, and in the tables that load later, which are found
+// by their *Catalog.ts modules. Only the string literals of values are ever replaced, so the rest of a file stays as it
+// is. Used by scripts/i18n-exchange.mjs and packages/e2e/tests/i18n.ts (types in i18n-catalogue.d.mts).
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -202,8 +203,37 @@ function expandSpread(ctx, item, trail) {
 }
 
 /**
- * The catalogue the app sees: key -> { key, bg, en } where bg and en are the winning entries
- * ({ value, file, start, end, quote }). Later definitions win, like the object spread in messages.ts.
+ * The file each *Catalog.ts module registers: the one that exports the table in its `registerMessages(table)`. Found by
+ * the file name, so a new catalogue needs no entry here; one that registers nothing known is a problem.
+ */
+function registeredTables({ files, byExport, problems }) {
+  const tables = [];
+  for (const [name, { src }] of files) {
+    if (!name.endsWith('Catalog.ts')) continue;
+    const table = byExport.get(/^registerMessages\((\w+)\);/m.exec(src)?.[1]);
+    if (table) tables.push(table);
+    else problems.push(`${name}: no registerMessages(table) of a table in this folder`);
+  }
+  return tables;
+}
+
+/** Adds the entries of one file to the catalogue: within it later definitions win, over an earlier file they do not. */
+function addFile(ctx, entries, name) {
+  const own = new Map();
+  for (const lang of ['bg', 'en']) {
+    for (const e of expand(ctx, name, lang, [name])) {
+      const row = own.get(e.key) ?? { key: e.key, bg: null, en: null };
+      row[lang] = e;
+      own.set(e.key, row);
+    }
+  }
+  for (const [key, row] of own) if (!entries.has(key)) entries.set(key, row);
+}
+
+/**
+ * The catalogue the app sees with every area loaded: key -> { key, bg, en } where bg and en are the winning entries
+ * ({ value, file, start, end, quote }). Later definitions win, like the object spread in messages.ts; a table that loads
+ * later (*Catalog.ts) only adds keys, like registerMessages.
  */
 export function catalogueFromSources(sources, main = 'messages.ts') {
   const files = parseSources(sources);
@@ -211,13 +241,8 @@ export function catalogueFromSources(sources, main = 'messages.ts') {
   for (const [name, f] of files) f.exports.forEach((e) => byExport.set(e, name));
   const problems = [];
   const entries = new Map();
-  for (const lang of ['bg', 'en']) {
-    for (const e of expand({ files, byExport, problems }, main, lang, [main])) {
-      const row = entries.get(e.key) ?? { key: e.key, bg: null, en: null };
-      row[lang] = e;
-      entries.set(e.key, row);
-    }
-  }
+  const ctx = { files, byExport, problems };
+  for (const name of [main, ...registeredTables(ctx)]) addFile(ctx, entries, name);
   return { entries, files, problems };
 }
 

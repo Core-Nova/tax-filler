@@ -4,9 +4,6 @@
  * from the server with each question.
  */
 import { accountMessages } from './accountMessages';
-import { planMessages } from './planMessages';
-import { notificationMessages } from './notificationMessages';
-import { phoneMessages } from './phoneMessages';
 import { countryUi } from './countryUi';
 import { accountantProfileMessages } from './accountantProfileMessages';
 import { accountantTermsMessages } from './accountantTermsMessages';
@@ -21,7 +18,7 @@ import { delegationMessages } from './delegationMessages';
 import { documentRequestMessages } from './documentRequestMessages';
 import { firmInviteMessages } from './firmInviteMessages';
 import { handoffPanelMessages } from './handoffPanelMessages';
-import { approvalLinkMessages } from './approvalLinkMessages';
+import { approvalLinkErrorMessages } from './approvalLinkErrorMessages';
 import { caseDeletionMessages } from './caseDeletionMessages';
 import { correctionMessages } from './correctionMessages';
 import { historyMessages } from './historyMessages';
@@ -29,15 +26,11 @@ import { errorMessages } from './errorMessages';
 import { finishMessages } from './finishMessages';
 import { firmMessages } from './firmMessages';
 import { firmCalendarMessages } from './firmCalendarMessages';
-import { emailUnsubscribeMessages } from './emailUnsubscribeMessages';
 import { buttonMessages } from './buttonMessages';
 import { frameMessages } from './frameMessages';
 import { homeMessages } from './homeMessages';
 import { taxpayerFrameMessages } from './taxpayerFrameMessages';
-import { portalMessages } from './portalMessages';
-import { publicPageMessages } from './publicPageMessages';
 import { brandingMessages } from './brandingMessages';
-import { recordMessages } from './recordMessages';
 import { updateMessages } from './updateMessages';
 import { accountantWorkspaceMessages } from './accountantWorkspaceMessages';
 import { captureMessages } from './captureMessages';
@@ -47,15 +40,22 @@ import { cookieConsentMessages } from './cookieConsentMessages';
 import { lockMessages } from './lockMessages';
 import { shortcutMessages } from './shortcutMessages';
 import { workspaceMessages } from './workspaceMessages';
+import type { ApprovalLinkTables } from './approvalLinkTables';
 import type { FirmTables } from './firmTables';
 import type { CsvTables } from './csvTables';
 import type { FirmPortalTables } from './firmPortalTables';
+import type { PlanTables } from './planTables';
 import type { PortalTables } from './portalTables';
+import type { PublicPageTables } from './publicPageTables';
+import type { RecordTables } from './recordTables';
+import type { SettingsTables } from './settingsTables';
 
 /**
  * Text every visitor downloads. The firm workspace and the portal add their own tables when their area loads
- * (firmCatalog.ts, portalCatalog.ts, firmPortalCatalog.ts); the text of CSV files arrives with the screens that read
- * them (csvCatalog.ts).
+ * (firmCatalog.ts, portalCatalog.ts, firmPortalCatalog.ts). The text of one feature arrives with the screens that show
+ * it: CSV files (csvCatalog.ts), paid plans (planCatalog.ts), a record's panel (recordCatalog.ts), phone and
+ * notification settings (settingsCatalog.ts), a firm's public page (publicPageCatalog.ts) and client approval by link
+ * (approvalLinkCatalog.ts). Lines for problem codes (`error.*`) stay here: errorText hides a missing one.
  */
 const core = {
   bg: {
@@ -115,6 +115,7 @@ const core = {
     'error.weak_password': 'Избери по-дълга или по-необичайна парола.',
     'error.validation_failed': 'Провери имейла и паролата.',
     'error.invalid_or_expired_link': 'Връзката вече не е валидна.',
+    'error.email_not_verified': 'Потвърди имейла си, преди да се присъединиш.',
     'error.network': 'Няма връзка. Опитай отново.',
     'error.generic': 'Нещо се обърка. Опитай отново.',
     'home.start': 'Започни',
@@ -305,9 +306,6 @@ const core = {
     ...homeMessages.bg,
     ...taxpayerFrameMessages.bg,
     ...accountMessages.bg,
-    ...planMessages.bg,
-    ...notificationMessages.bg,
-    ...phoneMessages.bg,
     ...consentMessages.bg,
     ...healthConsentMessages.bg,
     ...legalMessages.bg,
@@ -324,14 +322,10 @@ const core = {
     ...caseDeletionMessages.bg,
     ...firmInviteMessages.bg,
     ...handoffPanelMessages.bg,
-    ...approvalLinkMessages.bg,
-    ...recordMessages.bg,
+    ...approvalLinkErrorMessages.bg,
     ...firmMessages.bg,
     ...firmCalendarMessages.bg,
-    ...emailUnsubscribeMessages.bg,
     ...buttonMessages.bg,
-    ...portalMessages.bg,
-    ...publicPageMessages.bg,
     ...brandingMessages.bg,
     ...workspaceMessages.bg,
     ...accountantWorkspaceMessages.bg,
@@ -401,6 +395,7 @@ const core = {
     'error.weak_password': 'Choose a longer or less common password.',
     'error.validation_failed': 'Check the email and the password.',
     'error.invalid_or_expired_link': 'This link is no longer valid.',
+    'error.email_not_verified': 'Confirm your e-mail before you join.',
     'error.network': 'No connection. Try again.',
     'error.generic': 'Something went wrong. Try again.',
     'home.start': 'Start',
@@ -589,9 +584,6 @@ const core = {
     ...homeMessages.en,
     ...taxpayerFrameMessages.en,
     ...accountMessages.en,
-    ...planMessages.en,
-    ...notificationMessages.en,
-    ...phoneMessages.en,
     ...consentMessages.en,
     ...healthConsentMessages.en,
     ...legalMessages.en,
@@ -608,14 +600,10 @@ const core = {
     ...caseDeletionMessages.en,
     ...firmInviteMessages.en,
     ...handoffPanelMessages.en,
-    ...approvalLinkMessages.en,
-    ...recordMessages.en,
+    ...approvalLinkErrorMessages.en,
     ...firmMessages.en,
     ...firmCalendarMessages.en,
-    ...emailUnsubscribeMessages.en,
     ...buttonMessages.en,
-    ...portalMessages.en,
-    ...publicPageMessages.en,
     ...brandingMessages.en,
     ...workspaceMessages.en,
     ...accountantWorkspaceMessages.en,
@@ -635,12 +623,17 @@ type Catalogue = {
     FirmTables[L] &
     PortalTables[L] &
     FirmPortalTables[L] &
-    CsvTables[L];
+    CsvTables[L] &
+    ApprovalLinkTables[L] &
+    PlanTables[L] &
+    PublicPageTables[L] &
+    RecordTables[L] &
+    SettingsTables[L];
 };
 
 /**
  * All interface text by language. The keys of the area tables are typed here but present only once their catalogue
- * module has loaded (the firm and portal shells import them); every other key is always present.
+ * module has loaded (the shells and the screens that show the text import them); every other key is always present.
  */
 export const messages = core as Catalogue;
 

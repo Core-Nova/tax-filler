@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { catalogueFromSources, loadCatalogue } from './lib/i18n-catalogue.mjs';
+import { catalogueFromSources, loadCatalogue, readSources } from './lib/i18n-catalogue.mjs';
 import {
   csvField,
   parseCsv,
@@ -71,6 +71,7 @@ function fixture() {
 }
 
 const noFormat = () => {};
+const writeIn = (dir, name, text) => writeFileSync(join(dir, name), text, 'utf8');
 const snapshot = (dir) =>
   Object.fromEntries(
     readdirSync(dir)
@@ -87,6 +88,36 @@ test('the catalogue reader merges the files like messages.ts and decodes strings
   assert.equal(entries.get('greet.hello').bg.file, 'greetMessages.ts');
   assert.equal(entries.get('app.name').en.value, 'Danak');
   rmSync(dir, { recursive: true });
+});
+
+test('a table that loads later is part of the catalogue and can be imported; one that is not found is a problem', () => {
+  const dir = fixture();
+  writeIn(
+    dir,
+    'areaMessages.ts',
+    "export const areaMessages = {\n  bg: { 'area.title': 'Раздел', 'app.name': 'Друго' },\n  en: { 'area.title': 'Area', 'app.name': 'Other' },\n};\n",
+  );
+  writeIn(
+    dir,
+    'areaTables.ts',
+    'export const areaTables = {\n  bg: { ...areaMessages.bg },\n  en: { ...areaMessages.en },\n} as const;\n',
+  );
+  writeIn(dir, 'areaCatalog.ts', 'registerMessages(areaTables);\n');
+  const { entries, problems } = loadCatalogue(dir);
+  assert.deepEqual(problems, []);
+  assert.equal(entries.get('area.title').bg.file, 'areaMessages.ts');
+  assert.equal(entries.get('app.name').bg.value, 'Данък', 'a later table never replaces a text');
+
+  const out = mkdtempSync(join(tmpdir(), 'i18n-out-'));
+  const { csv } = runExport({ dir, out });
+  writeFileSync(csv, readFileSync(csv, 'utf8').replace('Раздел', 'Нов раздел'), 'utf8');
+  assert.equal(runImport({ file: csv, dir, format: noFormat }).ok, true);
+  assert.match(readFileSync(join(dir, 'areaMessages.ts'), 'utf8'), /'area\.title': 'Нов раздел'/);
+
+  writeIn(dir, 'otherCatalog.ts', 'registerMessages(nowhereTables);\n');
+  assert.match(loadCatalogue(dir).problems.join(), /otherCatalog\.ts: no registerMessages/);
+  rmSync(dir, { recursive: true });
+  rmSync(out, { recursive: true });
 });
 
 test('XLIFF writing escapes & < " and protects placeholders; parsing returns the same rows', () => {
@@ -338,4 +369,25 @@ test('the real catalogue reads without problems and round-trips through both for
     refusals: [],
   });
   assert.deepEqual(planImport(catalogue, parseCsv(writeCsv(rows))), { changes: [], refusals: [] });
+});
+
+/** The keys written in a file itself, found without the catalogue reader. */
+const keysWritten = (text) => [...text.matchAll(/^ +'([\w.]+)':/gm)].map((m) => m[1]);
+
+test('the real catalogue holds every text of the i18n folder, also the tables that load later', () => {
+  const real = join(ROOT, 'apps', 'client', 'src', 'i18n');
+  const { entries } = loadCatalogue(real);
+  const sources = readSources(real);
+  const catalogs = [...sources.keys()].filter((name) => name.endsWith('Catalog.ts'));
+  assert.ok(catalogs.includes('firmCatalog.ts') && catalogs.includes('planCatalog.ts'));
+  const missing = [...sources]
+    .filter(([name]) => name.endsWith('Messages.ts'))
+    .flatMap(([name, text]) =>
+      keysWritten(text)
+        .filter((key) => !entries.has(key))
+        .map((key) => `${name}: ${key}`),
+    );
+  assert.deepEqual(missing, []);
+  const without = new Map([...sources].filter(([name]) => name !== 'planCatalog.ts'));
+  assert.equal(catalogueFromSources(without).entries.has('plans.withdraw.open'), false);
 });

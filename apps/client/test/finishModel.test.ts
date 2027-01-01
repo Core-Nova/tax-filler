@@ -15,7 +15,7 @@ import { allAcknowledged, canSubmit, toggleTicked } from '../src/features/finish
 import { finishRoute, hrefFor } from '../src/features/finish/model/targets';
 import type { DetailsResponse, PrepareResult } from '../src/api/finishTypes';
 import { isBulgarianIban, isValidEgn, isValidIban } from '../src/features/finish/model/validators';
-import { messages } from '../src/i18n/messages';
+import { allMessages as messages } from './support/allMessages';
 import { CASE, reviewOf } from './finishFixtures';
 
 const person = new Synthetic(3).person();
