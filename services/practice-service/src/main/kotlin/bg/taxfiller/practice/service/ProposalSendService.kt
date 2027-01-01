@@ -14,6 +14,7 @@ import bg.taxfiller.practice.model.SigningRequest
 import bg.taxfiller.practice.model.StoredRecord
 import bg.taxfiller.practice.model.ValidationFailedException
 import bg.taxfiller.practice.repository.SignatureStore
+import bg.taxfiller.records.AbsenceCover
 import bg.taxfiller.records.HistoryKind
 import bg.taxfiller.records.HistoryLine
 import bg.taxfiller.records.IfMatch
@@ -21,7 +22,6 @@ import bg.taxfiller.records.RecordRef
 import bg.taxfiller.web.NotFoundException
 import com.fasterxml.jackson.databind.node.ObjectNode
 import java.time.Instant
-import java.time.LocalDate
 import java.util.UUID
 
 /** `/send`: the version read, the cover text (to the provider only) and the channel (`portal` or `email`). */
@@ -106,7 +106,7 @@ class ProposalSendService(
         now: Instant,
     ) {
         val validUntil = dateIn(data, ProposalRules.VALID_UNTIL)
-        if (validUntil != null && validUntil.isBefore(LocalDate.ofInstant(now, clock.zone))) {
+        if (validUntil != null && validUntil.isBefore(AbsenceCover.dayOf(now))) {
             throw ValidationFailedException(ProposalRules.VALID_UNTIL, "in_past")
         }
         if (data.path(ProposalRules.LETTER).asText().isBlank()) data.put(ProposalRules.LETTER, ProposalLetter.DEFAULT_BG)

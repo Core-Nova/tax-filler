@@ -1,5 +1,6 @@
 package bg.taxfiller.work.service
 
+import bg.taxfiller.records.AbsenceCover
 import bg.taxfiller.records.RecordEnvelope
 import bg.taxfiller.records.RecordPage
 import bg.taxfiller.work.dto.DeadlineData
@@ -8,7 +9,6 @@ import bg.taxfiller.work.model.FeatureFlags
 import bg.taxfiller.work.model.PenaltyRisk
 import bg.taxfiller.work.model.ValidationFailedException
 import java.time.Clock
-import java.time.LocalDate
 
 /**
  * The risk score on the deadlines a caller reads (AF42, `firm.penalty_risk`): computed when read from the pack's fine
@@ -36,7 +36,7 @@ class DeadlineRiskView(
         val data = envelope.data
         val max = data.penaltyMax?.toBigDecimalOrNull() ?: return envelope
         val due = data.due ?: return envelope
-        val score = PenaltyRisk.score(max, due, envelope.status.key, LocalDate.now(clock))
+        val score = PenaltyRisk.score(max, due, envelope.status.key, AbsenceCover.dayOf(clock.instant()))
         return envelope.copy(data = data.copy(riskScore = score.setScale(2, java.math.RoundingMode.HALF_UP).toPlainString()))
     }
 

@@ -15,6 +15,7 @@ import bg.taxfiller.practice.model.StoredRecord
 import bg.taxfiller.practice.model.TransitionContext
 import bg.taxfiller.practice.model.ValidationFailedException
 import bg.taxfiller.practice.repository.RecordReader
+import bg.taxfiller.records.AbsenceCover
 import bg.taxfiller.records.AccessProjection
 import bg.taxfiller.records.HistoryKind
 import bg.taxfiller.records.HistoryLine
@@ -22,7 +23,6 @@ import bg.taxfiller.records.RecordRef
 import bg.taxfiller.records.Transition
 import com.fasterxml.jackson.databind.node.ObjectNode
 import java.time.Clock
-import java.time.ZoneOffset
 import java.util.UUID
 
 /**
@@ -46,7 +46,7 @@ class LeadConversion(
         val data = lead.data.objectNode()
         data.put(NAME, lead.data.path(NAME).asText())
         data.put(KIND, lead.data.path(KIND).asText())
-        data.put(SINCE, clock.instant().atOffset(ZoneOffset.UTC).year)
+        data.put(SINCE, AbsenceCover.dayOf(clock.instant()).year)
         REFERRAL.forEach { field ->
             lead.data
                 .path(field)

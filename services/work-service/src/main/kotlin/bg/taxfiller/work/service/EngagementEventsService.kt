@@ -1,11 +1,11 @@
 package bg.taxfiller.work.service
 
 import bg.taxfiller.messaging.EngagementChanged
+import bg.taxfiller.records.AbsenceCover
 import bg.taxfiller.work.model.EngagementSubject
 import bg.taxfiller.work.model.KnownEngagement
 import bg.taxfiller.work.repository.EngagementProjection
 import java.time.LocalDate
-import java.time.ZoneOffset
 import java.util.UUID
 
 /**
@@ -27,7 +27,7 @@ class EngagementEventsService(
 
     fun ended(event: EngagementChanged) {
         val clientId = event.clientId ?: return
-        val day = event.endsOn ?: LocalDate.ofInstant(event.occurredAt, ZoneOffset.UTC)
+        val day = event.endsOn ?: AbsenceCover.dayOf(event.occurredAt)
         transactions.inFirm(event.firmId) {
             projection.ended(event.firmId, event.serviceKey, engagement(event, clientId, event.startsOn, day, null))
         }

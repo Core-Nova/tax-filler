@@ -12,6 +12,7 @@ import bg.taxfiller.practice.model.StoredRecord
 import bg.taxfiller.practice.model.TransitionContext
 import bg.taxfiller.practice.model.ValidationFailedException
 import bg.taxfiller.practice.repository.RecordReader
+import bg.taxfiller.records.AbsenceCover
 import bg.taxfiller.records.Transition
 import com.fasterxml.jackson.databind.node.ObjectNode
 import java.time.Clock
@@ -170,7 +171,7 @@ class EngagementRules(
         move: Transition<TransitionContext>,
     ): ObjectNode {
         val data = context.record.data.deepCopy()
-        val end = endDate(context) ?: dateIn(data, TO) ?: LocalDate.now(clock)
+        val end = endDate(context) ?: dateIn(data, TO) ?: AbsenceCover.dayOf(clock.instant())
         val from = dateIn(data, FROM)
         if (from != null && end.isBefore(from)) throw ValidationFailedException(EngagementKind.END_DATE, "before_from")
         data.put(TO, end.toString())
@@ -183,12 +184,12 @@ class EngagementRules(
         val actorId = change.caller.actorId
         when {
             before == null && after != null -> {
-                events.created(actorId, after, dateIn(after.data, FROM) ?: LocalDate.now(clock))
+                events.created(actorId, after, dateIn(after.data, FROM) ?: AbsenceCover.dayOf(clock.instant()))
                 activation.activate(after.firmId, after.clientId, change.caller.actor)
             }
             before?.status == EngagementKind.ACTIVE && after?.status != EngagementKind.ACTIVE -> {
                 val ended = after ?: before
-                events.ended(actorId, ended, dateIn(ended.data, TO) ?: LocalDate.now(clock))
+                events.ended(actorId, ended, dateIn(ended.data, TO) ?: AbsenceCover.dayOf(clock.instant()))
             }
         }
     }

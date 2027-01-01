@@ -18,6 +18,7 @@ import bg.taxfiller.practice.model.StoredRecord
 import bg.taxfiller.practice.repository.ContactConsents
 import bg.taxfiller.practice.repository.MemberDirectory
 import bg.taxfiller.practice.repository.SelfSignupRow
+import bg.taxfiller.records.AbsenceCover
 import bg.taxfiller.records.HistoryKind
 import bg.taxfiller.records.HistoryLine
 import bg.taxfiller.records.RecordRef
@@ -27,7 +28,6 @@ import com.fasterxml.jackson.databind.node.JsonNodeFactory
 import com.fasterxml.jackson.databind.node.ObjectNode
 import java.time.Clock
 import java.time.Instant
-import java.time.ZoneOffset
 import java.util.UUID
 
 /** Who hears of a sign-up and where its consent goes: the member directory and the consent register. */
@@ -144,7 +144,7 @@ class SelfSignupRecords(
         node()
             .put(NAME, name)
             .put(KIND, PERSON)
-            .put(SINCE, now.atOffset(ZoneOffset.UTC).year)
+            .put(SINCE, AbsenceCover.dayOf(now).year)
             .put(REFERRAL_SOURCE, SELF_SIGNUP)
 
     private fun entityData(

@@ -12,6 +12,7 @@ import bg.taxfiller.practice.model.StoredRecord
 import bg.taxfiller.practice.model.TransitionContext
 import bg.taxfiller.practice.model.ValidationFailedException
 import bg.taxfiller.practice.repository.RecordReader
+import bg.taxfiller.records.AbsenceCover
 import bg.taxfiller.records.AccessProjection
 import bg.taxfiller.records.DuplicateRecordException
 import bg.taxfiller.records.Transition
@@ -113,7 +114,7 @@ class PoaRules(
         move: Transition<TransitionContext>,
     ): ObjectNode {
         val data = context.record.data.deepCopy()
-        val today = LocalDate.now(clock)
+        val today = AbsenceCover.dayOf(clock.instant())
         when (move.to) {
             PoaKind.SIGNED -> data.put(PoaKind.SIGNED_ON, (dateInput(context.input, PoaKind.SIGNED_ON) ?: today).toString())
             PoaKind.ACTIVE -> activated(context, data, today)

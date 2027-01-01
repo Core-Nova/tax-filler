@@ -13,10 +13,10 @@ import bg.taxfiller.practice.model.StoredRecord
 import bg.taxfiller.practice.model.ValidationFailedException
 import bg.taxfiller.practice.repository.AcceptanceRow
 import bg.taxfiller.practice.repository.ProposalFlow
+import bg.taxfiller.records.AbsenceCover
 import bg.taxfiller.records.TransitionNotAllowedException
 import bg.taxfiller.web.NotFoundException
 import java.time.Instant
-import java.time.LocalDate
 import java.util.UUID
 
 /** What the acceptance needs besides the record core: the signing service it ends in, the acceptance register, the flags and a consumer's contract (V44). */
@@ -153,7 +153,7 @@ class ProposalAcceptanceService(
 
     private fun lapsed(proposal: StoredRecord): Boolean {
         val validUntil = dateIn(proposal.data, ProposalRules.VALID_UNTIL) ?: return false
-        return validUntil.isBefore(LocalDate.ofInstant(clock.instant(), clock.zone))
+        return validUntil.isBefore(AbsenceCover.dayOf(clock.instant()))
     }
 
     private fun lock(

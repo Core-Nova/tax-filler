@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
-from datetime import UTC, date, datetime
+from datetime import date
 from decimal import Decimal
 from typing import Any, Protocol
 
@@ -29,6 +29,7 @@ from docscan.schemas.problems import ProblemError, not_found
 from .access import READ, FileAccess, is_contact
 from .bridges_csv import index_csv, statement_csv
 from .bridges_repository import BridgeRepository
+from .days import firm_day
 
 log = logging.getLogger("docscan.firm.bridges")
 INDEX_LIMIT = 10_000
@@ -39,17 +40,13 @@ class StatementReading(Protocol):
     def get(self, principal: Principal, file_id: str) -> dict[str, Any]: ...
 
 
-def _today() -> date:
-    return datetime.now(UTC).date()
-
-
 class BridgeService:
     def __init__(
         self,
         country: str,
         repo: BridgeRepository,
         deps: tuple[FileAccess, FlagClient, StatementReading | None],
-        today: Callable[[], date] = _today,
+        today: Callable[[], date] = firm_day,
     ):
         self.country, self.repo, self._today = country, repo, today
         self.access, self.flags, self.statements = deps

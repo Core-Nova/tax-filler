@@ -25,6 +25,7 @@ import org.mockito.Mockito.never
 import org.mockito.Mockito.verify
 import org.mockito.Mockito.`when`
 import java.time.Clock
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.util.UUID
@@ -38,7 +39,12 @@ class EngagementRulesTest {
     private val clock = Clock.fixed(NOW, ZoneOffset.UTC)
     private val activation = ClientActivation(store.store, events, clock)
     private val currencies = CurrencyCalendar(mapOf(2020 to "BGN", 2026 to "EUR"))
-    private val rules =
+    private val rules = rulesAt(clock)
+    private val caller = member("11111111-1111-1111-1111-111111111111", "accountant")
+    private val client = world.client("prospect")
+    private val entity = aRecord("active", clientId = client.id).also { world.has(RecordTables.ENTITY, it) }
+
+    private fun rulesAt(clock: Clock) =
         EngagementRules(
             world.clients,
             world.reader,
@@ -47,9 +53,6 @@ class EngagementRulesTest {
             clock,
             FeeTermsRules({ _, _, _ -> true }, currencies),
         )
-    private val caller = member("11111111-1111-1111-1111-111111111111", "accountant")
-    private val client = world.client("prospect")
-    private val entity = aRecord("active", clientId = client.id).also { world.has(RecordTables.ENTITY, it) }
 
     private fun service(
         key: String,
@@ -144,6 +147,15 @@ class EngagementRulesTest {
     fun `ending with no date takes the planned end, else today`() {
         end(emptyMap(), """{"entityId":"${entity.id}","serviceKey":"vat","from":"2027-01-01","to":"2027-12-31"}""") shouldBe "2027-12-31"
         end(emptyMap()) shouldBe "2027-03-01"
+    }
+
+    @Test
+    fun `ending just after midnight in Sofia takes the new day, not the UTC one`() {
+        val newYear = Clock.fixed(Instant.parse("2027-12-31T22:30:00Z"), ZoneOffset.UTC)
+        val data = """{"entityId":"${entity.id}","serviceKey":"vat","from":"2027-01-01"}"""
+        val context = contextOf(caller, aRecord("active", data, clientId = client.id), emptyMap())
+        val moved = rulesAt(newYear).moving(context, EngagementKind.machine.move("active", "ended", context))
+        moved.path("to").asText() shouldBe "2028-01-01"
     }
 
     @Test

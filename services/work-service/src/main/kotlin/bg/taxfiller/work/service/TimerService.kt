@@ -1,5 +1,6 @@
 package bg.taxfiller.work.service
 
+import bg.taxfiller.records.AbsenceCover
 import bg.taxfiller.work.model.Caller
 import bg.taxfiller.work.model.RecordTables
 import bg.taxfiller.work.model.RecordView
@@ -14,7 +15,6 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.databind.node.ObjectNode
 import java.time.Clock
 import java.time.Instant
-import java.time.LocalDate
 import java.util.UUID
 
 /** What a timer is started on: a job or a task (or neither: firm time), and whether its time is billable (null: the service's default). */
@@ -174,7 +174,7 @@ class TimerService(
                 put(TimeEntryKind.MEMBER_ID, caller.sub)
                 timer.jobId?.let { put(TimeEntryKind.JOB_ID, it.toString()) }
                 timer.taskId?.let { put(TimeEntryKind.TASK_ID, it.toString()) }
-                put(TimeEntryKind.DATE, LocalDate.ofInstant(now, clock.zone).toString())
+                put(TimeEntryKind.DATE, AbsenceCover.dayOf(now).toString())
                 put(TimeEntryKind.MINUTES, minutes)
                 put(TimeEntryKind.BILLABLE, timer.billable)
                 note?.takeIf { it.isNotBlank() }?.let { put(NOTE, it.trim()) }

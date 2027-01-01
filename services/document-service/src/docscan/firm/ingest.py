@@ -9,7 +9,6 @@ from __future__ import annotations
 import logging
 import uuid
 from dataclasses import dataclass
-from datetime import UTC, datetime
 from typing import Any
 
 import psycopg.errors
@@ -19,6 +18,7 @@ from docscan.logs import ctx
 from docscan.schemas.problems import ProblemError, not_found
 from docscan.services.uploads import ALLOWED_TYPES, name_refused
 
+from .days import firm_day
 from .model import TO_SORT, Activity
 from .service import FileService
 from .upload import inspect
@@ -146,7 +146,7 @@ class IngestService:
             "id": file_id,
             "client_id": req.client,
             "entity_id": req.entity,
-            "year": req.year or datetime.now(UTC).year,
+            "year": req.year or firm_day().year,
             "kind": None,
             "period": None,
             "name": req.name,

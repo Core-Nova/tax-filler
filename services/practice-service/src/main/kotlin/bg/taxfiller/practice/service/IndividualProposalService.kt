@@ -13,6 +13,7 @@ import bg.taxfiller.practice.model.RecordView
 import bg.taxfiller.practice.model.StoredRecord
 import bg.taxfiller.practice.model.ValidationFailedException
 import bg.taxfiller.practice.repository.PublicPageStore
+import bg.taxfiller.records.AbsenceCover
 import bg.taxfiller.web.NotFoundException
 import com.fasterxml.jackson.databind.node.JsonNodeFactory
 import com.fasterxml.jackson.databind.node.ObjectNode
@@ -51,7 +52,7 @@ class IndividualProposalService(
             if (services.isEmpty()) problems += FieldProblem(LINES, "required")
             if (entity == null) problems += FieldProblem(ENTITY_ID, "required")
             if (problems.isNotEmpty()) throw ValidationFailedException(problems)
-            val today = LocalDate.ofInstant(core.clock.instant(), core.clock.zone)
+            val today = AbsenceCover.dayOf(core.clock.instant())
             val data = proposalData(clientId, entity!!.id, signerOf(caller, clientId), year, services, today)
             val proposal = commands.createIn(ProposalKind, caller, data)
             if (page.poaWithProposal) withProposal(commands.createIn(PoaKind, caller, poaData(clientId, entity.id)), proposal.id)

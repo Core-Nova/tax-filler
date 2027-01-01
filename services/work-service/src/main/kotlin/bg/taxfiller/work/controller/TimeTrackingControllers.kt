@@ -1,6 +1,7 @@
 package bg.taxfiller.work.controller
 
 import bg.taxfiller.common.CurrencyCalendar
+import bg.taxfiller.records.AbsenceCover
 import bg.taxfiller.security.Principal
 import bg.taxfiller.security.authz.Requires
 import bg.taxfiller.security.authz.ResourceTypes
@@ -127,7 +128,7 @@ class TimeSettingsController(
         return TimeSettingsDto(
             cards.rounding.minutes,
             cards.rounding.mode.key,
-            currencies.currencyOf(LocalDate.now(clock).year),
+            currencies.currencyOf(AbsenceCover.dayOf(clock.instant()).year),
             manager,
             cards.members.map { MemberRatesDto(it.key, money(it.value.billableRate), money(it.value.costRate)) },
             cards.services.map { ServiceRatesDto(it.key, money(it.value.billableRate), it.value.billable) },

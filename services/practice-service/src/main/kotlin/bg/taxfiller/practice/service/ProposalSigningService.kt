@@ -11,6 +11,7 @@ import bg.taxfiller.practice.model.ProposalKind
 import bg.taxfiller.practice.model.SignOutcome
 import bg.taxfiller.practice.model.StoredRecord
 import bg.taxfiller.practice.repository.SignatureStore
+import bg.taxfiller.records.AbsenceCover
 import bg.taxfiller.records.HistoryKind
 import bg.taxfiller.records.HistoryLine
 import bg.taxfiller.records.RecordRef
@@ -122,7 +123,7 @@ class ProposalSigningService(
         val consumerWaits = consumers.waitsAfterSigning(proposal, signedAt, cleared)
         if (consumerWaits == null && !cleared) effects.held.hold(proposal, signedAt)
         if (!cleared) effects.held.tellFirm(proposal)
-        if (cleared && consumerWaits != true) effects.begin(proposal, LocalDate.ofInstant(signedAt, clock.zone))
+        if (cleared && consumerWaits != true) effects.begin(proposal, AbsenceCover.dayOf(signedAt))
         effects.activation.activate(proposal.firmId, proposal.clientId, Actor.SYSTEM)
     }
 

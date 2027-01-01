@@ -1,6 +1,7 @@
 package bg.taxfiller.work.service
 
 import bg.taxfiller.common.CurrencyCalendar
+import bg.taxfiller.records.AbsenceCover
 import bg.taxfiller.work.model.Caller
 import bg.taxfiller.work.model.ClientTimeValue
 import bg.taxfiller.work.model.FeatureFlags
@@ -101,7 +102,7 @@ class TimeValueRecorder(
                 data.path(TimeEntryKind.BILLABLE).asBoolean(true),
                 billableRate,
                 costRate,
-                currencies.currencyOf(date.year) ?: currencies.currencyOf(clock.instant().atZone(clock.zone).year).orEmpty(),
+                currencies.currencyOf(date.year) ?: currencies.currencyOf(AbsenceCover.dayOf(clock.instant()).year).orEmpty(),
             )
         values.save(firm, row, clock.instant())
         job?.let { checkMoneyBudget(change, it) }
